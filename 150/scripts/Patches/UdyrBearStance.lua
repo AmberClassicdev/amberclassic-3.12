@@ -1,0 +1,26 @@
+-- NOT RETAIL. UdyrBearStance (1.0.0.132 script): the stance's character layer replaces the layer of the stance before it. Riot's server
+-- sends PopCharacterData with the previous stance's id just before every ChangeCharacterData of a stance (119 pops for 120 pushes in the one
+-- replay that has Udyr, 1.0.0.152 93c230fb; no replay of 1.0.0.150 or 151 has him, and the notes of 151 and 152 list no change for him).
+-- The 132 script pushes and never pops. The 150 server's own blocks are not in the client: the id kept in CharVars is a choice.
+-- Bear Stance in 3.12: the speed lasts 2/2.25/2.5/2.75/3 seconds (Effect2, patch notes V3.5; 2.25 at rank 2 in a 3.12 replay); the stance is a buff of type 2 there.
+-- 3.11 (37f85301): Spirit Guard Udyr swings UdyrSpiritBearAttack (extra 5) when the attack will stun, 48 times, and UdyrBearAttack otherwise.
+Patches = {
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBPushCharacterData", Where = { SkinName = "Udyr" }, Count = 1, Blocks = {
+      { Function = BBPopCharacterData, Params = { TargetVar = "Owner", IDVar = "StanceLayer150", IDVarTable = "CharVars" } },
+      { Function = "Matched" },
+      { Function = BBSetVarInTable, Params = { DestVar = "StanceLayer150", DestVarTable = "CharVars", SrcVar = "CasterID", SrcVarTable = "InstanceVars" } },
+    } },
+  { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "UdyrBearActivation" }, Count = 1, Set = { DurationByLevel = { 2, 2.25, 2.5, 2.75, 3 } } },
+  { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffType = BUFF_Aura }, Count = 1, Set = { BuffType = BUFF_CombatEnchancer } },
+  { Global = "BuffOnPreAttackBuildingBlocks", New = true, Value = {
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBOverrideAutoAttack, Params = { SpellSlot = 3, SlotType = ExtraSlots, OwnerVar = "Owner", AutoAttackSpellLevel = 1, CancelAttack = false } },
+      { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_AI }, SubBlocks = {
+        { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
+          { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", CasterVar = "Owner", BuffName = "UdyrBearStunCheck" }, SubBlocks = { { Function = BBOverrideAutoAttack, Params = { SpellSlot = 5, SlotType = ExtraSlots, OwnerVar = "Owner", AutoAttackSpellLevel = 1, CancelAttack = false } } } },
+        } },
+      } },
+    } },
+  } },
+}

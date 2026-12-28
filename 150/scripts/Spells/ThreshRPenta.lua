@@ -1,0 +1,37 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). The Box (R), 3.12.0.258: five walls, corner to corner of a pentagon of radius
+-- 400 whose first corner is always due south (Riot, 25 casts), for 4.1 s (Riot). An enemy champion within 100 of a wall breaks it (Riot, 32
+-- breaks: 8 to 104 from the wall): the first one Effect1 (+ Coefficient x ability power) and Effect2 (2) s of slow, the others half of both
+-- (tooltip). A champion that is still slowed breaks no other wall.
+SelfExecuteBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 3, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Cool", DataField = "Cooldown", SpellName = "ThreshRPenta", DataFieldByLevel = true,
+      LevelVar = "Level" } },
+  { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+  { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult", MathOp = MO_ADD } },
+  { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Cool",
+      MathOp = MO_MULTIPLY } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
+      SlotNumber = 3, Src = 0, SrcVar = "Cool", BroadcastEvent = false, ReadyVoice312 = false } },
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ThreshRWarn1", EffectIDVarTable = "CharVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ThreshRWarn2", EffectIDVarTable = "CharVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ThreshRWarn3", EffectIDVarTable = "CharVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ThreshRWarn4", EffectIDVarTable = "CharVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ThreshRWarn5", EffectIDVarTable = "CharVars" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "ThreshRCastSound.troy", BindObjectVar = "Owner", BoneName = "Root",
+      TargetObjectVar = "Owner", TargetBoneName = "Root", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+      UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+      SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Middle" } },
+  { Function = BBSpawnMinion, Params = { Name = "k", Skin = "TestCubeRender", AiScript = "idle.lua", PosVar = "Middle",
+      Team = TEAM_NEUTRAL, TeamVar = "TeamID", Stunned = true, Rooted = true, Silenced = false, Invulnerable = true, MagicImmune = true,
+      IgnoreCollision = true, Placemarker = true, VisibilitySize = 1, DestVar = "Box", GoldRedirectTargetVar = "Owner" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Box", AttackerVar = "Owner", BuffName = "ExpirationTimer",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 4.3, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Rank", DestVarTable = "NextBuffVars", SrcVar = "Level" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Box", AttackerVar = "Owner", BuffName = "ThreshRTrigger1",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 4.1, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = false } },
+}

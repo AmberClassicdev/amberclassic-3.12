@@ -1,0 +1,747 @@
+[
+ {
+  "id312": 0,
+  "id150": 0,
+  "nom": "OnDelete"
+ },
+ {
+  "id312": 1,
+  "id150": null,
+  "nom": "OnSpawn"
+ },
+ {
+  "id312": 2,
+  "id150": 1,
+  "nom": "OnDie"
+ },
+ {
+  "id312": 3,
+  "id150": 2,
+  "nom": "OnKill"
+ },
+ {
+  "id312": 4,
+  "id150": 3,
+  "nom": "OnChampionDie"
+ },
+ {
+  "id312": 5,
+  "id150": 4,
+  "nom": "OnChampionKillPre"
+ },
+ {
+  "id312": 6,
+  "id150": 5,
+  "nom": "OnChampionKill"
+ },
+ {
+  "id312": 7,
+  "id150": null,
+  "nom": "OnChampionKillBlind"
+ },
+ {
+  "id312": 8,
+  "id150": 6,
+  "nom": "OnChampionKillPost"
+ },
+ {
+  "id312": 9,
+  "id150": 7,
+  "nom": "OnChampionSingleKill"
+ },
+ {
+  "id312": 10,
+  "id150": 8,
+  "nom": "OnChampionDoubleKill"
+ },
+ {
+  "id312": 11,
+  "id150": 9,
+  "nom": "OnChampionTripleKill"
+ },
+ {
+  "id312": 12,
+  "id150": 10,
+  "nom": "OnChampionQuadraKill"
+ },
+ {
+  "id312": 13,
+  "id150": 11,
+  "nom": "OnChampionPentaKill"
+ },
+ {
+  "id312": 14,
+  "id150": 12,
+  "nom": "OnChampionUnrealKill"
+ },
+ {
+  "id312": 15,
+  "id150": 13,
+  "nom": "OnFirstBlood"
+ },
+ {
+  "id312": 16,
+  "id150": 14,
+  "nom": "OnDamageTaken"
+ },
+ {
+  "id312": 17,
+  "id150": 15,
+  "nom": "OnDamageGiven"
+ },
+ {
+  "id312": 18,
+  "id150": 16,
+  "nom": "OnSpellCast1"
+ },
+ {
+  "id312": 19,
+  "id150": 17,
+  "nom": "OnSpellCast2"
+ },
+ {
+  "id312": 20,
+  "id150": 18,
+  "nom": "OnSpellCast3"
+ },
+ {
+  "id312": 21,
+  "id150": 19,
+  "nom": "OnSpellCast4"
+ },
+ {
+  "id312": 22,
+  "id150": 20,
+  "nom": "OnSpellAvatarCast1"
+ },
+ {
+  "id312": 23,
+  "id150": 21,
+  "nom": "OnSpellAvatarCast2"
+ },
+ {
+  "id312": 24,
+  "id150": 22,
+  "nom": "OnGoldSpent"
+ },
+ {
+  "id312": 25,
+  "id150": 23,
+  "nom": "OnGoldEarned"
+ },
+ {
+  "id312": 26,
+  "id150": 24,
+  "nom": "OnItemConsumeablePurchased"
+ },
+ {
+  "id312": 27,
+  "id150": 25,
+  "nom": "OnCriticalStrike"
+ },
+ {
+  "id312": 28,
+  "id150": 26,
+  "nom": "OnAce"
+ },
+ {
+  "id312": 29,
+  "id150": 27,
+  "nom": "OnReincarnate"
+ },
+ {
+  "id312": 30,
+  "id150": 28,
+  "nom": "OnDampenerKill"
+ },
+ {
+  "id312": 31,
+  "id150": 29,
+  "nom": "OnDampenerDie"
+ },
+ {
+  "id312": 32,
+  "id150": 30,
+  "nom": "OnDampenerRespawnSoon"
+ },
+ {
+  "id312": 33,
+  "id150": 31,
+  "nom": "OnDampenerRespawn"
+ },
+ {
+  "id312": 34,
+  "id150": null,
+  "nom": "OnDampenerDamage"
+ },
+ {
+  "id312": 35,
+  "id150": 32,
+  "nom": "OnTurretKill"
+ },
+ {
+  "id312": 36,
+  "id150": 33,
+  "nom": "OnTurretDie"
+ },
+ {
+  "id312": 37,
+  "id150": null,
+  "nom": "OnTurretDamage"
+ },
+ {
+  "id312": 38,
+  "id150": 34,
+  "nom": "OnMinionKill"
+ },
+ {
+  "id312": 39,
+  "id150": 35,
+  "nom": "OnMinionDenied"
+ },
+ {
+  "id312": 40,
+  "id150": 36,
+  "nom": "OnNeutralMinionKill"
+ },
+ {
+  "id312": 41,
+  "id150": 37,
+  "nom": "OnSuperMonsterKill"
+ },
+ {
+  "id312": 42,
+  "id150": 38,
+  "nom": "OnHQKill"
+ },
+ {
+  "id312": 43,
+  "id150": 39,
+  "nom": "OnHQDie"
+ },
+ {
+  "id312": 44,
+  "id150": 40,
+  "nom": "OnHeal"
+ },
+ {
+  "id312": 45,
+  "id150": 41,
+  "nom": "OnCastHeal"
+ },
+ {
+  "id312": 46,
+  "id150": 42,
+  "nom": "OnBuff"
+ },
+ {
+  "id312": 47,
+  "id150": null,
+  "nom": "OnCrowdControlDealt"
+ },
+ {
+  "id312": 48,
+  "id150": 43,
+  "nom": "OnKillingSpree"
+ },
+ {
+  "id312": 49,
+  "id150": 44,
+  "nom": "OnKillingSpreeSet1"
+ },
+ {
+  "id312": 50,
+  "id150": 45,
+  "nom": "OnKillingSpreeSet2"
+ },
+ {
+  "id312": 51,
+  "id150": 46,
+  "nom": "OnKillingSpreeSet3"
+ },
+ {
+  "id312": 52,
+  "id150": 47,
+  "nom": "OnKillingSpreeSet4"
+ },
+ {
+  "id312": 53,
+  "id150": 48,
+  "nom": "OnKillingSpreeSet5"
+ },
+ {
+  "id312": 54,
+  "id150": 49,
+  "nom": "OnKillingSpreeSet6"
+ },
+ {
+  "id312": 55,
+  "id150": 50,
+  "nom": "OnKilledUnitOnKillingSpree"
+ },
+ {
+  "id312": 56,
+  "id150": 51,
+  "nom": "OnKilledUnitOnKillingSpreeSet1"
+ },
+ {
+  "id312": 57,
+  "id150": 52,
+  "nom": "OnKilledUnitOnKillingSpreeSet2"
+ },
+ {
+  "id312": 58,
+  "id150": 53,
+  "nom": "OnKilledUnitOnKillingSpreeSet3"
+ },
+ {
+  "id312": 59,
+  "id150": 54,
+  "nom": "OnKilledUnitOnKillingSpreeSet4"
+ },
+ {
+  "id312": 60,
+  "id150": 55,
+  "nom": "OnKilledUnitOnKillingSpreeSet5"
+ },
+ {
+  "id312": 61,
+  "id150": 56,
+  "nom": "OnKilledUnitOnKillingSpreeSet6"
+ },
+ {
+  "id312": 62,
+  "id150": 57,
+  "nom": "OnKilledUnitOnKillingSpreeDoubleKill"
+ },
+ {
+  "id312": 63,
+  "id150": 58,
+  "nom": "OnKilledUnitOnKillingSpreeTripleKill"
+ },
+ {
+  "id312": 64,
+  "id150": 59,
+  "nom": "OnKilledUnitOnKillingSpreeQuadraKill"
+ },
+ {
+  "id312": 65,
+  "id150": 60,
+  "nom": "OnKilledUnitOnKillingSpreePentaKill"
+ },
+ {
+  "id312": 66,
+  "id150": 61,
+  "nom": "OnKilledUnitOnKillingSpreeUnrealKill"
+ },
+ {
+  "id312": 67,
+  "id150": 62,
+  "nom": "OnDeathAssist"
+ },
+ {
+  "id312": 68,
+  "id150": 63,
+  "nom": "OnQuit"
+ },
+ {
+  "id312": 69,
+  "id150": 64,
+  "nom": "OnLeave"
+ },
+ {
+  "id312": 70,
+  "id150": 65,
+  "nom": "OnReconnect"
+ },
+ {
+  "id312": 71,
+  "id150": 66,
+  "nom": "OnGameStart"
+ },
+ {
+  "id312": 72,
+  "id150": null,
+  "nom": "OnAssistingSpreeSet1"
+ },
+ {
+  "id312": 73,
+  "id150": null,
+  "nom": "OnAssistingSpreeSet2"
+ },
+ {
+  "id312": 74,
+  "id150": null,
+  "nom": "OnChampionTripleAssist"
+ },
+ {
+  "id312": 75,
+  "id150": null,
+  "nom": "OnChampionPentaAssist"
+ },
+ {
+  "id312": 76,
+  "id150": 67,
+  "nom": "OnPing"
+ },
+ {
+  "id312": 77,
+  "id150": 68,
+  "nom": "OnPingPlayer"
+ },
+ {
+  "id312": 78,
+  "id150": 69,
+  "nom": "OnPingBuilding"
+ },
+ {
+  "id312": 79,
+  "id150": 70,
+  "nom": "OnPingOther"
+ },
+ {
+  "id312": 80,
+  "id150": 71,
+  "nom": "OnEndGame"
+ },
+ {
+  "id312": 81,
+  "id150": 72,
+  "nom": "OnSpellLevelup1"
+ },
+ {
+  "id312": 82,
+  "id150": 73,
+  "nom": "OnSpellLevelup2"
+ },
+ {
+  "id312": 83,
+  "id150": 74,
+  "nom": "OnSpellLevelup3"
+ },
+ {
+  "id312": 84,
+  "id150": 75,
+  "nom": "OnSpellLevelup4"
+ },
+ {
+  "id312": 85,
+  "id150": 76,
+  "nom": "OnItemPurchased"
+ },
+ {
+  "id312": 86,
+  "id150": null,
+  "nom": "OnItemSold"
+ },
+ {
+  "id312": 87,
+  "id150": null,
+  "nom": "OnItemRemoved"
+ },
+ {
+  "id312": 88,
+  "id150": 77,
+  "nom": "OnItemCallout"
+ },
+ {
+  "id312": 89,
+  "id150": null,
+  "nom": "OnItemChange"
+ },
+ {
+  "id312": 90,
+  "id150": null,
+  "nom": "OnUndoEnabledChange"
+ },
+ {
+  "id312": 91,
+  "id150": 78,
+  "nom": "OnSurrenderVoteStart"
+ },
+ {
+  "id312": 92,
+  "id150": 79,
+  "nom": "OnSurrenderVote"
+ },
+ {
+  "id312": 93,
+  "id150": 80,
+  "nom": "OnSurrenderVoteAlready"
+ },
+ {
+  "id312": 94,
+  "id150": 81,
+  "nom": "OnSurrenderFailedVotes"
+ },
+ {
+  "id312": 95,
+  "id150": 82,
+  "nom": "OnSurrenderTooEarly"
+ },
+ {
+  "id312": 96,
+  "id150": 83,
+  "nom": "OnSurrenderAgreed"
+ },
+ {
+  "id312": 97,
+  "id150": 84,
+  "nom": "OnSurrenderSpam"
+ },
+ {
+  "id312": 98,
+  "id150": null,
+  "nom": "OnEqualizeVoteStart"
+ },
+ {
+  "id312": 99,
+  "id150": null,
+  "nom": "OnEqualizeVote"
+ },
+ {
+  "id312": 100,
+  "id150": null,
+  "nom": "OnEqualizeVoteAlready"
+ },
+ {
+  "id312": 101,
+  "id150": null,
+  "nom": "OnEqualizeFailedVotes"
+ },
+ {
+  "id312": 102,
+  "id150": null,
+  "nom": "OnEqualizeTooEarly"
+ },
+ {
+  "id312": 103,
+  "id150": null,
+  "nom": "OnEqualizeNotEnoughGold"
+ },
+ {
+  "id312": 104,
+  "id150": null,
+  "nom": "OnEqualizeNotEnoughLevels"
+ },
+ {
+  "id312": 105,
+  "id150": null,
+  "nom": "OnEqualizeAgreed"
+ },
+ {
+  "id312": 106,
+  "id150": null,
+  "nom": "OnEqualizeSpam"
+ },
+ {
+  "id312": 107,
+  "id150": 85,
+  "nom": "OnPause"
+ },
+ {
+  "id312": 108,
+  "id150": 86,
+  "nom": "OnPauseResume"
+ },
+ {
+  "id312": 109,
+  "id150": 87,
+  "nom": "OnMinionsSpawn"
+ },
+ {
+  "id312": 110,
+  "id150": 88,
+  "nom": "OnStartGameMessage1"
+ },
+ {
+  "id312": 111,
+  "id150": 89,
+  "nom": "OnStartGameMessage2"
+ },
+ {
+  "id312": 112,
+  "id150": 90,
+  "nom": "OnStartGameMessage3"
+ },
+ {
+  "id312": 113,
+  "id150": 91,
+  "nom": "OnStartGameMessage4"
+ },
+ {
+  "id312": 114,
+  "id150": 92,
+  "nom": "OnStartGameMessage5"
+ },
+ {
+  "id312": 115,
+  "id150": 93,
+  "nom": "OnAlert"
+ },
+ {
+  "id312": 116,
+  "id150": 94,
+  "nom": "OnScoreboardOpen"
+ },
+ {
+  "id312": 117,
+  "id150": 95,
+  "nom": "OnAudioEventFinished"
+ },
+ {
+  "id312": 118,
+  "id150": 96,
+  "nom": "OnNexusCrystalStart"
+ },
+ {
+  "id312": 119,
+  "id150": 97,
+  "nom": "OnCapturePointNeutralized_A"
+ },
+ {
+  "id312": 120,
+  "id150": 98,
+  "nom": "OnCapturePointNeutralized_B"
+ },
+ {
+  "id312": 121,
+  "id150": 99,
+  "nom": "OnCapturePointNeutralized_C"
+ },
+ {
+  "id312": 122,
+  "id150": 100,
+  "nom": "OnCapturePointNeutralized_D"
+ },
+ {
+  "id312": 123,
+  "id150": 101,
+  "nom": "OnCapturePointNeutralized_E"
+ },
+ {
+  "id312": 124,
+  "id150": 102,
+  "nom": "OnCapturePointCaptured_A"
+ },
+ {
+  "id312": 125,
+  "id150": 103,
+  "nom": "OnCapturePointCaptured_B"
+ },
+ {
+  "id312": 126,
+  "id150": 104,
+  "nom": "OnCapturePointCaptured_C"
+ },
+ {
+  "id312": 127,
+  "id150": 105,
+  "nom": "OnCapturePointCaptured_D"
+ },
+ {
+  "id312": 128,
+  "id150": 106,
+  "nom": "OnCapturePointCaptured_E"
+ },
+ {
+  "id312": 129,
+  "id150": 107,
+  "nom": "OnCapturePointFiveCap"
+ },
+ {
+  "id312": 130,
+  "id150": 108,
+  "nom": "OnVictoryPointThreshold1"
+ },
+ {
+  "id312": 131,
+  "id150": 109,
+  "nom": "OnVictoryPointThreshold2"
+ },
+ {
+  "id312": 132,
+  "id150": 110,
+  "nom": "OnVictoryPointThreshold3"
+ },
+ {
+  "id312": 133,
+  "id150": 111,
+  "nom": "OnVictoryPointThreshold4"
+ },
+ {
+  "id312": 134,
+  "id150": null,
+  "nom": "OnMinionKillVictoryThreshold1"
+ },
+ {
+  "id312": 135,
+  "id150": null,
+  "nom": "OnMinionKillVictoryThreshold2"
+ },
+ {
+  "id312": 136,
+  "id150": 112,
+  "nom": "OnReplayFastForwardStart"
+ },
+ {
+  "id312": 137,
+  "id150": 113,
+  "nom": "OnReplayFastForwardEnd"
+ },
+ {
+  "id312": 138,
+  "id150": 114,
+  "nom": "OnReplayOnKeyframeFinished"
+ },
+ {
+  "id312": 139,
+  "id150": 116,
+  "nom": "OnKillDragon"
+ },
+ {
+  "id312": 140,
+  "id150": 117,
+  "nom": "OnKillDragon_Spectator"
+ },
+ {
+  "id312": 141,
+  "id150": 118,
+  "nom": "OnKillWorm"
+ },
+ {
+  "id312": 142,
+  "id150": 119,
+  "nom": "OnKillWorm_Spectator"
+ },
+ {
+  "id312": 143,
+  "id150": 120,
+  "nom": "OnKillSpiderBoss"
+ },
+ {
+  "id312": 144,
+  "id150": 121,
+  "nom": "OnKillSpiderBoss_Spectator"
+ },
+ {
+  "id312": 145,
+  "id150": 122,
+  "nom": "OnCaptureAltar"
+ },
+ {
+  "id312": 146,
+  "id150": 123,
+  "nom": "OnCaptureAltar_Spectator"
+ },
+ {
+  "id312": 147,
+  "id150": null,
+  "nom": "OnPlaceWard"
+ },
+ {
+  "id312": 148,
+  "id150": null,
+  "nom": "OnKillWard"
+ }
+]

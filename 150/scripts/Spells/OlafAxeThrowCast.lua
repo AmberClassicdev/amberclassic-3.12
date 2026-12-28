@@ -1,0 +1,30 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Undertow (Q), 3.12.0.258: the axe lands 50 beyond the cast point, 400 away at
+-- least (3.12 notes) and CastRange at most. It is OlafAxeThrow, the extra spell, cast in the same frame (Riot). The unit slows depend on
+-- where Olaf stood when he cast.
+SelfExecuteBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
+  { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "TargetPos", DestVar = "Distance" } },
+  { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 50, DestVar = "Distance", MathOp = MO_ADD } },
+  { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 400, DestVar = "Distance", MathOp = MO_MAX } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRange", SpellName = "OlafAxeThrowCast" } },
+  { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Var = "Reach", Src2Value = 0, DestVar = "Distance",
+      MathOp = MO_MIN } },
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "UndertowFrom", PositionVarTable = "CharVars" } },
+  { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
+  { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Distance", OffsetAngle = 0,
+      PositionVar = "TargetPos" } },
+  { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 50, DestVar = "Beyond", MathOp = MO_ADD } },
+  { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Beyond", OffsetAngle = 0,
+      PositionVar = "FacingPos" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "TargetPos", DestVarTable = "NextBuffVars", SrcVar = "TargetPos" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "FacingPos", DestVarTable = "NextBuffVars", SrcVar = "FacingPos" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "OlafAxeThrow",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 2, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "TargetPos", EndPosVar = "TargetPos",
+      OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+      OverrideCoolDownCheck = true, FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = true,
+      UpdateAutoAttackTimer = false } },
+}

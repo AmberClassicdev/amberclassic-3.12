@@ -1,0 +1,113 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Amberline.Tests</AssemblyName>
+    <RootNamespace>Amberline.Tests</RootNamespace>
+    <!-- The companion it checks targets Windows (its installer uses WinForms). -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <!-- The client-files installer's check compiles only while the companion still ships ClientFilesInstaller.cs (see its csproj). -->
+  <PropertyGroup Condition="Exists('$(HostRoot)src/Amberline.AirCompanion/ClientFilesInstaller.cs')">
+    <DefineConstants>$(DefineConstants);AMBERLINE_ARCHIVE_INSTALLER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Batch 797: the runner both patch lines share is in host/. -->
+    <Compile Include="$(HostRoot)tests\Amberline.Tests\**\*.cs" LinkBase="host" />
+    <!-- 1.0.0.150 line: AIR 1.70 sends createPracticeGame one PracticeGameConfig; this project has its own copy of the check. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\AirSpectatorLobbyChecks.cs" />
+    <!-- 1.0.0.150 line (20 December 2026): the client zip unpacks every language project; this line's copy of the zip checks. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\ClientZipChecks.cs" />
+    <!-- 1.0.0.150 copy: a dash that lands on its announced end sends no landing stop (20 December 2026). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbB916Checks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\EzrealForeignDashWireChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\JannaForeignDisplacementWireChecks.cs" />
+    <!-- 1.0.0.150 copy: a pet goes after a target at the edge of its reach, with no 0.5 s plant after a hit (Riot's 150/151 replays). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\PetHysteresisChecks.cs" />
+    <!-- 1.0.0.150 copies: a line missile meets a unit as its head passes the unit's centre (LineContact, 22 December 2026). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Buffs\BuffClientScriptLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Runtime\ProgressionAssistCompositionChecks.cs" />
+    <!-- 1.0.0.150 copy: the R slot holds HallucinateGuide while the clone lives (patch notes V1.0.0.141). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\ShacoCooldownLifecycleChecks.cs" />
+    <!-- 1.0.0.150 copies: a champion's FireWithoutCasting CastType 0 child is announced to nobody (Riot's 150/151 replays); BbSlotChecks150.cs
+         also lets a model-only character layer go on one that carries spells (150 copy of BbNativeHandlers.Slots.cs). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbSlotChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbLineRuleChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\B937PantheonStrikeChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\AirResultChecks.cs" />
+    <!-- 1.0.0.150 copy: a line missile keeps its MissileSpeed whatever its MissileFixedTravelTime (Riven's waves, 22 December 2026). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\ConeTargeterChecks.cs" />
+    <!-- 1.0.0.150 line: buffs update and end on their holder's pass (Riot replays, 20 December 2026); this project has its own copy. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\AiFullSightProposalChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\NeutralOldLifePendingChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbApBonusTowerChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbBuffActionsScheduleChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbNasusChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbNocturneChecks.cs" />
+    <!-- 1.0.0.150: additive slows are summed with the additive bonuses (Riot's replays); copy in Stats/HeroStatsChecks150.cs. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Stats\HeroStatsChecks.cs" />
+    <!-- 1.0.0.150: a hero's windup counts from its cast packet, one step after the press (SpellSystem.WindupLead). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbM3Support.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\CancelRefusalChecks.cs" />
+    <!-- 1.0.0.150 runes: this line's catalog also counts the records 5400-5418 and 8035; copy with the 150 counts in Core/RuneChecks.cs. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Core\RuneChecks.cs" />
+    <!-- 1.0.0.150 line: copies without the 132 line's Amber additions (owner, 19 December 2026: everything that is not 150 goes). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Items\CopiedTorchChecks.cs" />
+    <!-- 1.0.0.150 item figures (150/scripts/Patches): copies with the 150 values in Items/*150.cs -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Items\ItemCapacityPassiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Items\PeriodicRecipientLifeChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Items\AuraScriptStatsLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Items\PurchaseScriptStatsLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\VfxDeliveryLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbSpawnChecks.cs" />
+    <!-- 1.0.0.150: BBMove's ideal-distance speed follows Riot's 150 server (BbNativeHandlers.IdealSpeed, 20 December 2026). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbMoveChecks.cs" />
+    <!-- 1.0.0.150 line: 1.0.0.133-150 champion values (Annie, Garen, Ezreal W, Twitch); this project has its own copies. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbAnnieDifferentialChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\AnnieChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbGarenChecks.cs" />
+    <!-- 3.12: Karma is reworked (Authored/Rework312Checks.cs). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbKarmaChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\BuffCapacityNextLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbTwitchChecks.cs" />
+    <!-- 1.0.0.150 line: Wild Cards are thrown by Twisted Fate himself (no TestCubeRender cube, as in the 150 replays); this project has its own copy. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbTwistedFateChecks.cs" />
+    <!-- 1.0.0.150 line: Spell Flux's 1.0.0.150 missile speed (1000) needs a longer wait in the bounce case table; this project has its own copy. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbB938BounceChecks.cs" />
+    <!-- 1.0.0.150 line: the 150 LEVELS/Map3 is a new scene (the Proving Grounds); this project has its own copy of the check. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Core\Map3LayoutChecks.cs" />
+    <!-- 1.0.0.150 line: the autumn and winter rifts' minions are Core/RiftScenesChecks.cs's (GameMaps.LaneMinionSkinOf). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Minions\HarrowingRiftMinionChecks.cs" />
+    <!-- 1.0.0.150: no game on map 4 (the old Twisted Treeline); this line's copy keeps the checks that read LEVELS/Map4's files. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Core\Map4LaneChecks.cs" />
+    <!-- Port 150: the 150 copies of the pet follow checks; the 150 pet scripts measure distances edge to edge (DistanceBetweenObjectBounds). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\PetRetailFollowChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\PetTeleportForcedMoveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\YorickGhoulFollowHotfixChecks.cs" />
+    <!-- Patch 150 copies: an attack sequence's first packet is a BasicAttackPos (0x1D) and the stop flags are Riot's 150 ones (AttackWire150). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Minions\StopAttackChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Combat\B929OrderChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Network\SpectatorMissileChecks.cs" />
+    <!-- 1.0.0.150 line: AIR 1.70's spectator launch and the 1.0.0.150 client's spectator grid (SpectatorGrid.cs, StockClientLauncher.cs). -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\MaestroSpectateChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\SpectatorGridChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\SpectatorS5Checks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\SpectatorTunnelChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\B931EffectSightChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\PetControlLiveChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Minions\MinionChecks.cs" />
+    <!-- 1.0.0.150 line: the Co-op queues draw their bots from every bot champion (owner, 20 December 2026); copy with that pool. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Air\AirDisabledChampionChecks.cs" />
+    <!-- 1.0.0.150 line: a cone widens a unit by half its selection radius (Cone.cs); copy with that width. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbSpellNativeChecks.cs" />
+    <!-- 1.0.0.150: an item waits for the cast frame and a potion has a cast answer; the level 1 attack speed is 1.0. -->
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Spells\CooldownSyncChecks.cs" />
+    <Compile Remove="$(HostRoot)tests\Amberline.Tests\Scripting\BbTalonChecks.cs" />
+    <ProjectReference Include="../../src/Amberline/Amberline.csproj" />
+    <ProjectReference Include="../../src/Amberline.Tools/Amberline.Tools.csproj" />
+    <ProjectReference Include="../../src/Amberline.Server/Amberline.Server.csproj" />
+    <ProjectReference Include="../../src/Amberline.Host/Amberline.Host.csproj" />
+    <ProjectReference Include="../../src/Amberline.Platform/Amberline.Platform.csproj" />
+    <ProjectReference Include="../../src/Amberline.AirCompanion/Amberline.AirCompanion.csproj" />
+    <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

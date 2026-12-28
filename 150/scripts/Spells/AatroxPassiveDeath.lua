@@ -1,0 +1,80 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Aatrox in stasis for 3 s (Riot: 2.86 to 3.12 s, 22 times; none ended early, so
+-- the early end by moving that the wiki tells of is not here; the buff is announced with 3.25 s each time and the script ends it): he gets
+-- back the blood of the well and 35 percent of its size, evenly over the time (tooltip), and the well empties. His debuffs go (wiki).
+OnBuffActivateBuildingBlocks = {
+  { Function = BBStopMove, Params = { TargetVar = "Owner" } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanMove } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanCast } },
+  { Function = BBDispellNegativeBuffs, Params = { TargetVar = "Owner" } },
+  { Function = BBStopCurrentOverrideAnimation, Params = { TargetVar = "Owner", AnimationName = "", Blend = false } },
+  { Function = BBPlayAnimation, Params = { AnimationName = "Passive_Death", ScaleTime = 0, TargetVar = "Owner", Loop = false,
+      Blend = false, Lock = true } },
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Aatrox_Passive_Death_Activate.troy", BindObjectVar = "Owner",
+      TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+      FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBGetPAROrHealth, Params = { DestVar = "Blood", OwnerVar = "Owner", Function = GetPAR, PARType = PAR_OTHER } },
+  { Function = BBGetPAROrHealth, Params = { DestVar = "Size", OwnerVar = "Owner", Function = GetMaxPAR, PARType = PAR_OTHER } },
+  { Function = BBMath, Params = { Src1Var = "Size", Src1Value = 0, Src2Value = 0.35, DestVar = "Gain", MathOp = MO_MULTIPLY } },
+  { Function = BBMath, Params = { Src1Var = "Gain", Src1Value = 0, Src2Var = "Blood", Src2Value = 0, DestVar = "Gain", MathOp = MO_ADD } },
+  { Function = BBMath, Params = { Src1Var = "Gain", Src1Value = 0, Src2Value = 12, DestVar = "Step", DestVarTable = "InstanceVars",
+      MathOp = MO_DIVIDE } },
+  { Function = BBMath, Params = { Src1Var = "Blood", Src1Value = 0, Src2Value = -12, DestVar = "Drain", DestVarTable = "InstanceVars",
+      MathOp = MO_DIVIDE } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Steps", DestVarTable = "InstanceVars", SrcValue = 0 } },
+  { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
+}
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanMove } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanCast } },
+}
+BuffOnUpdateActionsBuildingBlocks = {
+  { Function = BBIf, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Value2 = 12, CompareOp = CO_LESS_THAN }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, DestVar = "Steps",
+        DestVarTable = "InstanceVars", MathOp = MO_ADD } },
+    { Function = BBIncHealth, Params = { TargetVar = "Owner", HealerVar = "Owner", Delta = 0, DeltaVar = "Step",
+        DeltaVarTable = "InstanceVars" } },
+    { Function = BBIncPAR, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "Drain", DeltaVarTable = "InstanceVars",
+        PARType = PAR_OTHER } },
+  } },
+  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+  { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Start", Src2VarTable = "InstanceVars", Src2Value = 0,
+      DestVar = "Age", MathOp = MO_SUBTRACT } },
+  { Function = BBIf, Params = { Src1Var = "Age", Value2 = 2.95, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+  } },
+}
+OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetTargetable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetInvulnerable } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanMove } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanAttack } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanCast } },
+  { Function = BBIf, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Value2 = 12, CompareOp = CO_LESS_THAN }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, DestVar = "Steps",
+        DestVarTable = "InstanceVars", MathOp = MO_ADD } },
+    { Function = BBIncHealth, Params = { TargetVar = "Owner", HealerVar = "Owner", Delta = 0, DeltaVar = "Step",
+        DeltaVarTable = "InstanceVars" } },
+    { Function = BBIncPAR, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "Drain", DeltaVarTable = "InstanceVars",
+        PARType = PAR_OTHER } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Value2 = 12, CompareOp = CO_LESS_THAN }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, DestVar = "Steps",
+        DestVarTable = "InstanceVars", MathOp = MO_ADD } },
+    { Function = BBIncHealth, Params = { TargetVar = "Owner", HealerVar = "Owner", Delta = 0, DeltaVar = "Step",
+        DeltaVarTable = "InstanceVars" } },
+    { Function = BBIncPAR, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "Drain", DeltaVarTable = "InstanceVars",
+        PARType = PAR_OTHER } },
+  } },
+  { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = true } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AatroxPassiveActivate",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 225, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+}

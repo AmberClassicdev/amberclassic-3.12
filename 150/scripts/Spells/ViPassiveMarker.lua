@@ -1,0 +1,96 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Blast Shield's icon and its two effects while the shield is ready (Riot). The
+-- tooltip shows the shield and the cooldown. It also gives back the charges of Excessive Force.
+OnBuffActivateBuildingBlocks = {
+  { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcValue = 0 } },
+}
+BuffOnUpdateActionsBuildingBlocks = {
+  { Function = BBGetLevel, Params = { TargetVar = "Owner", DestVar = "HeroLevel" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Wait", SrcValue = 18 } },
+  { Function = BBIf, Params = { Src1Var = "HeroLevel", Value2 = 7, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Wait", SrcValue = 13 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "HeroLevel", Value2 = 12, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Wait", SrcValue = 8 } },
+  } },
+  { Function = BBGetPAROrHealth, Params = { DestVar = "MaxHealth", OwnerVar = "Owner", Function = GetMaxHealth, PARType = PAR_MANA } },
+  { Function = BBMath, Params = { Src1Var = "MaxHealth", Src1Value = 0, Src2Value = 0.1, DestVar = "Shield", MathOp = MO_MULTIPLY } },
+  { Function = BBSetBuffToolTipVar, Params = { Value = 0, Index = 2, ValueVar = "Shield" } },
+  { Function = BBSetBuffToolTipVar, Params = { Value = 0, Index = 3, ValueVar = "Wait" } },
+  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Ready", SrcValue = 0 } },
+  { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "ViPassiveReady", Src2VarTable = "CharVars",
+      CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Ready", SrcValue = 1 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_IS_DEAD }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Ready", SrcValue = 0 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Ready", Src2Var = "Shown", Src2VarTable = "InstanceVars", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcVar = "Ready" } },
+    { Function = BBIf, Params = { Src1Var = "Ready", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_Passive_Ready.troy", BindObjectVar = "Owner",
+          TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Glow", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",
+          SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+          FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_Passive_BackPack.troy", BindObjectVar = "Owner",
+          BoneName = "Buffbone_Backpack", TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Pack", EffectIDVarTable = "InstanceVars",
+          SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+          FacesTarget = false } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Glow", EffectIDVarTable = "InstanceVars" } },
+      { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Pack", EffectIDVarTable = "InstanceVars" } },
+    } },
+  } },
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "ELevel", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBIf, Params = { Src1Var = "ELevel", Value2 = 1, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "ViEAmmo", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_LESS_THAN }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "ViENext", Src2VarTable = "CharVars", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+        { Function = BBMath, Params = { Src1Var = "ViEAmmo", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1, DestVar = "ViEAmmo",
+            DestVarTable = "CharVars", MathOp = MO_ADD } },
+        { Function = BBIf, Params = { Src1Var = "ViEAmmo", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_LESS_THAN }, SubBlocks = {
+          { Function = BBGetSlotSpellInfo, Params = { DestVar = "ELevel", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
+              SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+          { Function = BBGetSpellEffect, Params = { DestVar = "Recharge", DataField = "AmmoRechargeTime", SpellName = "ViE",
+              DataFieldByLevel = true, LevelVar = "ELevel" } },
+          { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+          { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult",
+              MathOp = MO_ADD } },
+          { Function = BBMath, Params = { Src1Var = "Recharge", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0,
+              DestVar = "Recharge", MathOp = MO_MULTIPLY } },
+          { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+          { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Recharge", Src2Value = 0, DestVar = "ViENext",
+              DestVarTable = "CharVars", MathOp = MO_ADD } },
+          { Function = BBSetSpellAmmo312, Params = { OwnerVar = "Owner", SlotNumber = 2, Ammo = 0, AmmoVar = "ViEAmmo",
+              AmmoVarTable = "CharVars", Remaining = 0, RemainingVar = "Recharge", Total = 0, TotalVar = "Recharge" } },
+        } },
+        { Function = BBElse, Params = {}, SubBlocks = {
+          { Function = BBSetSpellAmmo312, Params = { OwnerVar = "Owner", SlotNumber = 2, Ammo = 0, AmmoVar = "ViEAmmo",
+              AmmoVarTable = "CharVars", Remaining = 0, Total = 0 } },
+        } },
+      } },
+    } },
+    { Function = BBGetSpellEffect, Params = { DestVar = "Recharge", DataField = "AmmoRechargeTime", SpellName = "ViE",
+        DataFieldByLevel = true, LevelVar = "ELevel" } },
+    { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+    { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult", MathOp = MO_ADD } },
+    { Function = BBMath, Params = { Src1Var = "Recharge", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Recharge",
+        MathOp = MO_MULTIPLY } },
+    { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "Recharge", Index = 1, SlotNumber = 2, SlotType = SpellSlots,
+        SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
+    { Function = BBGetTotalAttackDamage, Params = { TargetVar = "Owner", DestVar = "TotalAD" } },
+    { Function = BBMath, Params = { Src1Var = "TotalAD", Src1Value = 0, Src2Value = 1.15, DestVar = "Punch", MathOp = MO_MULTIPLY } },
+    { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "Punch", Index = 3, SlotNumber = 2, SlotType = SpellSlots,
+        SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
+  } },
+  { Function = BBGetStat, Params = { Stat = GetFlatPhysicalDamageMod, TargetVar = "Owner", DestVar = "BonusAD" } },
+  { Function = BBMath, Params = { Src1Var = "BonusAD", Src1Value = 0, Src2Value = 1.4, DestVar = "QMax", MathOp = MO_MULTIPLY } },
+  { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "QMax", Index = 1, SlotNumber = 0, SlotType = SpellSlots,
+      SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
+  { Function = BBMath, Params = { Src1Var = "BonusAD", Src1Value = 0, Src2Value = 0.02857, DestVar = "WExtra", MathOp = MO_MULTIPLY } },
+  { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "WExtra", Index = 1, SlotNumber = 1, SlotType = SpellSlots,
+      SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
+}

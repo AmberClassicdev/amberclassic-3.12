@@ -1,0 +1,221 @@
+using System.Text.Json;
+using Amberline.Platform;
+using RtmpSharp.IO;
+using RtmpSharp.IO.AMF3;
+using static Amberline.Tests.Air.AirQueueChecks;
+
+namespace Amberline.Tests.Air;
+
+/// <summary>
+/// 3.12 line: what AIR 3.12.13_10_08_16_20 asks that AIR 1.70 did not. Read from the client's code (air/AIR-312.md); none of it has run in the
+/// real client yet.
+/// </summary>
+public static class Air312Checks
+{
+    private const string TradeAlias = AirProtocolNames.ChampionTradeMessage;
+
+    /// <summary>
+    /// The login queue's answer: AIR 3.12 (LoginQueueService) keeps the <c>lqt</c> object and sends it back as text in the login's authToken. The
+    /// platform reads its own token out of it, and still takes the bare token.
+    /// </summary>
+    [Check("server.air312-login-token-comes-back-inside-lqt")]
+    public static void TheLoginTokenComesBackInsideLqt()
+    {
+        TestAssert.Equal("abc", PlatformSessions.TicketOf("{\"token\":\"abc\"}"), "the client's JSON of lqt");
+        TestAssert.Equal("abc", PlatformSessions.TicketOf("abc"), "a bare token");
+        foreach (var odd in new[] { "{", "{}", "[1]", "{\"token\":5}", "" })
+            TestAssert.Equal(odd, PlatformSessions.TicketOf(odd), "any other text is left as it is, and refused as an unknown ticket");
+        var root = TemporaryDirectory("league-air312-lqt");
+        try
+        {
+            using var accounts = new PlatformAccounts(Path.Combine(root, "accounts"));
+            var account = accounts.RegisterPublic("air312lqt", "testing-password", "Air Lqt");
+            var sessions = new PlatformSessions(accounts);
+            var rpc = new PlatformServices(accounts, sessions, new PlatformGames(accounts, NonLaunchingManager(root), "127.0.0.1"));
+            AsObject Credentials(string token) => new("com.riotgames.platform.login.AuthenticationCredentials")
+            {
+                ["username"] = account.Username, ["authToken"] = token, ["clientVersion"] = AirLine.ClientVersion, ["password"] = "", ["locale"] = "en_US",
+            };
+            var session = (AsObject)rpc.Route("c", "loginService", "login",
+                [Credentials(JsonSerializer.Serialize(new { token = sessions.IssueTicket(account) }))])!;
+            TestAssert.True(sessions.AuthenticateChannel("c", account.Username, (string)session["token"]), "logged in");
+            var refused = false;
+            try { rpc.Route("d", "loginService", "login", [Credentials("{\"token\":\"not-a-ticket\"}")]); }
+            catch (Exception) { refused = true; }
+            TestAssert.True(refused, "an unknown token inside lqt is refused");
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>
+    /// Trades (ChampionTradeLCDSController): the request, the answer and the cancel go through gameService.sendChampionTradeMessage, and the server
+    /// hands each to the teammate it names. The sender's name is the session's, whatever the message says.
+    /// </summary>
+    [Check("server.air312-champion-trade-messages")]
+    public static void ChampionTradeMessages() => TradesAsync().GetAwaiter().GetResult();
+
+    private static async Task TradesAsync()
+    {
+        var root = TemporaryDirectory("league-air312-trades");
+        try
+        {
+            await using var rig = new AirPartyQueueChecks.Rig(root);
+            var asker = rig.SignIn("trade312asker");
+            var other = rig.SignIn("trade312other");
+            var enemy = rig.SignIn("trade312enemy");
+            var lobby = (AsObject)rig.Games.Create(rig.Accounts.Get(asker.Id), "Trades", "", 1, 4, AirGameDtos.AllRandomConfigId, "CLASSIC", "NONE");
+            var id = Convert.ToInt32(lobby["id"]);
+            // The seats alternate: the enemy joins second, the teammate third.
+            rig.Games.Join(rig.Accounts.Get(enemy.Id), id, "");
+            rig.Games.Join(rig.Accounts.Get(other.Id), id, "");
+            bool SameTeam(PlatformAccount a, PlatformAccount b) => new[] { "teamOne", "teamTwo" }.Any(team =>
+                ((ArrayCollection)((AsObject)rig.Games.Get(asker.Id, id))[team]).Cast<AsObject>().Select(p => p["summonerInternalName"])
+                    .Intersect([AirGameDtos.InternalName(a), AirGameDtos.InternalName(b)]).Count() == 2);
+            TestAssert.True(SameTeam(asker, other) && !SameTeam(asker, enemy), "the seats");
+
+            object? Send(PlatformAccount from, PlatformAccount to, string type, string? champion = null, string? sender = null) =>
+                rig.Rpc.Route(from.Username, "gameService", "sendChampionTradeMessage", [new AsObject(TradeAlias)
+                {
+                    ["championTradeMessageType"] = type, ["senderInternalSummonerName"] = sender ?? AirGameDtos.InternalName(from),
+                    ["receiverInternalSummonerName"] = AirGameDtos.InternalName(to), ["champion"] = champion,
+                }]);
+            bool Refused(Action call) { try { call(); return false; } catch (Exception exception) when (exception is AirFault or ArgumentException) { return true; } }
+            TestAssert.True(Refused(() => Send(asker, other, "CHAMPION_TRADE_REQUEST", "Annie")), "no trade before the selection");
+
+            rig.Games.Start(asker.Id, id, Convert.ToInt64(((AsObject)rig.Games.Get(asker.Id, id))["optimisticLock"]));
+            var game = (AsObject)rig.Games.Get(asker.Id, id);
+            TestAssert.Equal("POST_CHAMP_SELECT", game["gameState"]);
+            int Champion(PlatformAccount who) => ((ArrayCollection)((AsObject)rig.Games.Get(who.Id, id))["playerChampionSelections"]).Cast<AsObject>()
+                .Where(row => (string)row["summonerInternalName"] == AirGameDtos.InternalName(who)).Select(row => Convert.ToInt32(row["championId"])).Single();
+            var (mine, theirs) = (Champion(asker), Champion(other));
+            rig.Pushed.Clear();
+            TestAssert.True(Send(asker, other, "CHAMPION_TRADE_REQUEST", AirGameDtos.AllChampionNames[mine], sender: AirGameDtos.InternalName(enemy)) is null);
+            var (account, body) = rig.Pushed.Single();
+            TestAssert.Equal(other.Id, account, "only the teammate named gets it");
+            Air170WireChecks.RequireClientShapes(body, "ChampionTradeMessage");
+            TestAssert.Equal(TradeAlias, body.TypeName);
+            TestAssert.Equal("CHAMPION_TRADE_REQUEST", body["championTradeMessageType"]);
+            TestAssert.Equal(AirGameDtos.InternalName(asker), body["senderInternalSummonerName"], "the sender is the session's own summoner");
+            TestAssert.Equal(AirGameDtos.InternalName(other), body["receiverInternalSummonerName"]);
+            TestAssert.Equal(AirGameDtos.AllChampionNames[mine], body["champion"]);
+
+            TestAssert.True(Refused(() => Send(asker, enemy, "CHAMPION_TRADE_REQUEST", "Annie")), "not to the other team");
+            TestAssert.True(Refused(() => Send(asker, asker, "CHAMPION_TRADE_REQUEST", "Annie")), "not to oneself");
+            TestAssert.True(Refused(() => Send(asker, other, "CHAMPION_TRADE_ANYTHING")), "only the client's six kinds");
+            TestAssert.True(Refused(() => Send(asker, other, "CHAMPION_TRADE_REQUEST", "NotAChampion")), "only a champion's name");
+            TestAssert.Equal(1, rig.Pushed.Count, "a refused message goes nowhere");
+
+            foreach (var type in new[] { "CHAMPION_TRADE_BUSY", "CHAMPION_TRADE_NOT_ALLOWED", "CHAMPION_TRADE_REJECT", "CHAMPION_TRADE_ACCEPT", "CHAMPION_TRADE_CANCELLED" })
+            {
+                rig.Pushed.Clear();
+                Send(other, asker, type);
+                TestAssert.Equal((asker.Id, type), (rig.Pushed.Single().Account, (string)rig.Pushed.Single().Body["championTradeMessageType"]));
+            }
+            // After the ACCEPT the asker's client calls tradeChampion, which swaps.
+            rig.Rpc.Route(asker.Username, "gameService", "tradeChampion", [AirGameDtos.InternalName(other), (double)theirs]);
+            TestAssert.Equal((theirs, mine), (Champion(asker), Champion(other)), "the two champions are swapped");
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>
+    /// The calls AIR 3.12 makes by itself for what this server does not have: its league places (after every game), and the rerolls (its own
+    /// profile), whose only quiet refusal is ServiceNotAvailableException.
+    /// </summary>
+    [Check("server.air312-leagues-and-rerolls-are-absent-quietly")]
+    public static void LeaguesAndRerollsAreAbsentQuietly() => AbsentAsync().GetAwaiter().GetResult();
+
+    private static async Task AbsentAsync()
+    {
+        var root = TemporaryDirectory("league-air312-absent");
+        try
+        {
+            await using var rig = new AirPartyQueueChecks.Rig(root);
+            var player = rig.SignIn("absent312");
+            var leagues = (AsObject)rig.Rpc.Route(player.Username, "leaguesServiceProxy", "getMyLeaguePositions", [])!;
+            Air170WireChecks.RequireClientShapes(leagues, "SummonerLeagueItemsDTO");
+            TestAssert.Equal(0, ((ArrayCollection)leagues["summonerLeagues"]).Count, "no league place");
+            AirFault? fault = null;
+            try { rig.Rpc.Route(player.Username, "lcdsRerollService", "getPointsBalance", []); }
+            catch (AirFault refused) { fault = refused; }
+            TestAssert.Equal(AirProtocolNames.RerollNotAvailableException, fault?.Alias, "the one class RerollServiceImpl handles");
+            TestAssert.True(Air170WireAuditChecks.Classes.Value.ContainsKey(fault!.Alias), "and the client registers it");
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>The fields AIR 3.12 reads without a test, or whose absence opens a question: the accept window's length, the reward warnings.</summary>
+    [Check("server.air312-new-game-fields")]
+    public static void NewGameFields() => FieldsAsync().GetAwaiter().GetResult();
+
+    private static async Task FieldsAsync()
+    {
+        var root = TemporaryDirectory("league-air312-fields");
+        try
+        {
+            await using var rig = new AirPartyQueueChecks.Rig(root);
+            var owner = rig.SignIn("fields312");
+            var game = (AsObject)rig.Games.Create(rig.Accounts.Get(owner.Id), "Fields", "", 1, 2, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE");
+            Air170WireChecks.RequireClientShapes(game, "GameDTO");
+            TestAssert.Equal((int)AirLine.PopAcceptTime.TotalSeconds, game["joinTimerDuration"]);
+            TestAssert.Equal(0, ((ArrayCollection)game["practiceGameRewardsDisabledReasons"]).Count, "an empty list, not null: null asks a question for uneven teams");
+            foreach (var row in ((System.Collections.IEnumerable)rig.Games.List()).Cast<AsObject>()) Air170WireChecks.RequireClientShapes(row, "PracticeGameSearchResult");
+            TestAssert.True(AirDtos.GameTypes().Cast<AsObject>().All(type => type["duplicatePick"] is false), "no mode takes a champion twice");
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>A custom game's name changes nothing: "[bots]" seats no bot and "[hard]" no harder one; a bot added by hand plays the
+    /// client's spells for the game's mode.</summary>
+    [Check("server.air312-game-names-and-bot-seats")]
+    public static void GameNamesAndBotSeats() => BotSeatsAsync().GetAwaiter().GetResult();
+
+    private static async Task BotSeatsAsync()
+    {
+        var root = TemporaryDirectory("league-air312-bots");
+        try
+        {
+            using var accounts = new PlatformAccounts(Path.Combine(root, "accounts"));
+            await using var manager = NonLaunchingManager(root);
+            var clock = new ManualClock();
+            var games = new PlatformGames(accounts, manager, "127.0.0.1", clock) { Push = (_, _) => { } };
+            var folder = Path.Combine(root, "games");
+            foreach (var (map, size) in new[] { (1, 10), (8, 10), (10, 6) })
+            {
+                var owner = accounts.RegisterPublic("names" + map, "testing-password", "Names " + map);
+                var mode = Amberline.Core.GameMaps.ModeOf(map);
+                var id = Convert.ToInt32(((AsObject)games.Create(owner, $"Map {map} [bots] [hard]", "", map, size, AirGameDtos.BlindPickConfigId, mode, "NONE"))["id"]);
+                games.AddBot(owner.Id, 1, Amberline.Core.Team.Chaos, 0);
+                games.Start(owner.Id, id, (long)(double)((AsObject)games.Get(owner.Id, id))["optimisticLock"]);
+                var game = (AsObject)games.Get(owner.Id, id);
+                TestAssert.Equal((1, 1), (((ArrayCollection)game["teamOne"]).Count, ((ArrayCollection)game["teamTwo"]).Count), $"map {map}: the name seats no bot");
+                games.Pick(owner.Id, 22);
+                games.LockIn(owner.Id);
+                var before = Directory.Exists(folder) ? Directory.GetDirectories(folder) : [];
+                clock.Now = clock.Now.AddMinutes(2);
+                games.Tick();
+                var bot = Amberline.Server.MatchRoster.Read(Path.Combine(Directory.GetDirectories(folder).Except(before).Single(), "roster.json")).Single(seat => seat.IsBot);
+                TestAssert.Equal("normal", bot.BotProfile, $"map {map}: the name sets no profile");
+                TestAssert.Equal(map == 8 ? "SummonerDot,SummonerHaste" : "SummonerDot,SummonerExhaust", $"{bot.SummonerSpell1},{bot.SummonerSpell2}",
+                    $"map {map}: AnnieBotSummonerSpells{mode}.inibin");
+            }
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>A new account's rune pages are empty and keep the client's own names: no ready-made page.</summary>
+    [Check("server.air312-no-ready-made-rune-pages")]
+    public static void NoReadyMadeRunePages()
+    {
+        var root = TemporaryDirectory("league-air312-runes");
+        try
+        {
+            using var accounts = new PlatformAccounts(root);
+            var account = accounts.Get(accounts.RegisterPublic("runes312", "testing-password", "Runes 312").Id);
+            var pages = PlatformAccounts.RunePagesFor(account);
+            TestAssert.True(pages.Count() > 1 && pages.All(page => page.Slots.Count == 0), "every page is empty");
+            TestAssert.False(File.Exists(Path.Combine(root, "rune-presets.json")));
+        }
+        finally { DeleteDirectory(root); }
+    }
+}

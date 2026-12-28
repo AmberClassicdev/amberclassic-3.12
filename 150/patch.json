@@ -1,0 +1,15 @@
+{
+  "label": "3.12 (October 2013)",
+  "clientZip": "patch-3.12-client-bundle.zip",
+  "releaseTagPrefix": "p312-v",
+  "releasesPage": "https://files.amberclassic.dev/312/join/",
+  "joinPage": "https://files.amberclassic.dev/312/join/",
+  "firstPlayerRelease": "0.1.0",
+  "home": { "name": "Amberline 312", "marker": "amberline-312-install.json" },
+  "homeBefore637": false,
+  "gameFolder": "the 3.12 game folder",
+  "maps": ["Map1", "Map8", "Map10", "Map12"],
+  "airSwf": { "name": "LolClient.swf", "size": 6789 },
+  "airAddedEntries": ["lib", "mod"],
+  "ports": { "web": 8690, "remote": 8691, "rtmp": 2399, "chat": 5242, "gameFirst": 5519, "gameLast": 5522 }
+}

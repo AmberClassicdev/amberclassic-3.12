@@ -1,0 +1,41 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Ring of Frost (W), 3.12.0.258: in the cast's own frame the enemies within
+-- CastRange (450; Riot: up to 448) take Effect1 (+ Coefficient x ability power) and are rooted for Effect2 s and 0.1 more (Riot, 3.11: 1.2
+-- to 1.6 s announced where Effect2 is 1.1 to 1.5). Riot also sends an invisible missile (LissandraWRootMissile) per champion, which does
+-- nothing that can be seen: left out, but for its buff on her.
+SelfExecuteBuildingBlocks = {
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBPlayAnimation, Params = { AnimationName = "Spell2", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false,
+      Lock = false } },
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Here" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_W_nova.troy", BindObjectVar = "Nothing", PosVar = "Here",
+      TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+      FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRange", SpellName = "LissandraW" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Time", Effect = 2, SpellName = "LissandraW", LevelVar = "Level" } },
+  { Function = BBMath, Params = { Src1Var = "Time", Src1Value = 0, Src2Value = 0.1, DestVar = "Time", MathOp = MO_ADD } },
+  { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 0, RangeVar = "Reach",
+      Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
+    { Function = BBBreakSpellShields, Params = { TargetVar = "Unit" } },
+    { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1, SpellName = "LissandraW", LevelVar = "Level" } },
+    { Function = BBGetSpellCoefficient, Params = { DestVar = "ScalingRatio", Coefficient = 1, SpellName = "LissandraW" } },
+    { Function = BBGetStat, Params = { Stat = GetFlatMagicDamageMod, TargetVar = "Owner", DestVar = "ScalingStat" } },
+    { Function = BBMath, Params = { Src1Var = "ScalingStat", Src1Value = 0, Src2Var = "ScalingRatio", Src2Value = 0,
+        DestVar = "ScalingBonus", MathOp = MO_MULTIPLY } },
+    { Function = BBMath, Params = { Src1Var = "Damage", Src1Value = 0, Src2Var = "ScalingBonus", Src2Value = 0, DestVar = "Damage",
+        MathOp = MO_ADD } },
+    { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Unit", Damage = 0,
+        DamageVar = "Damage", DamageType = MAGIC_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
+        SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
+    { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "LissandraWFrozen",
+        BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Snare, MaxStack = 1, NumberOfStacks = 1, Duration = 0,
+        DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = true, IsHiddenOnClient = false } },
+    { Function = BBMath, Params = { Src1Var = "LissandraIceAt", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1,
+        DestVar = "LissandraIceAt", DestVarTable = "CharVars", MathOp = MO_SUBTRACT } },
+    { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Unit", BuffName = "LissandraWRootMissile",
+        BuffAddType = BUFF_STACKS_AND_RENEWS, StacksExclusive = false, BuffType = BUFF_Aura, MaxStack = 100, NumberOfStacks = 1,
+        Duration = 2, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
+  } },
+}

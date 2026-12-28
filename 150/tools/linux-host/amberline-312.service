@@ -1,0 +1,24 @@
+[Unit]
+Description=Amberline 312 (game server and accounts)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@INSTALL@/app/platform
+Environment=HOME=@INSTALL@/data
+# The 1.0.0.132 line's Platform on the same machine takes 8088, the 1.0.0.150 line's 8188.
+Environment=AMBERLINE_SPECTATOR_GRID_PORT=8288
+ExecStart=@INSTALL@/app/platform/Amberline.Platform --home
+# Always: the page's Restart ends this process on purpose (exit 0), and systemd then starts the next one.
+Restart=always
+RestartSec=5
+TimeoutStopSec=60
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

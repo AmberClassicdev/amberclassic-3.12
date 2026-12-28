@@ -1,0 +1,78 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Decisive Strike (Q), 3.12.0.258: slows go, GarenQHaste for Effect5 s, and the
+-- next attack within Effect6 s is GarenQAttack. The slot is closed while the attack is armed and its cooldown starts when that ends, by the
+-- hit or by time (Riot). The buff keeps the spell's name: the 3.12 client has no GarenQBuff script, only its text. The three effects are
+-- those of the 3.12 stub; their bones come from Riot's 4.17 traffic (RiotZed notes), and the electric sword is Steel Legion's (skin 5; the
+-- 3.11 replays draw it on those two bones).
+SelfExecuteBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
+      SlotNumber = 0, Src = 0, BroadcastEvent = false } },
+  { Function = BBSpellBuffRemoveType, Params = { TargetVar = "Owner", Type = BUFF_Slow } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Time", Effect = 5, SpellName = "GarenQ", LevelVar = "Level" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Window", Effect = 6, SpellName = "GarenQ", LevelVar = "Level" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "GarenQHaste",
+      BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 0, DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
+      IsHiddenOnClient = false } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "GarenQ",
+      BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 0, DurationVar = "Window", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
+      IsHiddenOnClient = false } },
+}
+OnBuffActivateBuildingBlocks = {
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBSealSpellSlot, Params = { State = true, SlotType = SpellSlots, SpellSlot = 0, TargetVar = "Owner",
+      SpellbookType = SPELLBOOK_CHAMPION } },
+  { Function = BBCancelAutoAttack, Params = { TargetVar = "Owner", Reset = true } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "garen_base_q_cas.troy", BindObjectVar = "Owner", BoneName = "Root",
+      TargetObjectVar = "Owner", TargetBoneName = "Root", Flags = 0, EffectIDVar = "Fx1", EffectIDVarTable = "InstanceVars",
+      SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+      FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+      FacesTarget = false } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "garen_base_q_cas_sword.troy", BindObjectVar = "Owner", BoneName = "Weapon",
+      TargetObjectVar = "Owner", TargetBoneName = "Weapon", Flags = 0, EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars",
+      SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+      FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+      FacesTarget = false } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { EffectName = "garen_steel_q_electric_sword.troy", BindObjectVar = "Owner",
+        BoneName = "BUFFBONE_CSTM_WEAPON_4", TargetObjectVar = "Owner", TargetBoneName = "BUFFBONE_CSTM_WEAPON_4", Flags = 0,
+        EffectIDVar = "Fx3", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+        UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+        SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+    { Function = BBSpellEffectCreate, Params = { EffectName = "garen_steel_q_electric_sword.troy", BindObjectVar = "Owner",
+        BoneName = "BUFFBONE_CSTM_WEAPON_6", TargetObjectVar = "Owner", TargetBoneName = "BUFFBONE_CSTM_WEAPON_6", Flags = 0,
+        EffectIDVar = "Fx4", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+        UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+        SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  } },
+}
+BuffOnPreAttackBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBSkipNextAutoAttack, Params = { TargetVar = "Owner" } },
+  { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Target", PosVar = "Target", EndPosVar = "Target",
+      OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+      OverrideCoolDownCheck = false, FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
+      UpdateAutoAttackTimer = false } },
+}
+OnBuffDeactivateBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Wait", DataField = "Cooldown", SpellName = "GarenQ", DataFieldByLevel = true,
+      LevelVar = "Level" } },
+  { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+  { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult", MathOp = MO_ADD } },
+  { Function = BBMath, Params = { Src1Var = "Wait", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Wait",
+      MathOp = MO_MULTIPLY } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
+      SlotNumber = 0, Src = 0, SrcVar = "Wait", BroadcastEvent = false } },
+  { Function = BBSealSpellSlot, Params = { State = false, SlotType = SpellSlots, SpellSlot = 0, TargetVar = "Owner",
+      SpellbookType = SPELLBOOK_CHAMPION } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx1", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx3", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx4", EffectIDVarTable = "InstanceVars" } },
+}

@@ -1,0 +1,5 @@
+-- NOT RETAIL. Shurelya's Reverie (3.12). Client text of 3.12: "+10% Cooldown Reduction" (not unique). The active is
+-- Spells/ShurelyasCrest.lua.
+UpdateSelfBuffStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncPercentCooldownMod, TargetVar = "Owner", Delta = -0.1 } },
+}

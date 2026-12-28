@@ -1,0 +1,65 @@
+# Fichiers du client, replays et extraits : jamais dans Git
+*.exe
+*.dll
+*.lrf
+*.lrs
+*.lrpkt
+*.inibin
+*.troybin
+*.raf
+*.raf.dat
+*.swf
+*.jsonl.gz
+*.wire
+__pycache__/
+bin/
+obj/
+
+# Repris de la ligne 150
+# Build output
+**/bin/
+**/obj/
+artifacts/
+.artifacts/
+**/native/enet/build/
+**/native/exehost/build/
+.tools/
+.vs/
+*.user
+
+# Never commit client files, game data, captures or local state (see CONTRIBUTING.md)
+*.pdb
+*.luaobj
+*.dds
+*.tga
+*.sco
+*.scb
+*.skn
+*.skl
+*.anm
+*.wpk
+*.bnk
+*.fsb
+*.pcap
+*.pcapng
+*.dmp
+/DATA/
+/*/DATA/
+/LEVELS/
+/*/LEVELS/
+/captures/
+/*/captures/
+/platform-data/
+/*/platform-data/
+/logs/
+/*/logs/
+# The checks are in each line folder (126/, 132/) and in host/.
+/*/tests/*/Fixtures/*
+!/*/tests/*/Fixtures/blowfish.json
+
+# Python caches
+*.pyc
+
+
+# Noms de classes tirés du client : produits par air/dto.py, jamais versionnés
+150/tools/air/air312-classes.json

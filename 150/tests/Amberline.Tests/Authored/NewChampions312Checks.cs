@@ -1,0 +1,727 @@
+using Amberline.Core;
+using Amberline.Data;
+using Amberline.Network.Protocol;
+using Amberline.Simulation;
+using static Amberline.Tests.BbM3;
+
+namespace Amberline.Tests;
+
+/// <summary>
+/// NOT RETAIL. The ten champions 3.12 has and 1.0.0.150 does not, as written in 150/scripts. Expected numbers are read from the player's spell data, as the
+/// scripts read them; the others are quoted, with their source, in the scripts.
+/// </summary>
+public static class NewChampions312Checks
+{
+    private static double Effect(string spell, int effect, int rank = 1) => GameData.Default.Spell(spell, 3).EffectNumber(effect, rank);
+    private static double Ratio(string spell) => GameData.Default.Spell(spell, 5).Coefficient;
+
+    private static Match Arena(string champion, double foeAt = 7400)
+    {
+        var match = new Match(champion, foeChampion: "Orianna");
+        match.Learn(1);
+        for (var slot = 0; slot < 4; slot++) match.Module.Router!.RunLevelUpSpell(match.Hero, slot);
+        match.Hero.Position = new Position2(7000, 7000);
+        Bare(match.Foe, foeAt);
+        match.Advance(0.3);
+        return match;
+    }
+
+    private static void Bare(Entity foe, double x)
+    {
+        foe.Position = new Position2(x, 7000);
+        foe.Armor = 0.0;
+        foe.SpellBlock = 0.0;
+    }
+
+    private static List<double> SpellHits(Match match, string victim = "Foe") =>
+        HitsOn(match, victim).Where(hit => hit.Kind.StartsWith("Spell")).Select(hit => hit.Raw).ToList();
+
+    private static void HasBuff(Entity unit, string name, bool expected = true) =>
+        TestAssert.True(Buff(unit, name) is not null == expected, $"{name} {(expected ? "expected" : "not expected")} ({Names(unit)})");
+
+    private static void Attack(Match match, Entity target, double seconds = 1.0)
+    {
+        TestAssert.True(match.Runtime.Combat.QueueBasicAttack(match.Hero, target), "attack queued");
+        match.Advance(seconds);
+    }
+
+    [Check("authored312.zed-razor-shuriken-hits-the-second-enemy-for-less")]
+    public static void ZedQ()
+    {
+        using var match = Arena("Zed");
+        var first = Enemy(match, "First", new Position2(7200, 7000));
+        first.Armor = 0;
+        TestAssert.True(match.Cast(0, at: new Position2(8000, 7000)), "Q casts");
+        match.Advance(1.2);
+        TestAssert.Near(Effect("ZedShuriken", 1), SpellHits(match, "First").Single(), 0.05, "the first enemy takes Effect1");
+        TestAssert.Near(Effect("ZedShuriken", 1) * 0.6, SpellHits(match).Single(), 0.05, "the next one 60 percent");
+    }
+
+    [Check("authored312.zed-living-shadow-copies-the-shuriken-and-is-a-place-to-swap-to")]
+    public static void ZedW()
+    {
+        using var match = Arena("Zed", 7300);
+        TestAssert.True(match.Cast(1, at: new Position2(7000, 7300)), "W casts");
+        match.Advance(0.5);
+        var shadow = match.Runtime.World.Entities.Values.First(unit => unit.StatCharacterName == "ZedShadow");
+        TestAssert.Near(700, Amberline.Network.Replication.VisibilityRules.TerrainVisionRange(shadow), 0.5, "the shadow sees 700 (V3.07)");
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(1.2);
+        TestAssert.Equal(2, SpellHits(match).Count, "his shuriken and the shadow's");
+        TestAssert.True(match.Cast(1), "W again");
+        match.Advance(0.3);
+        TestAssert.Near(7300, match.Hero.Position.Z, 60, "he takes the shadow's place");
+    }
+
+    // ExpirationTimer hides its unit: the shadows wore it, so the client drew their particles and no body.
+    [Check("authored312.zed-shadows-are-drawn-while-they-live-and-hidden-once-dead")]
+    public static void ZedShadowsAreDrawn()
+    {
+        foreach (var slot in new[] { 1, 3 })
+        {
+            using var match = Arena("Zed", 7300);
+            TestAssert.True(slot == 1 ? match.Cast(1, at: new Position2(7000, 7300)) : match.Cast(3, match.Foe), $"slot {slot} casts");
+            var seen = new HashSet<uint>();
+            Entity[] shadows() => match.Runtime.World.Entities.Values.Where(unit => unit.StatCharacterName == "ZedShadow" && !unit.Buffs.Any(buff => buff.Name == "ExpirationTimer")).ToArray();
+            for (var step = 0; step < 180; step++)
+            {
+                match.Advance(1.0 / 30.0);
+                foreach (var shadow in shadows())
+                {
+                    if (shadow.Alive) seen.Add(shadow.NetId);
+                    var hidden = (Amberline.Simulation.Buffs.CharacterState.ActionWord(shadow) & Amberline.Simulation.Buffs.CharacterState.NoRenderBit) != 0;
+                    TestAssert.Equal(!shadow.Alive, hidden, $"slot {slot}: hidden only once dead");
+                }
+            }
+            TestAssert.Equal(slot == 1 ? 1 : 3, seen.Count, $"slot {slot}: the shadows it makes");
+            TestAssert.False(shadows().Any(shadow => shadow.Alive), $"slot {slot}: all gone");
+        }
+    }
+
+    // S2C_UnitSetLookAt (0x10F) right before the cast answer: type 0 a direction, 1 a point, 2 a unit (3.12 replays).
+    [Check("authored312.a-cast-tells-where-its-caster-aims")]
+    public static void CastsAim()
+    {
+        var failures = new List<string>();
+        foreach (var (champion, slot, expected) in new[]
+                 {
+                     ("Lucian", 0, 2), ("Lucian", 1, 1), ("Lucian", 2, -1), ("Lucian", 3, 0), ("Zed", 0, 1), ("Zed", 1, -1), ("Zed", 2, -1), ("Thresh", 2, 0),
+                     ("Vi", 0, 0), ("Vi", 3, 2), ("Nami", 0, 1), ("Nami", 1, 2), ("Jinx", 2, -1), ("Zac", 0, 1), ("Zac", 3, -1), ("Lissandra", 1, -1),
+                 })
+        {
+            using var match = Arena(champion);
+            var wire = Observe(match, Team.Order, match.Hero);
+            var from = wire.Packets.Count;
+            if (!match.Cast(slot, match.Foe) && !match.Cast(slot, at: match.Foe.Position)) { failures.Add($"{champion} {slot} not cast"); continue; }
+            match.Advance(1.0 / 30.0);
+            var sent = wire.Packets.Skip(from).Select(item => item.Packet.Plaintext.ToArray()).ToList();
+            // The hero also attacks the foe beside him: his attacks have an aim of their own.
+            var answer = sent.FindIndex(p => p[0] == 0xBE);
+            var aim = answer <= 0 ? -1 : sent.FindIndex(answer - 1, 1, p => p.Length == 24 && p[0] == SpellPackets.Extended312Opcode && BitConverter.ToUInt16(p, 5) == SpellPackets.UnitSetLookAt312 && BitConverter.ToUInt32(p, 1) == match.Hero.NetId);
+            var type = aim < 0 ? -1 : sent[aim][7];
+            if (type != expected) failures.Add($"{champion} {slot}: type {type}, Riot {expected}");
+            if (aim < 0) continue;
+            var x = BitConverter.ToSingle(sent[aim], 8);
+            if (type == 0 ? x <= 0 : x < 7395) failures.Add($"{champion} {slot}: x {x}");
+            if (BitConverter.ToUInt32(sent[aim], 20) != (type == 2 ? match.Foe.NetId : 0)) failures.Add($"{champion} {slot}: target");
+        }
+        TestAssert.True(failures.Count == 0, string.Join(" / ", failures));
+    }
+
+    [Check("authored312.nami-aqua-prison-stuns-and-ebb-and-flow-bounces-three-times")]
+    public static void NamiQW()
+    {
+        using var match = Arena("Nami");
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(1.5);
+        TestAssert.Near(Effect("NamiQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+        HasBuff(match.Foe, "NamiQDebuff");
+        match.Refill();
+        match.Ally.Position = new Position2(7300, 7200);
+        match.Ally.Health = 200;
+        match.Hero.Health = 200;
+        var before = (match.Ally.Health, match.Hero.Health);
+        TestAssert.True(match.Cast(1, match.Ally), "W casts on the ally");
+        match.Advance(1.5);
+        TestAssert.Equal(2, SpellHits(match).Count, "it bounces to the enemy");
+        TestAssert.True(match.Ally.Health > before.Item1 + 20 && match.Hero.Health > before.Item2 + 20, $"it heals the ally, then her ({before} -> {match.Ally.Health}, {match.Hero.Health})");
+    }
+
+    [Check("authored312.vi-vault-breaker-grows-with-the-charge")]
+    public static void ViQ()
+    {
+        using var match = Arena("Vi", 7300);
+        double Charged(double seconds)
+        {
+            match.Hero.Position = new Position2(7000, 7000);
+            Bare(match.Foe, 7300);
+            match.Refill();
+            TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), "Q starts to charge");
+            match.Advance(seconds);
+            match.Runtime.Spells.UpdateCharge(match.Hero, new Amberline.Network.Protocol.ChargePackets.ChargeUpdate(0, false, true, 7800f, 0f, 7000f));
+            match.Advance(1.5);
+            return SpellHits(match).Last();
+        }
+        double quick = Charged(0.1), full = Charged(1.4);
+        TestAssert.True(quick >= Effect("ViQ", 1) - 0.05 && quick < full, $"a short charge deals less ({quick}, {full})");
+        TestAssert.Near(Effect("ViQ", 2), full, 0.05, "a full one Effect2");
+    }
+
+    [Check("authored312.vi-assault-and-battery-reaches-the-champion")]
+    public static void ViR()
+    {
+        using var match = Arena("Vi", 7600);
+        TestAssert.True(match.Cast(3, match.Foe), "R casts on a champion");
+        match.Advance(2.0);
+        TestAssert.Near(Effect("ViR", 1), SpellHits(match).Last(), 0.05, "R deals Effect1");
+    }
+
+    [Check("authored312.thresh-death-sentence-holds-the-enemy-and-flay-hits")]
+    public static void ThreshQE()
+    {
+        using var match = Arena("Thresh");
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(1.0);
+        TestAssert.Near(Effect("ThreshQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+        HasBuff(match.Foe, "ThreshQ");
+        match.Advance(3.0);
+        match.Foe.Position = new Position2(7250, 7000);
+        TestAssert.True(match.Cast(2, match.Foe), "E casts");
+        match.Advance(0.8);
+        TestAssert.Near(Effect("ThreshE", 1), SpellHits(match).Last(), 0.05, "E deals Effect1");
+    }
+
+    [Check("authored312.thresh-cannot-flash-during-the-wind-up-of-death-sentence")]
+    public static void ThreshNoFlash()
+    {
+        using var match = Arena("Thresh", 9000);
+        match.Hero.SummonerSpells = ["SummonerFlash", "SummonerDot"];
+        TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), "Q casts");
+        match.Advance(0.2);
+        TestAssert.True(match.Hero.SpellSeals.IsSealed(true, 0), "Flash is sealed (V3.08)");
+        match.Advance(0.5);
+        TestAssert.True(!match.Hero.SpellSeals.IsSealed(true, 0), "and free again once the scythe has left");
+    }
+
+    [Check("authored312.quinn-blinding-assault-blinds-and-vault-marks")]
+    public static void QuinnQE()
+    {
+        using var match = Arena("Quinn");
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.9);
+        TestAssert.Near(Effect("QuinnQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+        HasBuff(match.Foe, "QuinnQ");
+        match.Advance(5.0);
+        TestAssert.True(match.Cast(2, match.Foe), "E casts");
+        match.Advance(0.5);
+        TestAssert.Near(Effect("QuinnE", 2), SpellHits(match).Last(), 0.05, "E deals Effect2");
+        HasBuff(match.Foe, "QuinnW");
+    }
+
+    [Check("authored312.zac-spells-cost-his-health-and-leave-goo")]
+    public static void ZacQ()
+    {
+        using var match = Arena("Zac", 7300);
+        var before = match.Hero.Health;
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.5);
+        TestAssert.Near(before * 0.96, match.Hero.Health, 1, "Q takes 4 percent of his health");
+        match.Advance(0.5);
+        TestAssert.Near(Effect("ZacQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+    }
+
+    [Check("authored312.lissandra-ice-shard-slows-and-ring-of-frost-roots")]
+    public static void LissandraQW()
+    {
+        using var match = Arena("Lissandra");
+        TestAssert.True(match.Cast(0, at: new Position2(7600, 7000)), "Q casts");
+        match.Advance(0.8);
+        TestAssert.Near(Effect("LissandraQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+        HasBuff(match.Foe, "LissandraQMissile");
+        TestAssert.True(match.Cast(1), "W casts");
+        match.Advance(0.2);
+        TestAssert.Near(Effect("LissandraW", 1), SpellHits(match).Last(), 0.05, "W deals Effect1");
+        HasBuff(match.Foe, "LissandraWFrozen");
+    }
+
+    [Check("authored312.aatrox-dark-flight-knocks-up")]
+    public static void AatroxQ()
+    {
+        using var match = Arena("Aatrox", 7600);
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.8);
+        TestAssert.Near(Effect("AatroxQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
+        HasBuff(match.Foe, "AatroxQKnockup");
+        match.Advance(1.1);
+        HasBuff(match.Foe, "AatroxQKnockup", false);
+    }
+
+    // The throws of 8 to 10 units are read to a few units of the lattice (Riot: 1.4 to 1.95 s for Vi), and MovementSystem.OffClientAxis
+    // turns the slow ones off the axes.
+    // Riot sends a throw at length / time, whatever the length: a wall that moves the landing changes neither the time nor the height (3.11 and 3.12 replays, 0x63).
+    [Check("authored312.a-throw-lasts-the-same-beside-a-wall")]
+    public static void Throws()
+    {
+        var failures = new List<string>();
+        foreach (var (champion, slot, length, seconds) in new[]
+                 {
+                     ("Aatrox", 0, 10.0, 1.0), ("Nami", 3, 80.0, 0.5), ("Thresh", 2, 200.0, 0.38), ("Quinn", 2, 75.0, 0.3), ("Zac", 3, 250.0, 0.5), ("Vi", 3, 8.0, 1.57), ("Nami", 0, 10.0, 2.7),
+                 })
+        foreach (var wall in new[] { false, true })
+        {
+            using var match = Arena(champion, 7200);
+            if (wall)
+            {
+                match.Foe.Position = new Position2(4061, 10142);
+                match.Hero.Position = new Position2(4261, 10142);
+            }
+            else match.Foe.Position = new Position2(7170, 7110);  // off the axes, which the client cannot draw a dash along
+            var label = $"{champion} {slot}{(wall ? " beside a wall" : "")}";
+            if (!match.Cast(slot, match.Foe) && !match.Cast(slot, at: match.Foe.Position)) { failures.Add($"{label} not cast"); continue; }
+            ForcedMoveState? thrown = null;
+            for (var step = 0; step < 90 && thrown is null; step++)
+            {
+                match.Advance(1.0 / 30.0);
+                thrown = match.Foe.ForcedMove;
+            }
+            if (thrown is null) { failures.Add($"{label}: not thrown"); continue; }
+            var way = Math.Sqrt(Math.Pow(thrown.Destination.X - match.Foe.Position.X, 2) + Math.Pow(thrown.Destination.Z - match.Foe.Position.Z, 2));
+            if (Math.Abs(way / thrown.Speed - seconds) > seconds * (length < 20 ? 0.26 : 0.12)) failures.Add($"{label}: {way / thrown.Speed:F2} s, Riot {seconds}");
+            if (!wall && Math.Abs(way - length) > length * 0.12 + 11) failures.Add($"{label}: {way:F0} long, Riot {length}");
+        }
+        TestAssert.True(failures.Count == 0, string.Join(" / ", failures));
+    }
+
+    [Check("authored312.passive-tooltips-carry-the-values-of-the-replays")]
+    public static void PassiveTooltips()
+    {
+        using (var lucian = Arena("Lucian"))
+        {
+            lucian.Advance(1.2);
+            var buff = lucian.Hero.Buffs.Single(item => item.Name == "LucianPassive").Payload;
+            TestAssert.Near(Math.Floor(lucian.Hero.AttackDamage * 0.5), buff.TooltipValue1, 1e-3, "@f1@ is half of the attack damage");
+        }
+        using (var nami = Arena("Nami"))
+            TestAssert.Near(40, nami.Hero.Buffs.Single(item => item.Name == "NamiPassive").Payload.TooltipValue1, 1e-3, "@f1@ is the speed");
+        using var zac = Arena("Zac");
+        zac.Advance(1.2);
+        TestAssert.Near(Math.Floor(zac.Hero.MaxHealth * 0.04), zac.Hero.Buffs.Single(item => item.Name == "ZacPassiveChunkDrop").Payload.TooltipValue1,
+            1e-3, "@f1@ is what a chunk gives back");
+        var w = zac.Hero.ScriptSpellTooltips[1];
+        TestAssert.Equal(5, w.Length, "W has a fourth value");
+        TestAssert.Near(zac.Hero.Health * 0.04, w[3], 0.05, "@f4@ is the price of W");
+        TestAssert.Near(zac.Hero.Health * 0.04, zac.Hero.ScriptSpellTooltips[2][0], 0.05, "@f1@ is the price of E");
+    }
+
+    [Check("authored312.effects-aim-at-the-point-of-the-replays")]
+    public static void EffectPoints()
+    {
+        // The target point is the script's for Lucian's line, Thresh's Flay and Nami's wave, the effect's own for Zac's W (Fx312).
+        foreach (var (champion, slot, effect) in new[]
+                 { ("Lucian", 0, "Lucian_Q_laser.troy"), ("Lucian", 0, "lucian_q_laser_red.troy"), ("Thresh", 2, "Thresh_E_Warn_green.troy"), ("Nami", 3, "Nami_R_tar.troy"), ("Zac", 1, "Zac_W_cas.troy") })
+        {
+            using var match = Arena(champion);
+            TestAssert.True(slot == 0 ? match.Cast(slot, match.Foe) : match.Cast(slot, at: match.Foe.Position), $"{champion} casts");
+            match.Advance(2.0);
+            var call = match.Log.EffectCalls.First(item => string.Equals(item.Name, effect, StringComparison.OrdinalIgnoreCase));
+            TestAssert.False(Amberline.Simulation.Spells.Bb.Fx150TargetPoint.IsOrigin(effect), $"{effect} does not aim at the origin");
+            if (champion == "Zac")
+            {
+                TestAssert.True(call.TargetPoint is null, "no point of its own: the effect's");
+                continue;
+            }
+            var point = call.TargetPoint!.Value;
+            if (champion == "Lucian") TestAssert.Near(1140, point.X - match.Hero.Position.X, 2, $"{effect} ends 1140 from him");
+            if (champion == "Nami") TestAssert.Near(match.Hero.Position.X, point.X, 2, $"{effect} aims at her");
+        }
+    }
+
+    [Check("authored312.effects-of-the-replays-that-were-missing")]
+    public static void MissingEffects()
+    {
+        static List<string> Names(Match match) => match.Log.EffectCalls.Select(call => call.Name).ToList();
+        static int Count(Match match, string name) => Names(match).Count(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+        using (var jinx = Arena("Jinx", 9500))
+        {
+            TestAssert.True(jinx.Cast(3, at: jinx.Foe.Position), "the rocket leaves");
+            jinx.Advance(1.2);
+            TestAssert.Equal(0, Count(jinx, "Jinx_R_Booster.troy"), "not yet");
+            jinx.Advance(0.3);
+            var booster = jinx.Log.EffectCalls.Single(call => call.Name == "Jinx_R_Booster.troy");
+            TestAssert.Near(1275, booster.Source!.Value.X - jinx.Hero.Position.X, 60, "0.75 s after it left");
+        }
+        using (var lucian = Arena("Lucian"))
+        {
+            TestAssert.True(lucian.Cast(2, at: new Position2(7000, 7400)), "E casts");
+            lucian.Advance(4.3);
+            TestAssert.Equal(0, Count(lucian, "Lucian_P_sound_only.troy"), "not yet");
+            lucian.Advance(0.5);
+            TestAssert.Equal(1, Count(lucian, "Lucian_P_sound_only.troy"), "2 s before the double shot is lost");
+        }
+        using (var vi = Arena("Vi", 7100))
+        {
+            for (var swing = 0; swing < 3; swing++) Attack(vi, vi.Foe, 1.7);
+            HasBuff(vi.Foe, "ViWShred");
+            TestAssert.Equal(0, Count(vi, "VI_ArmorShred_Dragon.troy"), "for the dragon and the baron alone");
+        }
+        foreach (var skin in new[] { 0, 1 })
+        {
+            using var zed = Arena("Zed", 7150);
+            zed.Hero.SkinId = skin;
+            TestAssert.True(zed.Cast(2, at: zed.Foe.Position), "E casts");
+            zed.Advance(0.5);
+            TestAssert.Equal(1 - skin, Count(zed, "Zed_E_Tar.troy"), $"skin {skin}");
+            TestAssert.Equal(skin, Count(zed, "Zed_StormBlade_E_Tar.troy"), $"skin {skin}");
+        }
+        foreach (var skin in new[] { 0, 2 })
+        {
+            using var thresh = Arena("Thresh", 7900);
+            thresh.Hero.SkinId = skin;
+            TestAssert.True(thresh.Cast(3, thresh.Hero), "R casts");
+            thresh.Advance(0.8);
+            TestAssert.Equal(skin == 2 ? 5 : 0, Count(thresh, "Thresh_Skin02_R_Sparks.troy"), $"skin {skin}");
+            var walls = thresh.Log.EffectCalls.Where(call => call.Name == "Thresh_R_wall.troy").ToList();
+            TestAssert.Equal(5, walls.Count, "five walls");
+            foreach (var wall in walls)
+                TestAssert.Near(470, Math.Sqrt(Math.Pow(wall.TargetPoint!.Value.X - wall.Source!.Value.X, 2) + Math.Pow(wall.TargetPoint.Value.Z - wall.Source.Value.Z, 2)), 3, "corner to corner");
+            TestAssert.False(Amberline.Simulation.Spells.Bb.Fx150TargetPoint.IsOrigin("Thresh_R_wall.troy"), "not to the map's origin");
+        }
+    }
+
+    // Sight as the 3.12 replays have it (AddUnitPerceptionBubble, AddPosPerceptionBubble). Gone: taken off before 5 s.
+    [Check("authored312.sight-of-the-replays")]
+    public static void SightOfTheReplays()
+    {
+        (string Champion, int Slot, bool OnHero, double At, double Radius, double Seconds, int Count, bool Mine, bool Gone)[] rows =
+        [
+            ("Zed", 3, false, 7400, 100, 3.5, 2, true, false), ("Vi", 3, false, 7400, 50, 0.5, 1, true, false), // The 5 s one that Riot sends with it falls on the same live sight, whose time each one resets.
+            ("Vi", 3, false, 7400, 50, 6, 1, true, true), ("Vi", 3, false, 7400, 50, 1, 1, true, false), ("Quinn", 1, true, 7400, 1900, 2, 1, true, false),
+            ("Nami", 0, false, 7300, 250, 1.5, 1, true, false), ("Jinx", 1, false, 7400, 100, 20, 2, true, true), ("Lucian", 1, false, 7400, 200, 1, 1, true, false),
+            ("Lucian", 3, false, 7400, 125, 0.25, 0, false, false), ("Thresh", 1, false, 7400, 250, 1, 1, true, false), ("Thresh", 0, false, 7400, 400, 20, 1, true, true),
+            ("Thresh", 0, false, 7400, 50, 20, 1, true, true),
+        ];
+        var failures = new List<string>();
+        foreach (var row in rows)
+        {
+            using var match = Arena(row.Champion, row.At);
+            var label = $"{row.Champion} slot {row.Slot} radius {row.Radius} for {row.Seconds}";
+            if (!(row.OnHero ? match.Cast(row.Slot, match.Hero) : row.Slot == 3 && row.Champion is "Zed" or "Vi" ? match.Cast(row.Slot, match.Foe) : match.Cast(row.Slot, at: match.Foe.Position))) { failures.Add($"{label}: not cast"); continue; }
+            var seen = new Dictionary<uint, TimedVisionBubble>();
+            for (var step = 0; step < 150; step++)
+            {
+                match.Advance(1.0 / 30.0);
+                foreach (var bubble in match.Runtime.World.TimedVisionBubbles)
+                    if (Math.Abs(bubble.Radius - row.Radius) < 0.5 && Math.Abs(bubble.Remaining - row.Seconds) < 0.1) seen.TryAdd(bubble.BubbleId, bubble);
+            }
+            // The Culling gives it at each hit: two hits less than 0.25 s apart keep the same one alive.
+            var hits = match.Log.EffectCalls.Count(call => call.Name == "Lucian_R_tar.troy");
+            if (row.Count > 0 ? seen.Count != row.Count : seen.Count == 0 || seen.Count > hits) failures.Add($"{label}: {seen.Count} of {row.Count}");
+            foreach (var bubble in seen.Values)
+                if (bubble.Team == match.Hero.Team != row.Mine) failures.Add($"{label}: for {bubble.Team}");
+            if (row.Gone && match.Runtime.World.TimedVisionBubbles.Any(bubble => seen.ContainsKey(bubble.BubbleId))) failures.Add($"{label}: still there");
+            if (match.Module.ScriptFailures.Count != 0) failures.Add($"{label}: {string.Join(" | ", match.Module.ScriptFailures.Select(failure => failure.Message))}");
+        }
+        TestAssert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    // The lengths and types Riot's server announces (AddBuff, 3.12 replays; 3.11 for Aatrox and Lissandra), and when the buff really goes.
+    [Check("authored312.buffs-last-as-long-as-in-the-replays")]
+    public static void BuffLengths()
+    {
+        static double Life(Match match, Entity unit, string name)
+        {
+            var begun = match.Runtime.World.Clock.Now();
+            for (var step = 0; step < 200 && Buff(unit, name) is not null; step++) match.Advance(1.0 / 30.0);
+            return match.Runtime.World.Clock.Now() - begun;
+        }
+        using (var lissandra = Arena("Lissandra", 7200))
+        {
+            TestAssert.True(lissandra.Cast(1), "W casts");
+            lissandra.Advance(0.05);
+            TestAssert.Near(1.2, Buff(lissandra.Foe, "LissandraWFrozen")!.TimerSpan, 1e-3, "rank 1 roots for 1.2 s");
+        }
+        using (var zac = Arena("Zac"))
+        {
+            TestAssert.True(zac.Cast(3), "R casts");
+            zac.Advance(0.05);
+            TestAssert.Near(4, Buff(zac.Hero, "ZacR")!.TimerSpan, 1e-3, "Let's Bounce!");
+            TestAssert.Near(4.05, Life(zac, zac.Hero, "ZacR"), 0.2, "and it goes then");
+            TestAssert.Equal(4, zac.Log.EffectCalls.Count(call => call.Name is "Zac_R_FirstSlam.troy" or "Zac_R_SmallerSlam.troy"), "after four slams");
+        }
+        foreach (var last in new[] { 2.8, 2.9, 2.95, 2.97, 2.98, 2.99, 2.999 })
+        {
+            // An attack speed that brings the thirteenth and last shot this long after the first instant.
+            using var lucian = Arena("Lucian");
+            double Rate() => 2.5 + 2.5 / Amberline.Simulation.Stats.HeroAttackTimings.For(lucian.Hero, lucian.Runtime.Spells.Data).Period;
+            var speed = lucian.Hero.AttackSpeedMod * (13 / last - 2.5) / (Rate() - 2.5);
+            TestAssert.True(lucian.Cast(3, at: new Position2(8000, 7000)), "R casts");
+            for (var step = 0; step < 30 && Buff(lucian.Hero, "LucianR") is null; step++)
+            {
+                lucian.Hero.AttackSpeedMod = speed;
+                lucian.Advance(1.0 / 30.0);
+            }
+            TestAssert.Near(3, Buff(lucian.Hero, "LucianR")!.TimerSpan, 1e-3, "The Culling");
+            var life = Life(lucian, lucian.Hero, "LucianR");
+            TestAssert.Equal(13, lucian.Log.Casts.Count - 1, $"no shot is lost when the last one is due at {last} ({life:0.000} s)");
+        }
+        using (var aatrox = Arena("Aatrox"))
+        {
+            aatrox.Advance(1.0);
+            HasBuff(aatrox.Hero, "AatroxPassiveReady");
+            ((Amberline.Simulation.Spells.ISpellCombatService)typeof(Amberline.Simulation.Spells.SpellSystem)
+                .GetField("_combat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(aatrox.Runtime.Spells)!).ApplyDamage(aatrox.Foe, aatrox.Hero, 100000, DamageType.True, DamageSourceKind.Spell);
+            var stasis = Buff(aatrox.Hero, "AatroxPassiveDeath")!;
+            TestAssert.Near(3.25, stasis.TimerSpan, 1e-3, "announced");
+            TestAssert.Near(3.0, Life(aatrox, aatrox.Hero, "AatroxPassiveDeath"), 0.13, "ended by the script");
+        }
+    }
+
+    [Check("authored312.thresh-lantern-and-souls-show-the-other-team-its-own-effects")]
+    public static void ThreshOtherTeam()
+    {
+        var seen = new List<(string Name, Team? Team)>();
+        Amberline.Simulation.Spells.Bb.BbNativeHandlers.EffectCreateTap = create => seen.Add((create.EffectName, create.AlliedTeam));
+        try
+        {
+            using var thresh = Arena("Thresh");
+            TestAssert.True(thresh.Cast(1, at: new Position2(7300, 7000)), "W casts");
+            thresh.Advance(0.6);
+            TestAssert.Equal(thresh.Foe.Team, seen.Single(item => item.Name == "Thresh_Lantern_cas_red.troy").Team!.Value, "for his enemies alone");
+        }
+        finally { Amberline.Simulation.Spells.Bb.BbNativeHandlers.EffectCreateTap = null; }
+        TestAssert.True(Amberline.Simulation.Spells.Bb.Fx312.HasPowerFlex("Thresh_Lantern_cas_red.troy"), "flag 0x100");
+        TestAssert.False(Amberline.Simulation.Spells.Bb.Fx312.HasPowerFlex("Thresh_Lantern.troy"), "not on the others");
+    }
+
+    [Check("authored312.sight-that-lasts-ends-with-its-buff")]
+    public static void LastingSight()
+    {
+        static List<TimedVisionBubble> Live(Match match, double radius) => match.Runtime.World.TimedVisionBubbles.Where(bubble => Math.Abs(bubble.Radius - radius) < 0.5).ToList();
+        using (var quinn = Arena("Quinn"))
+        {
+            TestAssert.True(quinn.Cast(2, quinn.Foe), "E casts");
+            for (var step = 0; step < 40 && !quinn.Foe.Buffs.Any(buff => buff.Name == "QuinnW"); step++) quinn.Advance(0.05);
+            TestAssert.Equal(quinn.Foe.NetId, Live(quinn, 150).Single().AnchorNetId, "Harrier's mark shows the unit");
+            for (var step = 0; step < 100 && quinn.Foe.Buffs.Any(buff => buff.Name == "QuinnW"); step++) quinn.Advance(0.05);
+            TestAssert.True(Live(quinn, 150).Single().Remaining <= 0.5, "0.5 s more once it is over");
+            quinn.Advance(0.6);
+            TestAssert.Equal(0, Live(quinn, 150).Count, "then nothing");
+        }
+        using (var zac = Arena("Zac", 8000))
+        {
+            TestAssert.True(zac.Cast(2, at: zac.Foe.Position), "E starts");
+            zac.Advance(1.0);
+            TestAssert.Equal(0, Live(zac, 350).Count, "nothing while he charges");
+            var vars = ((Amberline.Simulation.Spells.Bb.BbChampionModule)zac.Module).CharVars(zac.Hero);
+            vars["ChargePosition"] = Amberline.Scripting.BuildingBlocks.Runtime.BbTable.Point(zac.Foe.Position.X, 0, zac.Foe.Position.Z);
+            vars["ChargeReleased"] = 1.0;
+            zac.Advance(0.2);
+            var landing = Live(zac, 350).Single();
+            TestAssert.Equal(zac.Hero.Team, landing.Team, "for his side");
+            TestAssert.True(landing.Position.X > zac.Hero.Position.X + 100, "where he will land");
+            zac.Advance(1.5);
+            TestAssert.Equal(0, Live(zac, 350).Count, "until he lands");
+        }
+        using (var zac = Arena("Zac"))
+        {
+            var combat = (Amberline.Simulation.Spells.ISpellCombatService)typeof(Amberline.Simulation.Spells.SpellSystem)
+                .GetField("_combat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(zac.Runtime.Spells)!;
+            combat.ApplyDamage(zac.Foe, zac.Hero, 100000, DamageType.True, DamageSourceKind.Spell);
+            zac.Advance(1.5);
+            var pieces = Live(zac, 1);
+            TestAssert.Equal(4, pieces.Count, "one on each bloblet");
+            TestAssert.True(pieces.All(bubble => bubble.Team == zac.Foe.Team && bubble.AnchorNetId != 0), "for the other side");
+        }
+    }
+
+    [Check("authored312.lucian-attack-after-a-spell-fires-twice")]
+    public static void LucianPassive()
+    {
+        using var match = Arena("Lucian");
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.6);
+        TestAssert.Near(Effect("LucianQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1, no bonus attack damage");
+        HasBuff(match.Hero, "LucianPassiveBuff");
+        var before = HitsOn(match, "Foe").Count;
+        Attack(match, match.Foe, 0.9);
+        TestAssert.Equal(2, HitsOn(match, "Foe").Count - before, "two shots");
+        HasBuff(match.Hero, "LucianPassiveBuff", false);
+    }
+
+    [Check("authored312.vi-a-charge-cut-by-a-stun-leaves-three-seconds-and-half-the-mana")]
+    public static void ViQCut()
+    {
+        using var match = Arena("Vi", 9000);
+        var mana = match.Hero.Mana = match.Hero.MaxMana;
+        TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), "Q starts to charge");
+        match.Advance(0.5);
+        TestAssert.True(match.Runtime.Buffs.AddBuff(match.Hero, "Stun", Amberline.Core.Buffs.BuffType.Stun, 0.5, match.Foe.NetId) is not null, "stunned");
+        match.Advance(0.2);
+        TestAssert.Near(2.9, match.Hero.SpellCooldowns[0], 0.15, "3 s of cooldown (V3.03)");
+        TestAssert.Near(mana - 25, match.Hero.Mana, 3, "half of the 50 mana");
+    }
+
+    [Check("authored312.lucian-piercing-light-leads-a-moving-champion")]
+    public static void LucianLead()
+    {
+        using var match = Arena("Lucian", 7500);
+        // On the line through the point 80 units ahead of the target, and 170 off the line through the target itself.
+        var beyond = Enemy(match, "Beyond", new Position2(8050, 7180));
+        beyond.Armor = 0;
+        match.Runtime.Movement.SetMoveOrder(match.Foe.NetId, new Position2(7500, 7900));
+        match.Advance(0.05);
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.6);
+        TestAssert.Equal(1, SpellHits(match, "Beyond").Count, "the line points ahead of a champion that moves (V3.12)");
+    }
+
+    [Check("authored312.jinx-rockets-burst-and-cost-mana-and-the-minigun-winds-up")]
+    public static void JinxQ()
+    {
+        using var match = Arena("Jinx");
+        var near = Enemy(match, "Near", new Position2(7500, 7150));
+        near.Armor = 0;
+        HasBuff(match.Hero, "JinxQIcon");
+        Attack(match, match.Foe);
+        HasBuff(match.Hero, "JinxQRamp");
+        TestAssert.Equal(0, HitsOn(match, "Near").Count, "a bullet hits one unit");
+        TestAssert.True(match.Cast(0), "Q casts");
+        match.Advance(0.1);
+        HasBuff(match.Hero, "JinxQ");
+        HasBuff(match.Hero, "JinxQIcon", false);
+        match.Runtime.Spells.CancelOrder(match.Hero);
+        match.Advance(1.0);
+        var mana = match.Hero.Mana;
+        var before = HitsOn(match, "Foe").Count;
+        Attack(match, match.Foe, 0.9);
+        TestAssert.Equal(1, HitsOn(match, "Foe").Count - before, "one rocket");
+        TestAssert.Near(1.1 * HitsOn(match, "Foe")[0].Raw, HitsOn(match, "Foe").Last().Raw, 0.05, "110 percent");
+        TestAssert.Near(HitsOn(match, "Foe").Last().Raw, HitsOn(match, "Near").Single().Raw, 0.05, "the same around the target");
+        TestAssert.True(mana - match.Hero.Mana > Effect("JinxQ", 4) - 3, $"a rocket costs Effect4 mana ({mana} -> {match.Hero.Mana})");
+    }
+
+    [Check("authored312.jinx-chompers-hold-one-champion-once-and-burn-in-three-parts")]
+    public static void JinxE()
+    {
+        using var match = Arena("Jinx", 7700);
+        TestAssert.True(match.Cast(2, match.Foe), "E casts");
+        match.Advance(1.1);
+        HasBuff(match.Foe, "JinxEMineSnare");
+        match.Advance(1.6);
+        var hits = SpellHits(match);
+        TestAssert.Equal(3, hits.Count, "three parts");
+        TestAssert.Near(Effect("JinxE", 1), hits.Sum(), 0.1, "Effect1 in all");
+    }
+
+    [Check("authored312.jinx-rocket-speeds-up-and-hits-harder-after-a-second")]
+    public static void JinxR()
+    {
+        using var match = Arena("Jinx", 7300);
+        match.Foe.Health = match.Foe.MaxHealth = 5000;
+        match.Hero.Position = new Position2(3000, 7000);
+        Bare(match.Foe, 5500);
+        TestAssert.True(match.Cast(3, at: new Position2(9000, 7000)), "R casts");
+        // 0.6 s of cast, 0.75 s at 1700, the last 1225 units at 2200: 1.907 s. At 1700 all the way it would be 2.07 s.
+        match.Advance(2.0);
+        var missing = HitsOn(match, "Foe").Where(hit => !hit.Kind.StartsWith("Spell")).Sum(hit => hit.Dealt); // a turret's shot
+        TestAssert.Near(Effect("JinxRWrapper", 2) + Effect("JinxRWrapper", 3) / 100 * missing, SpellHits(match).Single(), 2, "Effect2 after a second of flight, and Effect3 percent of the missing health");
+    }
+
+    private static void Slay(Match match, Entity unit) =>
+        ((Amberline.Simulation.Spells.ISpellCombatService)typeof(Amberline.Simulation.Spells.SpellSystem)
+            .GetField("_combat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(match.Runtime.Spells)!)
+            .ApplyDamage(unit == match.Hero ? match.Foe : match.Hero, unit, 100000, DamageType.True, DamageSourceKind.Spell);
+
+    private static List<Entity> Standing(Match match, string character) =>
+        match.Runtime.World.Entities.Values.Where(unit => unit.Alive && unit.StatCharacterName == character).ToList();
+
+    private static double Until(Match match, Func<bool> done, double most)
+    {
+        var begun = match.Runtime.World.Clock.Now();
+        while (!done() && match.Runtime.World.Clock.Now() - begun < most) match.Advance(1.0 / 30.0);
+        return match.Runtime.World.Clock.Now() - begun;
+    }
+
+    [Check("authored312.thresh-death-sentence-winds-up-for-half-a-second")]
+    public static void ThreshWindUp()
+    {
+        using var match = Arena("Thresh", 7300);
+        TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+        match.Advance(0.4);
+        TestAssert.Equal(1, match.Log.Casts.Count(cast => cast.SpellHash == Amberline.Simulation.Spells.SpellSystem.ProtocolHash("ThreshQInternal")), "the wind-up is a cast of its own (Riot)");
+        HasBuff(match.Foe, "ThreshQ", false);
+        TestAssert.Near(0.65, 0.4 + Until(match, () => Buff(match.Foe, "ThreshQ") is not null, 2), 0.12, "0.5 s, then the way to the enemy");
+    }
+
+    [Check("authored312.what-a-spell-leaves-on-the-ground-goes-in-time-and-with-its-caster")]
+    public static void PlacedUnits()
+    {
+        using (var thresh = Arena("Thresh"))
+        {
+            TestAssert.True(thresh.Cast(1, at: new Position2(7300, 7000)), "W casts");
+            TestAssert.Near(0.46, Until(thresh, () => Standing(thresh, "ThreshLantern").Count == 1, 2), 0.08, "the lantern lands");
+            TestAssert.Near(6.0, Until(thresh, () => Standing(thresh, "ThreshLantern").Count == 0, 9), 0.1, "and stands 6 s");
+        }
+        using (var thresh = Arena("Thresh"))
+        {
+            TestAssert.True(thresh.Cast(1, at: new Position2(7300, 7000)), "W casts");
+            thresh.Advance(1.0);
+            Slay(thresh, thresh.Hero);
+            thresh.Advance(0.1);
+            TestAssert.Equal(0, Standing(thresh, "ThreshLantern").Count, "the lantern goes with him");
+        }
+        using (var zed = Arena("Zed"))
+        {
+            TestAssert.True(zed.Cast(1, at: new Position2(7000, 7300)), "W casts");
+            zed.Advance(1.0);
+            TestAssert.Equal(1, Standing(zed, "ZedShadow").Count, "a shadow");
+            Slay(zed, zed.Hero);
+            zed.Advance(0.1);
+            TestAssert.Equal(0, Standing(zed, "ZedShadow").Count, "it goes with him");
+        }
+        using (var jinx = Arena("Jinx", 9000))
+        {
+            TestAssert.True(jinx.Cast(2, at: new Position2(7400, 7000)), "E casts");
+            jinx.Advance(1.0);
+            TestAssert.Equal(3, Standing(jinx, "JinxMine").Count, "three chompers");
+            Slay(jinx, jinx.Hero);
+            jinx.Advance(1.0);
+            TestAssert.Equal(3, Standing(jinx, "JinxMine").Count, "they stay when she dies");
+            jinx.Advance(3.8);
+            TestAssert.Equal(0, Standing(jinx, "JinxMine").Count, "and burst after 5 s");
+        }
+    }
+
+    [Check("authored312.vi-laser-goes-out-when-she-dies-on-her-run")]
+    public static void ViDiesRunning()
+    {
+        using var match = Arena("Vi", 7700);
+        TestAssert.True(match.Cast(3, match.Foe), "R casts");
+        TestAssert.True(Until(match, () => Buff(match.Hero, "ViR") is not null, 1) < 1, "she runs");
+        var laser = match.Log.EffectCalls.Single(call => call.Name == "Vi_R_Laser_Target.troy").Id;
+        Slay(match, match.Hero);
+        match.Advance(0.1);
+        TestAssert.True(match.Log.Killed.Contains(laser), "the laser is out");
+    }
+
+    [Check("authored312.quinn-attacks-after-vault-and-waits-a-second-for-skystrike")]
+    public static void QuinnVaultAndSkystrike()
+    {
+        using (var quinn = Arena("Quinn", 7400))
+        {
+            TestAssert.True(quinn.Cast(2, quinn.Foe), "E casts");
+            TestAssert.True(Until(quinn, () => Buff(quinn.Hero, "QuinnESecond") is not null, 1) < 1, "she leaps back");
+            TestAssert.Near(0.41, Until(quinn, () => Buff(quinn.Hero, "QuinnESecond") is null, 3), 0.06, "and is free again at once (Riot: 0.38 to 0.42 s)");
+        }
+        using (var quinn = Arena("Quinn"))
+        {
+            TestAssert.True(quinn.Cast(3), "R casts");
+            quinn.Advance(0.8);
+            TestAssert.False(quinn.Cast(3), "no Skystrike in the first second (V3.06)");
+            quinn.Advance(0.4);
+            TestAssert.True(quinn.Cast(3), "then it casts");
+            quinn.Advance(0.1);
+            HasBuff(quinn.Hero, "QuinnRtimeout", false);
+        }
+    }
+}

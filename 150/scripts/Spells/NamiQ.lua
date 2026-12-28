@@ -1,0 +1,32 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Aqua Prison (Q), 3.12.0.258. The bubble (NamiQMissile) falls for 0.7 s on a
+-- marker at the point; Nami_Q_ground shows it green to her side, red to the other (Riot).
+SelfExecuteBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
+      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+  { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
+  { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRangeDisplayOverride", SpellName = "NamiQ" } },
+  { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "TargetPos", DestVar = "Distance" } },
+  { Function = BBIf, Params = { Src1Var = "Distance", Src2Var = "Reach", CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0,
+        PositionVar = "TargetPos" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "Distance", SrcVar = "Reach" } },
+  } },
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBSpawnMinion, Params = { Name = "TestCubeRender10Vision", Skin = "TestCubeRender10Vision", AiScript = "idle.lua",
+      PosVar = "TargetPos", Team = TEAM_NEUTRAL, TeamVar = "TeamID", Stunned = true, Rooted = true, Silenced = false, Invulnerable = true,
+      MagicImmune = true, IgnoreCollision = true, Placemarker = true, VisibilitySize = 0, DestVar = "Marker",
+      GoldRedirectTargetVar = "Owner" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Marker", AttackerVar = "Owner", BuffName = "ExpirationTimer",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 2, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Marker", PosVar = "Marker", EndPosVar = "Marker",
+      OverrideCastPosition = false, SlotNumber = 5, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+      OverrideCoolDownCheck = true, FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
+      UpdateAutoAttackTimer = false } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Q_ground_green.troy", BindObjectVar = "Nothing",
+      EffectNameForOtherTeam = "Nami_Q_ground_red.troy", PosVar = "TargetPos", TargetObjectVar = "Nothing", Flags = 0,
+      SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+      FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false,
+      FacesTarget = false } },
+}

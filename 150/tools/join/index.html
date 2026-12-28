@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Join an Amberline 312 server</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1 id="title">Amberline 312 Player</h1>
+<p id="lead">This page sets up the game for a server's invite link. To join a server, open the link its host sent you.</p>
+<p id="problem" class="problem" role="alert" hidden></p>
+
+<section>
+<h2>1. Download the player</h2>
+<ul class="files">
+<li><a id="windows" href="../Amberline-312-Player-@VERSION@.exe" download>Download for Windows</a> <span>Windows 10 or 11, 64-bit, @EXESIZE@ MB</span></li>
+<li><a id="linux" href="../Amberline-312-Player-@VERSION@-x86_64.AppImage" download>Download for Linux</a> <span>AppImage, 64-bit, @APPSIZE@ MB (test version)</span></li>
+</ul>
+<p>Skip this step if you already have it.</p>
+</section>
+
+<section>
+<h2>2. Open the downloaded file</h2>
+<p>Windows may warn about an unknown publisher, because the file is not signed. Compare its SHA-256 with the one below if you want to check it.
+On Linux, allow the file to run as a program first.</p>
+</section>
+
+<section id="join" hidden>
+<h2>3. Join</h2>
+<p><a id="open" class="button" href="#">Join</a></p>
+<p>Your browser asks to open the player: allow it. The player shows the server's name and asks before it adds anything. It then downloads the game
+(about 3.1 GB) and puts a shortcut on your desktop.</p>
+<p>If nothing opens, paste this link in the player's window:</p>
+<p class="copy"><input id="link" type="text" readonly aria-label="Invite link"> <button id="copy" type="button">Copy</button></p>
+<p>Log in with the username and password the host gave you.</p>
+</section>
+
+<section>
+<h2>Files</h2>
+<p>If you prefer to download the game yourself: <a href="../patch-3.12-client-bundle.zip">patch-3.12-client-bundle.zip</a> (3.1 GB). In the player's
+setup, choose Advanced, then Use the client zip.</p>
+<p>SHA-256 of the player for Windows:<br><code>@EXESHA@</code></p>
+<p>SHA-256 of the player for Linux:<br><code>@APPSHA@</code></p>
+</section>
+</main>
+<script src="join.js"></script>
+</body>
+</html>

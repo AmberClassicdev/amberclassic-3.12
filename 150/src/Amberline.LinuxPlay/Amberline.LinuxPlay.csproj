@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- NOT RETAIL: one local start on a Linux PC: the platform, a copy of the AIR client and the game, the two Windows programs through Wine.
+       It takes the companion's own files that hold no Windows call; the companion itself stays a Windows program (its installer uses WinForms). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Amberline.LinuxPlay</AssemblyName>
+    <RootNamespace>Amberline.LinuxPlay</RootNamespace>
+    <DefineConstants>$(DefineConstants);AMBERLINE_RADS_COMPANION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(HostRoot)src\Amberline.AirCompanion\MaestroProtocol.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\MaestroServer.cs" LinkBase="companion" />
+    <Compile Include="$(HostRoot)src\Amberline.AirCompanion\FrizFont.cs" LinkBase="companion" />
+    <Compile Include="$(HostRoot)src\Amberline.AirCompanion\FrizFontServer.cs" LinkBase="companion" />
+    <Compile Include="$(HostRoot)src\Amberline.AirCompanion\GameFolderReport.cs" LinkBase="companion" />
+    <Compile Include="$(HostRoot)src\Amberline.AirCompanion\GameLanguagePack.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\StockClientLauncher.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AirOverlay.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AirSourceLayout.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AirLobbyBots.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\SwfAbc.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\CompanionLine.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\HudChatRestore.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AudioListenerFile.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameDxvk.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameRuntimes.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\FolderMove.cs" LinkBase="companion" />
+    <!-- The companion's own copy of these two, in its own namespace (AMBERLINE_RADS_COMPANION), as its project has them. -->
+    <Compile Include="..\Amberline\Rads\RadsLayout.cs" LinkBase="companion" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,116 @@
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Glacial Path (E), 3.12.0.258. First cast: the claw (LissandraEMissile) leaves
+-- 0.25 s later toward a point 975 ahead; the slot is closed for 0.5 s, then a second cast, free, takes her to where the claw is. The
+-- cooldown runs from the first cast (Riot: 21.72 s left 1.32 s after one of 23.04). Without a second cast the buff goes 0.35 s after the
+-- claw has arrived (Riot: 1.69 to 1.95 s after the cast, on a check four times a second; the claw arrives at 1.46).
+SelfExecuteBuildingBlocks = {
+  { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Owner", BuffName = "LissandraE" }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "LissandraClaw", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+      { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+      { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "From" } },
+      { Function = BBSetVarInTable, Params = { DestVar = "Claw", SrcVar = "LissandraClawEnd", SrcVarTable = "CharVars" } },
+      { Function = BBIf, Params = { Src1Var = "LissandraClawOver", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+        { Function = BBGetMissilePosFromID, Params = { TargetID = 0, TargetIDVar = "LissandraClaw", TargetIDVarTable = "CharVars",
+            ResultVar = "Claw" } },
+      } },
+      { Function = BBGetNearestPassablePosition, Params = { Owner = "Owner", PositionVar = "Claw", NewPositionVar = "To" } },
+      { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LissandraE", ResetDuration = 0 } },
+      { Function = BBDestroyMissile, Params = { MissileIDVar = "LissandraClaw", MissileIDVarTable = "CharVars" } },
+      { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "To" } },
+      { Function = BBPlayAnimation, Params = { AnimationName = "Spell3_PORT", ScaleTime = 0, TargetVar = "Owner", Loop = false,
+          Blend = false, Lock = false } },
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_Departure.troy", BindObjectVar = "Nothing", PosVar = "From",
+          TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+          UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+          SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBTeleportToPosition, Params = { OwnerVar = "Owner", CastPositionName = "To" } },
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_Arrival.troy", BindObjectVar = "Nothing", PosVar = "To",
+          TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+          UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+          SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_Teleport.troy", BindObjectVar = "Nothing", PosVar = "To",
+          TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+          FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+          FollowsGroundTilt = false, FacesTarget = false } },
+    } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
+        SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+    { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
+    { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 975, OffsetAngle = 0, PositionVar = "EndPos" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "LissandraClaw", DestVarTable = "CharVars", SrcValue = 0 } },
+    { Function = BBSetVarInTable, Params = { DestVar = "LissandraClawOver", DestVarTable = "CharVars", SrcValue = 0 } },
+    { Function = BBGetSpellEffect, Params = { DestVar = "Cool", DataField = "Cooldown", SpellName = "LissandraE", DataFieldByLevel = true,
+        LevelVar = "Level" } },
+    { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+    { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult", MathOp = MO_ADD } },
+    { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Cool",
+        MathOp = MO_MULTIPLY } },
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Cool", Src2Value = 0, DestVar = "LissandraEReady",
+        DestVarTable = "CharVars", MathOp = MO_ADD } },
+    { Function = BBSetVarInTable, Params = { DestVar = "EndPos", DestVarTable = "NextBuffVars", SrcVar = "EndPos" } },
+    { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LissandraE",
+        BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
+        Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.05, CanMitigateDuration = false, IsHiddenOnClient = false } },
+    { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "EndPos", EndPosVar = "EndPos",
+        OverrideCastPosition = false, SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+        OverrideCoolDownCheck = true, FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
+        UpdateAutoAttackTimer = false } },
+    { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
+        SlotNumber = 2, Src = 0.5, BroadcastEvent = false } },
+  } },
+}
+OnBuffActivateBuildingBlocks = {
+  { Function = BBRequireVar, Params = { RequiredVar = "EndPos", RequiredVarTable = "InstanceVars" } },
+  { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
+  { Function = BBSetTargetingType, Params = { SlotType = SpellSlots, SlotNumber = 2, SlotBook = SPELLBOOK_CHAMPION, TargetType = 0,
+      TargetVar = "Owner" } },
+  { Function = BBSetPARCostInc, Params = { SpellSlotOwnerVar = "Owner", SpellSlot = 2, SlotType = SpellSlots, Cost = -100,
+      PARType = PAR_MANA } },
+  { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Here" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_End.troy", BindObjectVar = "Nothing", PosVar = "EndPos",
+      PosVarTable = "InstanceVars", TargetObjectVar = "Nothing", OrientTowardsVar = "Here", Flags = 0, EffectIDVar = "Fx1",
+      EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+      FollowsGroundTilt = false, FacesTarget = true } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_Cast.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner",
+      Flags = 0, EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+      UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+      SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+}
+BuffOnLaunchMissileBuildingBlocks = {
+  { Function = BBIf, Params = { Src1Var = "LissandraClaw", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "LissandraClaw", DestVarTable = "CharVars", SrcVar = "missileId" } },
+  } },
+}
+BuffOnUpdateActionsBuildingBlocks = {
+  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+  { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Start", Src2VarTable = "InstanceVars", Src2Value = 0,
+      DestVar = "Age", MathOp = MO_SUBTRACT } },
+  { Function = BBIf, Params = { Src1Var = "Age", Value2 = 2, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "LissandraClawOver", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "LissandraClawOver", Src2VarTable = "CharVars",
+        Src2Value = 0, DestVar = "Age", MathOp = MO_SUBTRACT } },
+    { Function = BBIf, Params = { Src1Var = "Age", Value2 = 0.35, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+      { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+    } },
+  } },
+}
+OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSetTargetingType, Params = { SlotType = SpellSlots, SlotNumber = 2, SlotBook = SPELLBOOK_CHAMPION, TargetType = 6,
+      TargetVar = "Owner" } },
+  { Function = BBSetPARCostInc, Params = { SpellSlotOwnerVar = "Owner", SpellSlot = 2, SlotType = SpellSlots, Cost = 0, PARType = PAR_MANA } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx1", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+  { Function = BBMath, Params = { Src1Var = "LissandraEReady", Src1VarTable = "CharVars", Src1Value = 0, Src2Var = "Now", Src2Value = 0,
+      DestVar = "Left", MathOp = MO_SUBTRACT } },
+  { Function = BBMath, Params = { Src1Var = "Left", Src1Value = 0, Src2Value = 0, DestVar = "Left", MathOp = MO_MAX } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
+      SlotNumber = 2, Src = 0, SrcVar = "Left", BroadcastEvent = false } },
+}
