@@ -317,7 +317,8 @@ public sealed class SessionSpawnService
             // Batch 906: the spell the recall slot holds now. 414 Improved Recall's BBSetSpell (RecallImproved) runs when the page binds,
             // before this client could take its 0x35.
             packets.Add(ItemsPackets.SetItem(hero.NetId, 6, checked((uint)_gameData.ExtraSummonerItemId), 1, 0));
-            packets.Add(SpellPackets.SetSpellData(hero.NetId, ProtocolEncoding.HashString(
+            // 3.12: not on a map whose item names no spell (Howling Abyss; no replay of it names a spell for the slot).
+            if (_gameData.RecallItemHasSpell) packets.Add(SpellPackets.SetSpellData(hero.NetId, ProtocolEncoding.HashString(
                 hero.ActiveSpellNames.Count > 10 && hero.ActiveSpellNames[10] is { Length: > 0 } recall ? recall : _gameData.RecallSpellName), 10));
             if (reveal && member != recipient)
                 packets.AddRange(VisionPackets.LeaveVisibility(hero.NetId));

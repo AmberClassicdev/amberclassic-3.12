@@ -63,8 +63,8 @@ internal sealed partial class BbNativeHandlers
             return;
         }
         var aim = PositionOf(PositionOperand(call, "AimVar"));
-        if (aim is null) return;
-        Spells.Effects.SendEndChargeCast(owner, (int)Sum(call, "SlotNumber"), aim.Value);
+        if (aim is null || Spells.ChargedSpell(owner, (int)Sum(call, "SlotNumber")) is not { } spell) return;
+        Spells.Effects.SendEndChargeCast(owner, spell, aim.Value);
     }
 
     /// <summary>
@@ -238,7 +238,7 @@ internal sealed partial class BbNativeHandlers
 
     /// <summary>
     /// <c>BBIsLargeMinion</c>: <c>DestVar</c> (in <c>DestVarTable</c>) = true when <c>UnitVar</c> is a lane siege or super minion, else false.
-    /// Fiora's Riposte (150 tooltip: "Works against champions, monsters, and large minions.") parries the large minions; the shipped compare
+    /// Fiora's Riposte (150 tooltip: "[client text]") parries the large minions; the shipped compare
     /// operations tell a minion from a champion but not a large minion from a small one.
     /// </summary>
     /// <summary>

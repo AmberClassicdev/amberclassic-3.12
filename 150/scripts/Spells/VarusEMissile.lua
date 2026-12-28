@@ -6,6 +6,8 @@
 -- GrievousWound on the enemies standing in it). The landing deals the damage and detonates Blight (VarusWDetonate); it and every pass
 -- (0.25 s) slows and cuts the healing of the enemies inside for 1 s: Riot's 1.0.0.151 server added Slow for 1 s (205 of 205 on heroes and
 -- minions at a volley), GrievousWound for 1 s on heroes (81) and VarusGrieviousWoundsMinion for 1 s on everything else (146).
+-- Riot sends each arrow as a cast answer (137 volleys of 137 in the 3.11 to 3.13 replays).
+ChildCastAnswer312 = 1
 BuffName = nil
 SpellOnMissileEndBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,

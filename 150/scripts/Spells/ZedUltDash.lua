@@ -1,12 +1,14 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Zed during Death Mark: gone for 0.36 s, then a dash that follows the target
 -- and stops 170 short of it, at the speed (distance - 134.5) / 0.318 (Riot: 9 dashes of 10). The two shadows come from 800 away, 120
 -- degrees to each side of Zed as seen from the target (measured on Riot's spawns, about 780 to 800), at 1750, and pass 200 beyond the
--- target. If the target dies before he lands, the mark is lost and the cooldown is the 5 s of the record's fourth entry (wiki: 4 to 5
+-- target. He strikes when the dash is over and never less than 0.35 s after the shadows come, however short the dash (Riot: 0.355 to 0.49 s, 76
+-- casts of 3.11 and 3.12). If the target dies before he lands, the mark is lost and the cooldown is the 5 s of the record's fourth entry (wiki: 4 to 5
 -- seconds).
 OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "Rank", RequiredVarTable = "InstanceVars" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Phase", DestVarTable = "InstanceVars", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Landed", DestVarTable = "InstanceVars", SrcValue = false } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanCast } },
@@ -96,11 +98,16 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIf, Params = { Src1Var = "Age", Value2 = 0.6, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
     } },
+    { Function = BBIf, Params = { Src1Var = "Landed", Src1VarTable = "InstanceVars", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Age", Value2 = 0.35, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+        { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+      } },
+    } },
   } },
 }
 BuffOnMoveEndBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Phase", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "Landed", DestVarTable = "InstanceVars", SrcValue = true } },
   } },
 }
 OnBuffDeactivateBuildingBlocks = {

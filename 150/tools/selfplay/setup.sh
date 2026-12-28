@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sets up what a headless match needs to move its units as the live server does: the client's own movement code run by exehost.
-# setup.sh <game data folder> <League of Legends 1.0.0.150.exe> <folder for exehost>
+# setup.sh <game data folder> <League of Legends 3.12.0.258.exe> <folder for exehost>
 # Without it a match falls back to the server's plain mover, plays out otherwise, and `match duel` and `match tune` refuse it.
 set -e
 data=$1; exe=$2; out=$3

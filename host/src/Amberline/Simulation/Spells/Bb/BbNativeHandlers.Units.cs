@@ -135,7 +135,7 @@ internal sealed partial class BbNativeHandlers
     /// the buff's Owner (the promoted super minion) and its Attacker (the caster). The redirect is the source's own: its last hits pay the target
     /// (<c>CombatService</c>, the minion reward). A target that is not a hero clears it.
     /// <para>
-    /// Reconstruction: the client's body is not recovered. The shipped text ("grant the caster gold for its kills", SpellGeneratedData.as id 18) is the
+    /// Reconstruction: the client's body is not recovered. The shipped text ("[client text]", SpellGeneratedData.as id 18) is the
     /// evidence for what it does; retail's lifetime for the redirect is not recovered, so it lasts until the source dies.
     /// </para>
     /// </summary>

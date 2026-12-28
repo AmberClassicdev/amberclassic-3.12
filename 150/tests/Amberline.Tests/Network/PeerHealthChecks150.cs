@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using Amberline.Core;
 using Amberline.Data;
+using Amberline.Network.Diagnostics;
 using Amberline.Network.Sessions;
 using Amberline.Network.Transport;
 
@@ -24,6 +25,23 @@ public static class PeerHealthChecks150
         window.Restart(9);
         window.Sample(131, 21, 2);
         TestAssert.Equal((9L, 0L, 1L, 1L), (window.Since, window.ReliableQueued, window.Sent, window.Lost));
+    }
+
+    [Check("network.packet-counters")]
+    public static void CountsEveryPacketByType()
+    {
+        var counters = new PacketCounters();
+        for (var i = 0; i < 1000; i++) counters.Count(sent: true, 4, 0x65, 20);
+        counters.Count(sent: true, 3, 0x65, 90000);
+        counters.Count(sent: false, 1, 0x76, 24);
+        counters.Count(sent: false, 0, 0x01, 32);  // the key check: no type
+        var (sent, received) = counters.Take();
+        TestAssert.Equal(2, sent.Count, "one channel and opcode, one type");
+        TestAssert.True(sent.Keys.First().StartsWith("3/0x65 ", StringComparison.Ordinal), "most bytes first");
+        TestAssert.True(sent.Single(type => type.Key.StartsWith("4/0x65 ", StringComparison.Ordinal)).Value.SequenceEqual([1000L, 20000L]), "all of them");
+        TestAssert.True(received.Single().Value.SequenceEqual([1L, 24L]), "one received");
+        (sent, received) = counters.Take();
+        TestAssert.Equal(0, sent.Count + received.Count, "a new window starts empty");
     }
 
     [Check("network.peer-health-line", Serial = true)]
@@ -89,7 +107,7 @@ public static class PeerHealthChecks150
     }
 
     /// <summary>A UDP relay that drops every n-th datagram on its way to the client, once the first ten are through.</summary>
-    private sealed class LossyLink : IDisposable
+    internal sealed class LossyLink : IDisposable
     {
         private readonly UdpClient _front = new(new IPEndPoint(IPAddress.Loopback, 0));
         private readonly UdpClient _back = new(new IPEndPoint(IPAddress.Loopback, 0));

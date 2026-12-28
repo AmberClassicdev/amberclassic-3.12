@@ -67,13 +67,38 @@ public static partial class ChampionLiveRegressionChecks
         AssertAnimation(match, 1, hero, "Spell1", loop: false, 1);
     }
 
+    /// <summary>Riot's player replays hold PlayAnimation and its end for heroes in fog; without it an enemy saw Zac run through the end of his leap.</summary>
+    [Check("spells-live-dash-clip-reaches-an-enemy-in-fog-once")]
+    public static void ZacsLeapFromFogKeepsItsClip()
+    {
+        using var match = HiddenCaster("Zac", Team.Order);
+        var hero = match.Hero(0);
+        var to = hero.Position + new Position2(600, 0);
+        match.CastGround(0, to, 2);
+        for (var step = 0; step < 15; step++) match.Runtime.Tick(1.0 / 30.0);
+        match.Clear();
+        match.Runtime.Spells.UpdateCharge(hero, new ChargePackets.ChargeUpdate(2, false, true, (float)to.X, 0f, (float)to.Z));
+        for (var step = 0; step < 8 && hero.ForcedMove is null; step++) match.Runtime.Tick(1.0 / 30.0);
+        TestAssert.True(hero.ForcedMove is { Completed: false }, "he leaps");
+        match.Runtime.Delivery.Flush();
+        TestAssert.False(match.Runtime.Session.Participants[1].View.Visible.Contains(hero.NetId), "in fog");
+        int Clips() => match.Captures[1].Packets.Count(packet => packet.Plaintext.Span[0] == SpellPackets.PlayAnimationOpcode &&
+            BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) == hero.NetId &&
+            System.Text.Encoding.ASCII.GetString(packet.Plaintext.Span[13..]).StartsWith("Spell3_flying", StringComparison.Ordinal));
+        TestAssert.Equal(1, Clips(), "the enemy who does not see him gets the clip");
+        match.Hero(1).Position = hero.Position + new Position2(200, 0);
+        match.Runtime.Delivery.Flush();
+        TestAssert.True(match.Runtime.Session.Participants[1].View.Visible.Contains(hero.NetId), "in sight");
+        TestAssert.Equal(1, Clips(), "and not a second time with the reveal");
+    }
+
     private static Match HiddenCaster(string champion, Team team, bool ally = false)
     {
         var match = new Match(champion, team, ally: ally);
         match.Hero(1).Position = new Position2(12000, 12000);
         match.Runtime.Delivery.Flush();
         TestAssert.False(match.Runtime.Session.Participants[1].View.Visible.Contains(match.Hero(0).NetId),
-            "the opposite team cannot receive the original caster gesture");
+            "the opposite team does not see the caster");
         match.Clear();
         return match;
     }
@@ -84,7 +109,8 @@ public static partial class ChampionLiveRegressionChecks
         var enemy = match.Hero(1);
         var view = match.Runtime.Session.Participants[1].View;
         TestAssert.False(view.Visible.Contains(hero.NetId), "actor stayed hidden through the original cast");
-        match.Clear();
+        // The clip reaches an enemy who holds the unit in fog when it is played (ReplicationDelivery.CanRoute), as in Riot's replays, or
+        // with the reveal: once in all.
         enemy.Position = hero.Position + new Position2(200, 0);
         match.Runtime.Delivery.Flush();
         AssertAnimation(match, 1, hero, clip, loop, 1);

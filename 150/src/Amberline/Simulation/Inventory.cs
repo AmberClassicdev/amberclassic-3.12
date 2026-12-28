@@ -128,8 +128,7 @@ public static class Inventory
             foreach (var modifier in item.Modifiers)
             {
                 // Unique stats count once (batch 311). Boots: every boots description in the shipped
-                // DATA/Menu/fontconfig_en_US.txt reads "UNIQUE Passive: Enhanced Movement N (does not stack with other
-                // Boots)" and the Movement Speed stat tooltip (game_DynamicMenuText_[Attributes]_MovementSpeed) says
+                // DATA/Menu/fontconfig_en_US.txt reads "[client text]" and the Movement Speed stat tooltip (game_DynamicMenuText_[Attributes]_MovementSpeed) says
                 // "[client text]"; the seven boots are the only
                 // shop items with a flat FlatMovementSpeedMod (other speed items carry PercentMovementSpeedMod, which
                 // stacks). Tenacity: 3111/3170/3172/3173 carry PercentHardnessMod 0.35, "Does not stack with other

@@ -1,9 +1,7 @@
--- NOT RETAIL. MalphiteShieldEffect (1.0.0.132 script) adds MalphiteShieldBeenHit as BUFF_Internal; Riot's 1.0.0.150 server sent it as BUFF_CombatEnchancer (type 2, hidden byte
--- clear: 57 adds in the replays of 150/replays). A BUFF_Internal buff never reaches the 150 client (no type-0 BuffAdd2 among Riot's 276 385), so the
--- adds carry Riot's type.
--- Its 8 s are 10 s: no add of that server announced 8 s (52 of 57 announce 10 s, the others less than what a hit had left), and the 1.0.0.150
--- tooltip (game_buff_tooltip_MalphiteShield) and the wiki of 12 November 2012 say the shield comes back after 10 seconds without damage.
+-- NOT RETAIL. MalphiteShieldEffect (1.0.0.132 script): MalphiteShieldBeenHit lasts 10 s, not 8. Riot's 1.0.0.150 server announced 10 s (52 of 57 adds, the
+-- others less than what a hit had left), and the 1.0.0.150 tooltip (game_buff_tooltip_MalphiteShield) and the wiki of 12 November 2012 say the shield
+-- comes back after 10 seconds without damage. The add stays BUFF_Internal, which no client is sent: the 3.11 and 3.12 replays show his shield
+-- break and come back (132 times) and never this buff.
 Patches = {
-  { Global = "BuffOnPreDamageBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "MalphiteShieldBeenHit" },
-    Set = { BuffType = BUFF_CombatEnchancer, Duration = 10 } },
+  { Global = "BuffOnPreDamageBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "MalphiteShieldBeenHit" }, Set = { Duration = 10 } },
 }

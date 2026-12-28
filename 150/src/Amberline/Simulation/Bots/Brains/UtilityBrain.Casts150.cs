@@ -22,11 +22,18 @@ public sealed partial class UtilityBrain
     private static readonly HashSet<string> NoWayOut = new(StringComparer.OrdinalIgnoreCase) { "LeonaZenithBlade", "NautilusAnchorDrag", "CaitlynEntrapment", "Gate" };
 
     /// <summary>
-    /// Where a dash of <paramref name="reach"/> takes it away from the enemy: ground it can stand on, on whichever side the walk home gets
-    /// shortest and the enemy heroes farthest. A dash whose end is inside a wall stops in front of it; one whose end is past the wall crosses it
-    /// (MovementSystem.FurthestWalkableLanding). Null when no spot is worth the dash.
+    /// 3.12: dashes that go this far whatever the click, and through a wall only when that very end is free (Patches/RivenFeint.lua and
+    /// VayneTumble.lua): an end looked for at the drawn range, or nearer, could promise a crossing that stops at the wall.
     /// </summary>
-    private static Position2? WayOut(Observation o, double reach)
+    private static readonly Dictionary<string, double> WholeDashes = new(StringComparer.OrdinalIgnoreCase) { ["RivenFeint"] = 250.0, ["VayneTumble"] = 300.0 };
+
+    /// <summary>
+    /// Where a dash of <paramref name="reach"/> takes it away from the enemy: ground it can stand on, on whichever side the walk home gets
+    /// shortest and the enemy heroes farthest. A dash or a teleport whose end is free lands there whatever wall is between (3.12:
+    /// MovementSystem.DashLanding, TeleportLanding), so only free ends are looked at. <paramref name="whole"/>: a dash that always goes its
+    /// whole length. Null when no spot is worth the dash.
+    /// </summary>
+    private static Position2? WayOut(Observation o, double reach, bool whole = false)
     {
         var me = o.Self.Unit;
         var foes = o.Enemies.Where(e => !e.Dead && e.Kind == UnitKind.Hero && Distance(e.Position, me.Position) < 1500.0).Select(e => e.Position).ToList();
@@ -37,7 +44,7 @@ public sealed partial class UtilityBrain
         var ahead = Math.Atan2(o.OwnFountain.Z - me.Position.Z, o.OwnFountain.X - me.Position.X);
         Position2? way = null;
         var best = 150.0;
-        foreach (var share in (ReadOnlySpan<double>)[1.0, 0.75, 0.5])
+        foreach (var share in whole ? (ReadOnlySpan<double>)[1.0] : [1.0, 0.75, 0.5])
             for (var turn = 0; turn < 16; turn++)
             {
                 var angle = ahead + turn * Math.PI / 8.0;
@@ -73,6 +80,7 @@ public sealed partial class UtilityBrain
         if (NoWayOut.Contains(s.Name)) return null;
         // Tryndamere keeps his slash while his rage is ready: he fights on, and it is what takes him out as the rage ends (RageExit).
         if (s.Name.Equals("slashCast", StringComparison.OrdinalIgnoreCase) && o.Self.Spells[Ultimate] is { Ready: true, Rank: > 0, Name: "UndyingRage" }) return null;
+        if (WholeDashes.TryGetValue(s.Name, out var length)) return WayOut(o, length, whole: true) is { } roll ? BrainAction.Cast(s.Slot, roll) : null;
         return WayOut(o, Math.Clamp(EffectiveRange(s), AimFloor, LongestDash)) is { } way ? BrainAction.Cast(s.Slot, way) : null;
     }
 
@@ -122,6 +130,8 @@ public sealed partial class UtilityBrain
         ["SkarnerVirulentSlash"] = 350, ["SoulShackles"] = 600, ["Landslide"] = 400, ["MockingShout"] = 800, ["Starcall"] = 610,
         ["VladimirTidesofBlood"] = 620, ["VladimirSanguinePool"] = 350, ["SonaHymnofValor"] = 650, ["RivenMartyr"] = 300,
         ["MonkeyKingSpinToWin"] = 315, ["GarenBladestorm"] = 325,
+        // 3.12, the areas of the scripts: Ring of Frost, The Box (its walls), Massacre, Unstable Matter, Let's Bounce!, Shadow Slash, Blinding Assault.
+        ["LissandraW"] = 430, ["ThreshRPenta"] = 400, ["AatroxR"] = 500, ["ZacW"] = 340, ["ZacR"] = 290, ["ZedPBAOEDummy"] = 280, ["QuinnValorQ"] = 270,
     };
 
     /// <summary>

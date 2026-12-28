@@ -9,7 +9,7 @@ namespace Amberline.AirCompanion;
 /// <summary>
 /// The pinned identity of this line's stock game: the patch's wording, the game executable's SHA-256, the client bundle's name and its game
 /// folder, and the words the setup page uses for the download. The values were read from the game folder of
-/// lol_game_client release 0.0.0.182 (3.12.0.258): 16,367,968 bytes. native/exehost still pins the 1.0.0.150 executable: it is not ported.
+/// lol_game_client release 0.0.0.182 (3.12.0.258): 16,367,968 bytes. native/exehost pins the same executable.
 /// </summary>
 internal static partial class RetailClients
 {

@@ -216,6 +216,18 @@ enet_protocol_find_sent_reliable_command (ENetList * list, enet_uint16 reliableS
     return NULL;
 }
 
+/* NOT STOCK ENET (3.12): whether this acknowledgement answers a command sent again, and not its first sending. ENet's own packetsLost counts
+   every sending after the first, also when the first had arrived and the client only answered later than ENet waits (a long frame, a burst of
+   packets): the answer to an earlier sending, or to one that waits to go out again, says that it had. */
+static int
+enet_protocol_answers_lost_command (ENetPeer * peer, enet_uint16 reliableSequenceNumber, enet_uint8 channelID, enet_uint16 receivedSentTime)
+{
+    ENetOutgoingCommand * outgoingCommand = enet_protocol_find_sent_reliable_command (& peer -> sentReliableCommands, reliableSequenceNumber, channelID);
+
+    return outgoingCommand != NULL && outgoingCommand -> sendAttempts > 1 &&
+           ((receivedSentTime - outgoingCommand -> sentTime) & 0x8000) == 0;
+}
+
 static ENetProtocolCommand
 enet_protocol_remove_sent_reliable_command (ENetPeer * peer, enet_uint16 reliableSequenceNumber, enet_uint8 channelID)
 {
@@ -900,6 +912,10 @@ enet_protocol_handle_acknowledge (ENetHost * host, ENetEvent * event, ENetPeer *
     peer -> earliestTimeout = 0;
 
     receivedReliableSequenceNumber = ENET_NET_TO_HOST_16 (command -> acknowledge.receivedReliableSequenceNumber);
+
+    if (enet_protocol_answers_lost_command (peer, receivedReliableSequenceNumber, command -> header.channelID,
+                                            ENET_NET_TO_HOST_16 (command -> acknowledge.receivedSentTime)))
+      ++ peer -> commandsLost;
 
     commandNumber = enet_protocol_remove_sent_reliable_command (peer, receivedReliableSequenceNumber, command -> header.channelID);
 
@@ -1629,6 +1645,11 @@ enet_protocol_send_outgoing_commands (ENetHost * host, ENetEvent * event, int ch
         currentPeer -> lastSendTime = host -> serviceTime;
 
         sentLength = enet_socket_send (host -> socket, & currentPeer -> address, host -> buffers, host -> bufferCount);
+
+        /* NOT STOCK ENET (1.0.0.150): what a client that loses packets is sent goes out twice (amberline_enet_bridge.c). Before the
+           unreliable packets of the datagram are freed. */
+        if (sentLength >= 0 && host -> sentCallback != NULL)
+          host -> sentCallback (host, currentPeer);
 
         enet_protocol_remove_sent_unreliable_commands (currentPeer, & sentUnreliableCommands);
 

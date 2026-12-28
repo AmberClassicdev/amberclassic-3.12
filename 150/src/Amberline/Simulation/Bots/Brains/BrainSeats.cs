@@ -866,6 +866,32 @@ public sealed class BrainSeats
     private WalkGrid? _walks;
     private WalkGrid? Walks => _walks ??= Walkable is { } walkable ? new WalkGrid(walkable) : null;
 
+    /// <summary>
+    /// NOT RETAIL: runs the first decision of another set of seats, sends nothing of it, and takes the map's walking distances it worked out (they
+    /// depend on the map alone). The first decision of these seats then finds them, and its code already run.
+    /// </summary>
+    public void TakeWalksOf(BrainSeats rehearsal)
+    {
+        ArgumentNullException.ThrowIfNull(rehearsal);
+        rehearsal.Rehearse();
+        _walks ??= rehearsal._walks;
+        foreach (var (camp, field) in rehearsal._campFields) _campFields.TryAdd(camp, field);
+        rehearsal._seats.Clear();
+    }
+
+    private void Rehearse()
+    {
+        var now = _combat.CurrentTime;
+        foreach (var seat in _seats.Values)
+        {
+            if (seat.Participant.Hero is not { } hero) continue;
+            var observation = Observe(seat, hero, now);
+            _acts.Clear();
+            seat.Brain.Decide(observation, _acts);
+            foreach (var act in _acts) BrainPackets.Encode(hero.NetId, act, Height);
+        }
+    }
+
     private TeamMind MindOf(Team team)
     {
         if (!_minds.TryGetValue(team, out var mind)) _minds[team] = mind = new TeamMind(team, Walks,
@@ -1089,6 +1115,8 @@ public sealed class BrainSeats
             {
                 o.Self.Pets.Add(new Position2(unit.Position.X, unit.Position.Z));
                 o.Self.PetHealth.Add(unit.Health / Math.Max(1.0, unit.MaxHealth));
+                if (unit.Buffs.FirstOrDefault(buff => buff.Name is "ZedWShadowBuff" or "ZedRShadowBuff") is { } shadow)
+                    o.Self.Shadows.Add((new Position2(unit.Position.X, unit.Position.Z), shadow.Name == "ZedRShadowBuff"));
             }
             if (unit.Alive && unit.OwnerNetId == hero.NetId && unit.PetState?.Kind is Amberline.Simulation.Pets.CloneKind.ShacoClone or
                     Amberline.Simulation.Pets.CloneKind.LeblancImage or Amberline.Simulation.Pets.CloneKind.MordekaiserGhost)
@@ -1447,9 +1475,9 @@ public sealed class BrainSeats
                 else if (buff.Type == BuffType.Invulnerability || buff.Payload.Invulnerable) view.InvulnerableFor = Math.Max(view.InvulnerableFor, buff.ExpiresAt);
             }
         else
-            // Of a minion's or a monster's buffs the brain reads only Sonic Wave's mark, which Lee Sin's second Q flies to.
+            // Of a minion's or a monster's buffs the brain reads only Sonic Wave's mark, which Lee Sin's second Q flies to, and Sejuani's Frost.
             foreach (var buff in unit.Buffs)
-                if (buff.Name is "BlindMonkQOne" or "BlindMonkQOneChaos") view.Buffs.Add(buff.Name);
+                if (buff.Name is "BlindMonkQOne" or "BlindMonkQOneChaos" or "SejuaniFrost" or "SejuaniFrostChaos") view.Buffs.Add(buff.Name);
         view.Venom = unit.Kind == EntityKind.Hero ? unit.Buffs.Where(buff => string.Equals(buff.Name, "DeadlyVenom", StringComparison.OrdinalIgnoreCase))
             .Sum(buff => Math.Max(1, buff.Stacks)) : 0;
         view.StormMarks = unit.Kind == EntityKind.Hero ? unit.Buffs.Where(buff => string.Equals(buff.Name, "KennenMarkofStorm", StringComparison.OrdinalIgnoreCase))
@@ -1578,6 +1606,7 @@ public sealed class BrainSeats
             view.MissileSpeed = spell.MissileSpeed;
             view.CastType = BbChampionModule.CastType(spell);
             view.CastTime = spell.CastTime;
+            Flights312.Fill(view);
             // Amber Classic (owner, 18 December 2026: "growing mana costs, Kassadin R, Swain R"): the cost the server charges now, with the
             // increment a script set on the slot (BBSetPARCostInc: Rift Walk doubles per stack) and the multiplicative one.
             view.ManaCost = SpellSystem.SlotResourceCost(hero, view.Slot, BaseCost(spell, rank));

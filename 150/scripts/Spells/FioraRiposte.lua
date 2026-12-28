@@ -1,7 +1,7 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Riposte: for Effect2 (1.5) s Fiora parries the next basic attack an enemy champion or monster lands on her: it deals nothing and
 -- FioraRiposteMissile (ExtraSpell4) strikes the attacker for Effect3 (60/110/160/210/260) + Coefficient (1.0) ability power magic
--- damage. The 150 tooltip: "Works against champions, monsters, and large minions" (siege and super minions, BBIsLargeMinion).
+-- damage. The 150 tooltip: "[client text]" (siege and super minions, BBIsLargeMinion).
 -- The 150 script also preloads fiora_parry_block_sound.troy, but the client has no such particle file: it is not created.
 -- The parry shows game_lua_Riposte_Block ("Parried!" in the 150 fontconfig_en_US) over the attacker and over Fiora: the key is the 150
 -- client's, that it is said over both is the RiotZed 4.17 kit's captured traffic. No clip is played: the records name Spell2 (Riposte)

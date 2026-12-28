@@ -137,7 +137,8 @@ public static class AiScripts150Checks
         for (var tick = 0; tick < 800 && !match.Runtime.World.Entities.Values.Any(IsCampMember); tick++) match.Runtime.Tick(0.25);
         var monster = match.Runtime.World.Entities.Values.Where(IsCampMember).OrderBy(unit => unit.CampId).First();
         // On the open side of the first camp: from the other one the 3.12 camp has a wall behind it, and the flee walks round it.
-        match.Hero.Position = monster.Position + new Position2(200, 0);
+        // 200 to the side is blocked; only the server's fallback mover would put a standing hero back on floor.
+        match.Hero.Position = monster.Position + new Position2(73, -80);
         match.Hero.Waypoints.Clear();
         return monster;
     }

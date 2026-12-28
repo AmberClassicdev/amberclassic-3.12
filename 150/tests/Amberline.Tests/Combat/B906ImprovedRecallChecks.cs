@@ -50,6 +50,27 @@ public static partial class ChampionLiveRegressionChecks
         }
     }
 
+    /// <summary>3.11 and 3.12 replays (1 896 recalls): teleportarrive is bound to no unit, at the point the hero lands on, with the hero as its target.</summary>
+    [Check("scripting.312-recall-arrival-effect-stays-where-the-hero-lands")]
+    public static void RecallArrivalEffectIsUnbound()
+    {
+        using var match = new Match("Annie", Team.Order);
+        var hero = match.Hero(0);
+        hero.Position = new Position2(7000, 7000);
+        match.Clear();
+        match.Cast(0, SpellSystem.RecallSlot, hero);
+        for (var step = 0; step < 300; step++) match.Runtime.Tick(1.0 / 30.0);
+        match.Runtime.Delivery.Flush();
+        TestAssert.True(hero.Position.X < 3000, "the hero is home");
+        var arrivals = match.Captures[0].Packets.Where(packet => packet.Plaintext.Span[0] == 0x8D)
+            .SelectMany(packet => Decode(packet).GetProperty("groups").EnumerateArray())
+            .Where(group => group.GetProperty("effect_name_hash").GetUInt32() == SpellPackets.BuffNameHash("teleportarrive"))
+            .SelectMany(group => group.GetProperty("effects").EnumerateArray()).ToList();
+        TestAssert.Equal(1, arrivals.Count);
+        TestAssert.Equal(0u, arrivals[0].GetProperty("bind_netid").GetUInt32());
+        TestAssert.Equal(hero.NetId, arrivals[0].GetProperty("target_netid").GetUInt32());
+    }
+
     /// <summary>
     /// 1.0.0.150 replays: SetShopEnabled (0xED, the player's own hero, 1) at game time 0 and every 60 s after: 3 in 130 s, own hero only.
     /// </summary>

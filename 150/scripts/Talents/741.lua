@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 741, Wealth (3.12). The 3.12 release ships this script without code. Client text, point by point: "Increases starting
---   gold by 25 | Increases starting gold by 50".
+-- NOT RETAIL. Mastery 741, Wealth (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: +25 and +50 starting gold. MasteryHoardBuff is the 1.0.0.132 buff of mastery 442, still in the 3.12 release.
 UpdateSelfBuffActionsBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Level", SrcVar = "TalentLevel" } },

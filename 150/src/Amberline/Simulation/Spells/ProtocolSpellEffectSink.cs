@@ -87,7 +87,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         if (!missileOnlyForCaster) NoteCastWindup(caster, info);
         if (!missileOnlyForCaster && LookAt312(caster, info) is { } aim) Enqueue(aim);
         info = WithSpellNetId150(WithSelfTarget150(caster, WithDesignerTimes150(info)), answer: true);
-        if (caster.UnitType == UnitType.Hero && info.Slot < ChampionSlots) _lastSlotCasts[(caster.NetId, info.Slot)] = info;
+        if (caster.UnitType == UnitType.Hero && info.Slot < ChampionSlots) _lastSlotCasts[(caster.NetId, info.SpellHash)] = info;
         if (_queue is IReplicationIntentQueue typed)
         {
             typed.EnqueueCast(new SpellCastReplicationMessage(
@@ -123,15 +123,19 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
             : attack ? null : SpellPackets.UnitSetLookAt(caster.NetId, 1, info.TargetPosition);
     }
 
-    /// <summary>The champion slots (Q, W, E, R) whose last cast answer <see cref="SendEndChargeCast"/> can send again.</summary>
+    /// <summary>The champion slots (Q, W, E, R) whose cast answers <see cref="SendEndChargeCast"/> can send again.</summary>
     private const int ChampionSlots = 4;
 
-    /// <summary>The last cast answer of each hero's champion slot, as sent (<see cref="SendCast"/>).</summary>
-    private readonly Dictionary<(uint Caster, byte Slot), SpellCastInfo> _lastSlotCasts = [];
+    /// <summary>
+    /// The last cast answer of each hero's spells, as sent (<see cref="SendCast"/>). By spell and not by slot: a summoner spell's answer carries slot 0 or 1 too, and
+    /// one cast inside a charge took the place of Q's. The end of the charge then named Flash, and the 3.12 client kept its charge open and sent no other Q
+    /// (seen in the client, 28 December 2026). Riot's end names the charge's own cast after a Flash too (4 of 4, Vi, 3.12 replays).
+    /// </summary>
+    private readonly Dictionary<(uint Caster, uint Spell), SpellCastInfo> _lastSlotCasts = [];
 
-    public void SendEndChargeCast(Entity caster, int slot, Position2 aim)
+    public void SendEndChargeCast(Entity caster, string spellName, Position2 aim)
     {
-        if (slot is < 0 or >= ChampionSlots || !_lastSlotCasts.TryGetValue((caster.NetId, (byte)slot), out var info)) return;
+        if (!_lastSlotCasts.TryGetValue((caster.NetId, SpellSystem.ProtocolHash(spellName)), out var info)) return;
         if (!IsReferenceReady(caster)) return;
         var at = new Position3(caster.Position.X, _height(caster.Position.X, caster.Position.Z), caster.Position.Z);
         var target = new Position3(aim.X, _height(aim.X, aim.Z), aim.Z);

@@ -1,11 +1,6 @@
--- NOT RETAIL. MissFortuneStrutDebuff (1.0.0.132 script, which still runs on 1.0.0.150) with the gameplay globals of the 1.0.0.150 release's own stub of
--- this script: NonDispellable = true. The stub ships no code, but it does set these, and the 1.0.0.132 script does not.
--- Its renewals of itself were BUFF_Internal; Riot's 1.0.0.150 server sent the buff as BUFF_CombatEnchancer (type 2, 34 adds in the replays of
--- 150/replays), and a BUFF_Internal buff never reaches the 150 client, so they carry Riot's type.
+-- NOT RETAIL. MissFortuneStrutDebuff (1.0.0.132 script) with the gameplay globals of the client's own stub of this script: NonDispellable = true. The
+-- buff stays BUFF_Internal, which no client is sent: the replays of 3.11 and 3.12 never show it added (MissFortuneStrut 264 times); the one
+-- recording that starts while it is on lists it with type 0.
 Patches = {
   { Global = "NonDispellable", Value = true, New = true },
-  { Global = "BuffOnPreDamageBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "MissFortuneStrutDebuff" },
-    Set = { BuffType = BUFF_CombatEnchancer } },
-  { Global = "BuffOnAllowAddBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "MissFortuneStrutDebuff" }, Count = 9,
-    Set = { BuffType = BUFF_CombatEnchancer } },
 }

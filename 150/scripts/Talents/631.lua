@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 631, Unyielding (3.12). The 3.12 release ships this script without code. Client text, point by point: "Reduces damage
---   taken from champions by 1 | Reduces damage taken from champions by 2".
+-- NOT RETAIL. Mastery 631, Unyielding (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: 1 and 2 taken off after armor or magic resist, on the damage of champions; true damage (Ignite) is left alone.
 CharOnPreDamageBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "DamageType", Value2 = TRUE_DAMAGE, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

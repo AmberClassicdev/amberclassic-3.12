@@ -17,10 +17,10 @@ namespace Amberline.Simulation.Ai;
 /// gold each tooltip names ("Reward: 50g"), and the tracker's three viewable quests per type (DATA/Globals/Quests.inibin MaxViewable);</item>
 /// <item>the quest packet (<see cref="DominionPackets.QuestUpdate"/>) and the tracker's answer (<see cref="DominionPackets.QuestEvent"/>);</item>
 /// <item>the order and the triggers from the announcer's Battle Training lines: the
-/// tracker explained ("Move your mouse over the quest tracker"), "Complete your secondary quest by purchasing an item in the shop",
+/// tracker explained ("[client text]"), "Complete your secondary quest by purchasing an item in the shop",
 /// "Purchase a starting item from the shop and exit the base to start the battle!", minions that "will not spawn until your champion"
 /// leaves, then "Clear a path to an enemy turret and destroy it!", "Push to the enemy inhibitor!", "Destroy the exposed enemy inhibitor.",
-/// "Destroy the turrets protecting the enemy nexus.", "Victory is near! Destroy the enemy nexus!", and the secondary lines in their order:
+/// "[client text]", "Victory is near! Destroy the enemy nexus!", and the secondary lines in their order:
 /// the shop, minions, the Ancient Golem, the Lizard Elder, the Dragon, a champion, Recall, boots, then the wolves and the wraiths;</item>
 /// <item>the weaker turrets and the trainee's bonus (Old tutorials, Battle Training; no dated
 /// entry): outer turrets at normal health, "progressively less" deeper in, "down to 525 on the nexus turrets"; "15 bonus attack damage,

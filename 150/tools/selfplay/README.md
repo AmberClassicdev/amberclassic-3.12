@@ -5,7 +5,7 @@ Two versions of the bots' settings (`BotTuning`) play complete headless matches 
 ## Setup
 
 1. The .NET SDK, the game data with the server's scripts (`GAME_DATA_ROOT`) and `AMBERLINE_AUTHORED_SCRIPTS=<repo>/150/scripts`.
-2. `sh 150/tools/selfplay/setup.sh <game data> <1.0.0.150 exe> /tmp/exehost`, then the `export` line it prints. Without the client's movement code the units move differently from the live server, so the tool refuses to judge.
+2. `sh 150/tools/selfplay/setup.sh <game data> <3.12.0.258 exe> /tmp/exehost`, then the `export` line it prints. Without the client's movement code the units move differently from the live server, so the tool refuses to judge.
 3. Build with `-p:IncludeSourceRevisionInInformationalVersion=false`. Otherwise every commit changes the build's id and the journal's games are played again.
 
 ## Which of two profiles is better

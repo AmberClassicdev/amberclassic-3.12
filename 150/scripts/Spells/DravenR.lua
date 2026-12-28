@@ -1,7 +1,6 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Whirling Death's axes. Each unit struck takes DravenRCast's Effect1 (175/275/375) + Coefficient (1.1) bonus attack damage physical
--- damage, 8% less for each unit struck before it in the pass, down to Effect2 (40)%: the release guide's "8% less damage for each unit
--- hit, down to a minimum of 40%". The first champion struck turns the axes back (BBTurnLineMissile, a native written for these scripts);
+-- damage, 8% less for each unit struck before it in the pass, down to Effect2 (40)%: the release guide's "[client text]". The first champion struck turns the axes back (BBTurnLineMissile, a native written for these scripts);
 -- the turn starts a new pass at full damage. On the way back the axes fly to Draven and end there.
 -- The turn is not instant: the 150 DravenR file sets LineMissileBounces, LineMissileUsesAccelerationForBounce and MissileAccel 4500, so the
 -- axes brake, stop and come back ("slowly reverses direction", the 150 tooltip). The clients are told the new end of the line with the 150

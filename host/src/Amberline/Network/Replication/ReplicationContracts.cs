@@ -183,6 +183,11 @@ public sealed class ReplicationView
     /// (<c>ReplicationDelivery.IsRepeatedSpellTooltips</c>). A restarted client holds none, so <see cref="Reset"/> forgets them.
     /// </summary>
     public Dictionary<uint, byte[]> SpellTooltips { get; } = new();
+    /// <summary>
+    /// The forced move (null: none) each unit was in when this client last got a PlayAnimation for it. A client that already holds the
+    /// clip of the move in progress is not sent it again with the reveal; a restarted client holds none.
+    /// </summary>
+    public Dictionary<uint, ForcedMoveState?> MoveClips { get; } = new();
     public bool TerrainBootstrapped { get; set; }
 
     /// <summary>
@@ -242,6 +247,7 @@ public sealed class ReplicationView
         Store.Clear();
         TeamMasks.Clear();
         SpellTooltips.Clear();
+        MoveClips.Clear();
         TerrainBootstrapped = false;
         VisibilityRefreshSuppressed = false;
     }

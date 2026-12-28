@@ -112,6 +112,14 @@ internal sealed partial class BbNativeHandlers
         if (call.Value("Riot150TargetWhenBlocked") is true && type == BbQueryMode.FURTHEST_WITHIN_RANGE && travel > 0.0 && travel < distance &&
             !_host.Spells.Movement.IsLandingFloor(requested, unit))
             requested = target;
+        // NOT RETAIL parameters (3.12): the strikes of Broken Wings ("Stop" for the first two, "Leap" for the third), and the FIRST_WALL_HIT dashes
+        // that cross terrain when their end is free (Valor, Tumble).
+        var strike = call.Value("Riot312BrokenWings") as string;
+        if (strike is not null)
+        {
+            requested = _host.Spells.Movement.BrokenWingsLanding(origin, unit.Facing, requested, unit, leap: strike == "Leap");
+            travel = BbSpellHost.Distance(origin, requested);
+        }
         var gravity = Sum(call, "Gravity");
         // A summoned unit of the caster's own side (a Dark Sphere under Scatter the Weak) keeps its ray: the body-fitted placement is for a body
         // pulled onto a point, and it sent the sphere up to 11 degrees off its path when that point had no room. Riot's 13 pushed spheres
@@ -121,7 +129,9 @@ internal sealed partial class BbNativeHandlers
         _host.Moves.Start(unit, requested, IdealSpeed(Sum(call, "Speed"), travel, ideal, gravity), gravity, type, postpone, face,
             fitBody: !(ideal > 0.0 && targetValue is not Entity) && !ownPush, sizedTravel: ideal > 0.0 && travel > 0.0 ? travel : 0.0,
             // NOT RETAIL parameter (Bladesurge): the seconds of travel the dash's packet starts ahead (VisionPackets.Dash, pathLead).
-            pathLead: call.Value("Riot150PathLead") is double lead ? lead : 0.0);
+            pathLead: call.Value("Riot150PathLead") is double lead ? lead : 0.0,
+            ownDash: unit.UnitType == UnitType.Hero && _host.HasFrame && ReferenceEquals(_host.Frame.Caster, unit), landingGiven: strike is not null,
+            freeEndCrosses: call.Value("Riot312FreeEndCrosses") is true);
     }
 
     /// <summary>

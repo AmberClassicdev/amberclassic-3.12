@@ -78,7 +78,7 @@ public sealed partial class CombatService
     /// the stats in the stage of <see cref="ApplyMitigation"/> rests on the accumulators' names. Reconstruction: the server body
     /// is not recovered, so the order is a guess: after armor or spell block and the turret delta, the percentage first, then the flat
     /// amount, floored at zero; true damage is not reduced; a negative value adds damage (WrathDebuff's tooltip reads "increased
-    /// Magical Damage taken"). The tooltips read per hit ("takes @Effect1Amount@ reduced damage from physical attacks").
+    /// Magical Damage taken"). The tooltips read per hit ("[client text]").
     /// </summary>
     private static double ApplyReduction(Entity target, double amount, DamageType type)
     {

@@ -17,6 +17,7 @@ Dépendances : `pip install numpy requests zstandard lupa`.
 | `outils/recouper.py` | recoupe les notes de patch avec les fiches du 3.12 |
 | `outils/conv.py`, `outils/empaqueter.py` | conversion des `.luaobj`, mise en archive |
 | `outils/voix.py` | construit les paquets de voix des treize autres langues, avec leur empreinte |
+| `outils/chinois.py`, `outils/chinois.json` | construit les deux paquets chinois (textes et voix), pris au serveur de tournoi en 3.12.0.251 |
 | `outils/boutique.py` | écrit la liste de prix et les soldes de la boutique depuis l'historique du wiki |
 | `outils/journal.py` | écrit la page du Journal de Justice et ses images depuis le wiki |
 

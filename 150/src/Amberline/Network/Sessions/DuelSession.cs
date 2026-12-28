@@ -107,7 +107,7 @@ public sealed partial class DuelSession
     /// <summary>
     /// Reconstruction: how long the start barrier waits for the human seats, counted from the first human
     /// connection, before the match starts without every seat that has not finished loading. The 126 string
-    /// table carries <c>game_announcement_OnLoadingTimeout</c> ("was disconnected due to loading time out!") and
+    /// table carries <c>game_announcement_OnLoadingTimeout</c> ("[client text]") and
     /// <c>game_messagebox_text_loadtimeout</c> ("[client text]"), so the
     /// retail server had such a limit and dropped the slow player; no value is shipped (Game.cfg, the Lua and the
     /// AIR sources hold none) and the executable never reads either key, so the limit is the owner's pick
@@ -290,6 +290,9 @@ public sealed partial class DuelSession
 
     public Action<Entity>? HeroCreated { get; set; }
 
+    /// <summary>NOT RETAIL: once every hero stands, while the players still load.</summary>
+    public Action? WorldReady { get; set; }
+
     /// <summary>
     /// Binds a map unit to its shipped character script as the unit is created (batch 159 step 2); the spawner's own
     /// seam, so <see cref="CreateMapEntities"/> of one world can reach the match's unit module.
@@ -326,6 +329,7 @@ public sealed partial class DuelSession
             bot.ReadyAt = botReadyAt;
         }
         WorldCreated = true;
+        WorldReady?.Invoke();
         return snapshot;
     }
 
@@ -1241,7 +1245,7 @@ public sealed partial class DuelSession
         participant.LastPing = new Position2(request.Position.X, request.Position.Z);
         if (!_pingRate.TryTake(participant.PlayerId, now))
         {
-            // Reconstruction: the throttled bit is the only way to the 3.12 client's "You must wait before issuing more pings." line
+            // Reconstruction: the throttled bit is the only way to the 3.12 client's "[client text]" line
             // (game_ping_[Throttled]_PingThrottled); a replay does not hold what the server sends one player alone.
             if (participant.ConnectionId is long throttled)
                 output.Add(new SessionOutboundPacket(throttled, PingPackets.MapPingNotification(hero.NetId, request.Position, 0u,
@@ -1418,7 +1422,7 @@ public sealed partial class DuelSession
                     ? AramRules.FirstWaveSeconds : Amberline.Simulation.Minions.MinionDefinitions.FirstWaveSeconds;
                 _announcements.Add((CombatPackets.NexusCrystalStart, firstWave));
                 _announcements.Add((CombatPackets.MinionsSpawn, firstWave));
-                // The new Twisted Treeline: message 2 there reads "The altars will unlock in thirty seconds!" (3.12, OnStartMessage2Map10) and
+                // The new Twisted Treeline: message 2 there reads "[client text]" (3.12, OnStartMessage2Map10) and
                 // message 4 "The altars have unlocked!" at the unlock, 3:00 (TwistedTreelineScript.AltarUnlockSeconds).
                 if (_mapId == GameMaps.TwistedTreeline2012)
                 {

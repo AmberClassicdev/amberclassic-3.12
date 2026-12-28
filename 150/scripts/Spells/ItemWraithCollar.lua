@@ -1,13 +1,19 @@
 -- NOT RETAIL. Twin Shadows. Client text of 3.12: "[client text]" Riot's 3.12 replays: two units SeekerWraith with the skin LesserWraith, next to the user, that both
 -- follow the same champion when only one is there. Wiki, October 2013: speed 450, so 2700 at most; a stealthed champion is not chosen, but
 -- one already followed stays followed. Reconstruction: contact at 100 (about 95 measured in one replay).
+-- Search range: the client text gives none; in a 3.12 replay a ghost goes for a champion 3613 away from the user; wiki, November 2012 to
+-- May 2013: "technically unlimited", and no later patch note up to 3.12 changes it. 2700 is only how far a ghost can run in 6 seconds.
+-- A ghost ends on the first enemy champion it touches, not only on the one it follows: twice in the 3.12 replays (a ghost after KogMaw slows
+-- Gangplank, a ghost after Leona slows Ezreal, both about 95 away).
+-- The ghosts pass through units: the eight ghosts of a 3.12 replay carry the Ghosted state from their first state update on.
+-- Not proven: what Riot did with no living enemy champion outside stealth. Here no ghost appears.
 DoesntTriggerSpellCasts = true
 PersistsThroughDeath = true
 SelfExecuteBuildingBlocks = {
   { Function = BBSetItemCooldown312, Params = { OwnerVar = "Owner", SpellName = "ItemWraithCollar", Src = 120 } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Found", SrcValue = 0 } },
-  { Function = BBForNClosestUnitsInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 2700,
+  { Function = BBForNClosestUnitsInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 25000,
       Flags = "AffectEnemies AffectHeroes ", IteratorVar = "Unit", MaximumUnitsToPick = 5, InclusiveBuffFilter = true }, SubBlocks = {
     { Function = BBIfNotHasBuff, Params = { OwnerVar = "Unit", CasterVar = "Unit", BuffName = "Stealth" }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Found", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
@@ -45,6 +51,7 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Done", DestVarTable = "InstanceVars", SrcValue = false } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetGhosted } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },
   { Function = BBGetStat, Params = { Stat = GetMovementSpeed, TargetVar = "Owner", DestVar = "Speed" } },
   { Function = BBMath, Params = { Src1Value = 450, Src2Var = "Speed", Src2Value = 0, DestVar = "SpeedGap", DestVarTable = "InstanceVars",
@@ -67,6 +74,13 @@ BuffOnUpdateActionsBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Done", Src1VarTable = "InstanceVars", Value2 = false, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "Prey", SrcVarTable = "InstanceVars" } },
     { Function = BBIf, Params = { Src1Var = "Prey", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {
+      { Function = BBForNClosestUnitsInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 100,
+          Flags = "AffectEnemies AffectHeroes ", IteratorVar = "Unit", MaximumUnitsToPick = 1, InclusiveBuffFilter = true }, SubBlocks = {
+        { Function = BBDistanceBetweenObjects, Params = { ObjectVar1 = "Owner", ObjectVar2 = "Unit", DestVar = "Gap" } },
+        { Function = BBIf, Params = { Src1Var = "Gap", Value2 = 100, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "Unit" } },
+        } },
+      } },
       { Function = BBDistanceBetweenObjects, Params = { ObjectVar1 = "Owner", ObjectVar2 = "Prey", DestVar = "Gap" } },
       { Function = BBIf, Params = { Src1Var = "Gap", Value2 = 100, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Done", DestVarTable = "InstanceVars", SrcValue = true } },

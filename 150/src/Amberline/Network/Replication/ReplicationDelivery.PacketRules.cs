@@ -173,7 +173,10 @@ public sealed partial class ReplicationDelivery
         // replays hold it for units the player does not see (16 replays: 2 384 of them between a unit's 0x55 and its next 0xC3, 243 with an empty
         // map). The reveal only repeats a map that is not empty (BuildBuffs), so a clear routed by sight was lost for good:
         // KogMawIcathianSurprise clears Run -> RunDead right after its BBForceDead, and an enemy who lost him there kept RunDead after the respawn.
-        return global || packet.Plaintext.Span[0] is 0x80 or 0x2B or 0x34 or 0x35 or 0x1A or 0x6F or 0x9A or 0x9F or 0xBB or 0x54 or 0xD8 or
+        // 0xB9 PlayAnimation, like its end 0x2B: Riot's 3.11 to 3.13 player replays hold both for heroes the player does not see (3.12 0xB0 and
+        // 0x28; twelve games: 675 PlayAnimation between a hero's leave and its next reveal, against none of its animation maps), and no reveal
+        // carries a clip. Routed by sight, a dash that began in fog was drawn as a run by the enemy who saw its end (Zac's Elastic Slingshot).
+        return global || packet.Plaintext.Span[0] is 0x80 or 0x2B or SpellPackets.PlayAnimationOpcode or 0x34 or 0x35 or 0x1A or 0x6F or 0x9A or 0x9F or 0xBB or 0x54 or 0xD8 or
                 CombatPackets.UnitTargetableStatusOpcode ||
             IsOwnerClientOnly(packet) || IsUltimateCooldown(packet) || required.Any(reference => routeVisible.Contains(reference.NetId));
     }

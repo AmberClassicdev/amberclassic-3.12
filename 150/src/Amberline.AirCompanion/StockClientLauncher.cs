@@ -88,7 +88,19 @@ public sealed class StockClientLauncher
     {
         // A spectator's host is the local grid, which its argument never reads from ServerHost, so it is not resolved.
         var start = request.IsSpectator ? request : request with { ServerHost = GameAddress(request.ServerHost) };
-        var process = Process.Start(CreateStartInfo(Executable, start, MaestroPort));
+        Console.WriteLine(GameFrameCap.Apply(Path.GetDirectoryName(Executable)!));
+        var plan = CreateStartInfo(Executable, start, MaestroPort);
+        (plan.FileName, var addressSpace) = GameAddressSpace.Prepare(Executable);
+        Console.WriteLine(addressSpace);
+        Process? process;
+        try { process = Process.Start(plan); }
+        // The 4 GB copy cannot be started (an antivirus may hold it): the stock executable is.
+        catch (System.ComponentModel.Win32Exception exception) when (plan.FileName != Executable)
+        {
+            Console.WriteLine($"address space: 2 GB, the stock game (the copy did not start: {exception.NativeErrorCode})");
+            plan.FileName = Executable;
+            process = Process.Start(plan);
+        }
         return process ?? throw new IOException("The stock game client could not be started.");
     }
 

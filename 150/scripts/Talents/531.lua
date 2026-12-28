@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 531, Havoc (3.12). The 3.12 release ships this script without code. Client text, point by point: "Increases damage by
---   0.67% | Increases damage by 1.33% | Increases damage by 2.00%".
+-- NOT RETAIL. Mastery 531, Havoc (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: damage x 1.0067, x 1.0133 and x 1.02. The hook has the shape of mastery 234 of 1.0.0.132 (true damage is left
 --   alone).
 CharOnPreDealDamageBuildingBlocks = {

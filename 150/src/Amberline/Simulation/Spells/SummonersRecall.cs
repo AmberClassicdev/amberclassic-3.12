@@ -368,6 +368,7 @@ public sealed partial class SpellSystem
         // Batch 906: the spell the recall slot holds (414 Improved Recall's MasteryImprovedRecallBuff writes RecallImproved there).
         var spellName = module.RecallSpellNameOf(hero);
         if (!BuffLifecycle.CanAddNamedBuffs(hero, spellName) || module.RecallBinding(owner, spellName) is not { } binding) return false;
+        EndChargeForChannel(hero);
         // CharOnSpellCast and BuffOnSpellCast of the caster's script buffs, the same boundary every other cast crosses
         // (RunSummonerScript raises it for the summoner slots; a champion cast gets it through MatchGameplayHooks.OnSpellCast).
         // Spells/Recall.luaobj sets CastingBreaksStealth true, so the stealth buffs' own BuffOnSpellCast ends them.
@@ -457,19 +458,15 @@ public sealed partial class SpellSystem
         var travel = Math.Min(maxRange, distance);
         var ux = dx / distance;
         var uz = dz / distance;
-        var target = ClientPoint(new Position2(origin.X + ux * travel,
-            origin.Z + uz * travel));
-        // The native handler spiral-searches around the requested cell, not
-        // back along the cast ray. Terrain, the 140u turret stamp (playtest
-        // B2 BJ4/YV11) and a pocket too tight for the body all take the
-        // nearest client-grid point that fits the whole body (owner decision,
-        // playtest B3 #3/#9, 26 Sept 2026); an open point is unchanged.
+        var target = new Position2(origin.X + ux * travel, origin.Z + uz * travel);
+        // 3.12: the landing measured in the replays (MovementSystem.TeleportLanding). A walkable point is kept as it is, however close to a wall; a
+        // blocked one goes to the first walkable cell of a spiral around it. The 1.0.0.132 line asks for room for the whole body instead.
         // A unit standing on the landing changes nothing (batch 728): the client's own BBTeleportToPosition body gives its
         // nearest-walkable search the flags {1, the AI manager's field, 1}, and byte 2 turns the actor test off (the stock check answers
         // false at once). The emulator's 10-unit backoff toward the caster left Urgot's swap (UrgotSwapExecute teleports each onto the other's
         // point) and a Riftwalk onto an adjacent enemy where they stood; the scripts that land beside a unit compute that point themselves
         // (Shunpo 225 and Cutthroat 175 past it, Safeguard's and Stand United's offsets, Infinite Duress's 150 ring).
-        return _movement.Navigation.ClosestSummonPlacement(target, _movement.MovementRadius(hero));
+        return _movement.TeleportLanding(target);
     }
 
     private bool FlashPointClear(Entity hero, Position2 candidate)
@@ -549,8 +546,7 @@ public sealed partial class SpellSystem
 
     /// <summary>
     /// 1.0.0.150 ARAM: LEVELS/Map3/Mission.inibin's extra summoner item outside the tutorial (ExtraSummonerItem*ItemID; the tutorial's is
-    /// ExtraSummonerItemTUTORIAL*ItemID, 2001) is item 2007, whose tooltip and icon are TeleportHomeDisabled ("Recall is disabled on this
-    /// map") and which names no spell: the recall slot casts nothing in an ARAM game.
+    /// ExtraSummonerItemTUTORIAL*ItemID, 2001) is item 2007, whose tooltip and icon are TeleportHomeDisabled ("[client text]") and which names no spell: the recall slot casts nothing in an ARAM game.
     /// </summary>
     private bool MapDisablesRecall => _mapDisablesRecall ??= GameMaps.AramMatch &&
         new Amberline.Data.ItemCatalog(_data.Paths).Get(_data.ExtraSummonerItemId)?.SpellName is not { Length: > 0 };

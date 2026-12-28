@@ -25,14 +25,15 @@ internal static partial class PlayerInstallWindow
     }
 
     /// <summary>
-    /// Downloads the picked voices (<see cref="LanguagePacks"/>) in a small window with a bar and Cancel, on its own Windows thread
+    /// Downloads the picked language's pack (<see cref="LanguagePacks"/>) in a small window with a bar and Cancel, on its own Windows thread
     /// (<see cref="GameLanguage.Fetch"/>); true when the language's project is on the PC afterwards.
     /// </summary>
     internal static bool FetchLanguage(string game, GameLanguage.Choice choice)
     {
         var profile = PlayerProfile.Current();
         var work = Path.Combine(profile.PlayerFolder, "language-packs");
-        return Download("Language", $"Downloading the voices: {choice.Name}…", "Voices download", "Stops the download; the start keeps the current voices.",
+        var what = LanguagePacks.CarriesTexts(choice.Locale) ? "language" : "voices";
+        return Download("Language", $"Downloading the {what}: {choice.Name}…", "Language download", $"Stops the download; the start keeps the current {what}.",
             (report, stop) => LanguagePacks.EnsureAsync(game, choice.Locale, work, report, stop, text => PlayerInstall.Log(profile, text)),
             exception => PlayerInstall.Log(profile, "language pack: " + exception)) && GameLanguagePack.FindNewestRelease(game, choice.Locale) is not null;
     }
@@ -130,7 +131,7 @@ internal static partial class PlayerInstallWindow
             heading.Font = UiFont(FontStyle.Bold, 2);
             heading.Text = "Choose your language";
             var note = Line("What the language changes", "", width);
-            note.Text = note.AccessibleDescription = "Text is for the game and the AIR client. Voices are the announcer and the champions in game. Voices that are not on this PC download first. Your choices are kept for the next start.";
+            note.Text = note.AccessibleDescription = "Text is for the game and the AIR client. Voices are the announcer and the champions in game. Languages marked download are not on this PC: they download first. Your choices are kept for the next start.";
             ListBox Languages(string name, string description, IEnumerable<string> labels, int selected)
             {
                 var box = Named(new ListBox
@@ -143,14 +144,14 @@ internal static partial class PlayerInstallWindow
                 box.DoubleClick += (_, _) => Pick();
                 return box;
             }
-            list = Languages("Text", "The languages of the texts, all on this PC.",
+            list = Languages("Text", "The languages of the texts. The ones not on this PC download when picked.",
                 offered.Select(choice => choice.Label), offered.ToList().FindIndex(choice => choice.Locale == current.Text.Locale));
             voiceList = Languages("Voices", "The language of the voices in game: the text's own, or another one. The ones not on this PC download when picked.",
                 voices.Select(choice => choice.Label).Prepend(SameAsTheText()),
                 current.Voices is { } voice ? voices.ToList().FindIndex(choice => choice.Locale == voice.Locale) + 1 : 0);
             list.SelectedIndexChanged += (_, _) => voiceList.Items[0] = SameAsTheText();
             Label Title(string text) => new() { Text = text, AutoSize = true, UseMnemonic = false, Margin = new Padding(0, 6, 12, 2) };
-            var play = Action("&Play", "Play", "Starts in the selected language; voices that are not on this PC download first.");
+            var play = Action("&Play", "Play", "Starts in the selected language; what is not on this PC downloads first.");
             play.Font = UiFont(FontStyle.Bold);
             var switchAccount = Action("&Switch account", "Switch account",
                 "Starts in the selected language and forgets the kept sign-in, so the game asks for a user name and password.");
@@ -166,11 +167,11 @@ internal static partial class PlayerInstallWindow
             PerformLayout();
         }
 
-        /// <summary>The voices list's first line, with the size of the picked text's voices while they are not on the PC.</summary>
+        /// <summary>The voices list's first line, with the size of the picked text's voices while they are not on the PC (a text that downloads brings its own).</summary>
         private string SameAsTheText()
         {
             var voice = list.SelectedIndex < 0 ? null : voices.FirstOrDefault(choice => choice.Locale == GameVoices.LanguageOf(offered[list.SelectedIndex].Locale));
-            return voice is null ? "Same as the text" : (voice with { Name = "Same as the text" }).Label;
+            return voice is null || offered[list.SelectedIndex].DownloadBytes > 0 ? "Same as the text" : (voice with { Name = "Same as the text" }).Label;
         }
 
         protected override void OnShown(EventArgs e)

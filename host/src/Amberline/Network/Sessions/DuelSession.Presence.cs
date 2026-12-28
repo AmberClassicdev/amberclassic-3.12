@@ -54,7 +54,7 @@ public sealed partial class DuelSession
 
     /// <summary>
     /// Channel-zero registry removal to every other in-game client when a human seat leaves, by a voluntary exit or a lost
-    /// transport. The stock client turns it into "@srctr name@ has left the game!" (world event 54). Call before
+    /// transport. The stock client turns it into "[client text]" (world event 54). Call before
     /// <see cref="DisconnectPackets"/> detaches the seat. Reconstruction: retail's NetApp server removes the registry entry when
     /// a peer drops and sends nothing else; the shipped files show only the client side. A voluntary exit sends nothing else to
     /// the players (see <see cref="BuildExitNotice"/>).

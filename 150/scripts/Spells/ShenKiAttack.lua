@@ -3,6 +3,8 @@
 -- damage as an attack); the bonus is 4 + 4 x level (+ 10% of bonus health) magic damage and 10 / 20 / 30 energy at levels 1 / 7 / 13 (Shen's
 -- patch history on the League of Legends wiki, V1.0.0.134 and V1.0.0.143; Shen's wiki page of 5 November 2012, rev. 1450532: "restores
 -- {{pp|3|10|20|30|1|7|13}} energy"). Then the passive waits 9 s (V1.0.0.140b) on ShenWayOfTheNinjaCooldown.
+-- 3.12: that timer is BUFF_Internal, which no client is sent: 0 adds in the 3.11 and 3.12 replays with Shen, and the recording that starts while it
+-- runs lists it with type 0.
 TargetExecuteBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_AI }, SubBlocks = {
     { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", PosVar = "Target", EffectName = "globalhit_red.troy", Flags = 0, TargetObjectVar = "Owner",
@@ -36,7 +38,7 @@ TargetExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "KiStruckAt", DestVarTable = "CharVars", SrcVar = "KiNow" } },
   { Function = BBMath, Params = { Src1Var = "KiNow", Src1Value = 0, Src2Value = 9, DestVar = "KiReadyAt", DestVarTable = "CharVars", MathOp = MO_ADD } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Attacker", AttackerVar = "Attacker", BuffName = "ShenWayOfTheNinjaCooldown", BuffAddType = BUFF_STACKS_AND_RENEWS,
-    StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 9, NumberOfStacks = 9, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0,
+    StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 9, NumberOfStacks = 9, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0,
     CanMitigateDuration = false, IsHiddenOnClient = false } },
 }
 PreLoadBuildingBlocks = {

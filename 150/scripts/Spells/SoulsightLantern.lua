@@ -1,5 +1,4 @@
--- NOT RETAIL. SoulsightLantern, Trap Detection of The Lightbringer and Hextech Sweeper (3.12 client text: "Nearby stealthed enemy traps are
--- revealed"): Shaco's boxes and Teemo's mushrooms, never a champion (wiki, 2013). The radius is the one of the Oracle potions the wiki
+-- NOT RETAIL. SoulsightLantern, Trap Detection of The Lightbringer and Hextech Sweeper (3.12 client text: "[client text]"): Shaco's boxes and Teemo's mushrooms, never a champion (wiki, 2013). The radius is the one of the Oracle potions the wiki
 -- compares it with: 600 in Riot's 3.12 replays.
 BuffOnUpdateActionsBuildingBlocks = {
   { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 0.5, TrackTimeVar = "LastLook",

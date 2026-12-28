@@ -2,8 +2,15 @@
 -- (BrandPOF_tar.troy: target 0, unbound, 103 of 103 in the 150/151 replays); the 132 script names "Target", which our buff hooks give a unit.
 -- Zombie Brand (skin 4, added after 132): the 150 stub preloads _Zombie variants and Riot's 1.0.0.151 server sent them in place of the base
 -- effects for that skin (replays, skin of the caster's CreateHero: BrandPOF_Zombie_charge 66 times, BrandPOF_Zombie_tar 21). The shipped script's skin branch (3, Frost Brand) is kept.
--- The pillar bursts 0.7 seconds after the cast (3.12 replays, 74 of 74).
+-- The pillar's buff is announced with 0.7 s, and the pillar bursts 0.62 to 0.65 s after it appears (104 of 104, replays of 3.11 and 3.12): 0.625 s,
+-- as Rupture's. TickRate 0.03 makes the timer run every step.
 Patches = {
+  { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffType = "BUFF_Damage" }, Count = 1, Set = { TickRate = 0.03 } },
+  { Global = "BuffOnUpdateActionsBuildingBlocks", New = true, Value = {
+    { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 0.625, TrackTimeVar = "Burst312", TrackTimeVarTable = "InstanceVars", ExecuteImmediately = false }, SubBlocks = {
+      { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
+    } },
+  } },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "BrandPOF_tar.troy" }, Set = { TargetObjectVar = "Nothing" } },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "BrandPOF_Frost_tar.troy" }, Set = { TargetObjectVar = "Nothing" } },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "BrandPOF_tar.troy" }, Count = 1, Blocks = {

@@ -20,7 +20,7 @@ internal static partial class BbScriptOverridesLine
             "Rumble/Patch_history V1.0.0.144: \"Base damage reduced to 90 / 160 / 230 / 300 / 370 from 90 / 180 / 270 / 360 / 450.\" (a sixth per spray)"),
         // Danger Zone: the 132 scripts multiply by 1.3; the 1.0.0.144 note (copied on the wiki of October 2012, V1.0.0.144) says "Junkyard Titan:
         // Danger Zone damage bonus reduced to 25% from 30%", and every 1.0.0.150 tooltip says 25% (Flamespitter "Deals 25% bonus damage", Electro
-        // Harpoon "Damage and slow percentage increased by 25%", Scrap Shield "[client text]").
+        // Harpoon "[client text]", Scrap Shield "[client text]").
         new("RumbleFlameThrowerSpraySuper", "Src2Value", "Damage", [1.3], [1.25],
             "V1.0.0.144 (patch notes): \"Junkyard Titan: Danger Zone damage bonus reduced to 25% from 30%.\" 150 tooltip: \"Danger Zone Bonus: Deals 25% bonus damage.\""),
         new("RumbleGrenadeMissile", "Src1Value", "Dmg", [1.3], [1.25],

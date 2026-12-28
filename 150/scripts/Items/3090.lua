@@ -1,4 +1,4 @@
--- NOT RETAIL. Wooglet's Witchcap (3.12). Client text of 3.12: "UNIQUE Passive: Increases Ability Power by 25%." The active is the one of
+-- NOT RETAIL. Wooglet's Witchcap (3.12). Client text of 3.12: "[client text]" The active is the one of
 -- Zhonya's Hourglass.
 UpdateSelfBuffStatsBuildingBlocks = {
   { Function = BBIsCountedCopy312, Params = { OwnerVar = "Owner", SlotNumber = 0, SlotNumberVar = "Slot", ItemIDs = {3090},

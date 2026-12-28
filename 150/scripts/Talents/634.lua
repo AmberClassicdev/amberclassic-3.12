@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 634, Safeguard (3.12). The 3.12 release ships this script without code. Client text, point by point: "Reduces damage
---   taken from turrets by 5%".
+-- NOT RETAIL. Mastery 634, Safeguard (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: x 0.95.
 CharOnPreDamageBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "DamageType", Value2 = TRUE_DAMAGE, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

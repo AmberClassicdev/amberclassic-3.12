@@ -64,6 +64,7 @@ public sealed partial class UtilityBrain
             if (a.Kind != BrainActionKind.Cast || a.Slot is < 0 or > 3) continue;
             var s = o.Self.Spells[a.Slot];
             RememberSphere(o, a);
+            Remember312(o, a);
             if (!s.Name.Equals(FlashFrost, StringComparison.OrdinalIgnoreCase) || o.Self.Buffs.Contains(FlashFrost)) continue;
             var me = o.Self.Unit.Position;
             _frostFrom = me;

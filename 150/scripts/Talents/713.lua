@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 713, Meditation (3.12). The 3.12 release ships this script without code. Client text, point by point: "+1 Mana Regen
---   per 5 seconds | +2 Mana Regen per 5 seconds | +3 Mana Regen per 5 seconds".
+-- NOT RETAIL. Mastery 713, Meditation (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: +0.2, +0.4 and +0.6 Mana per second.
 UpdateSelfBuffStatsBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Level", SrcVar = "TalentLevel" } },

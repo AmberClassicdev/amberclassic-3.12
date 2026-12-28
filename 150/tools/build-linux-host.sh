@@ -5,9 +5,10 @@
 # (app/server, app/platform, app/bootstrap) with linux-host/amberline.sh (install, update, rollback) and its unit. The game and AIR folders are only
 # read: the build stops when a file of the package has the SHA-256 of one of theirs. The store content folder (prices.json, sales.json) goes to
 # content/store and the home content folder (story.html and its pictures, donnees/outils/journal.py) to content/home; install and update copy into the
-# data folder what it does not have yet. exehost is left out: it is not ported to 3.12, and the server then uses its own
-# movement code. It writes Amberline-312-<version>-linux-x64.tar.gz and its .sha256. Needs the .NET SDK, python3, and Zig, or gcc for a package
-# that only runs on this machine's glibc or a newer one. Nothing is published.
+# data folder what it does not have yet. The server moves the units with the client's own code, which
+# exehost (native/exehost) runs from the host's game folder; without exehost, units walk through each other on the server but not on the
+# players' screens. It writes Amberline-312-<version>-linux-x64.tar.gz and its .sha256. Needs the .NET SDK, python3 and Zig ($ZIG or on PATH).
+# Nothing is published.
 set -eu
 
 [ $# -ge 4 ] && [ $# -le 6 ] || { echo "Usage: sh $0 <version> <game folder> <AIR client folder> <new output folder> [store content folder] [home content folder]" >&2; exit 2; }
@@ -23,6 +24,8 @@ LINE_DIR=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$LINE_DIR/.." && pwd)
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "The checkout has local changes: commit them first, so the package names one source commit." >&2; exit 1; }
 COMMIT=$(git -C "$ROOT" rev-parse HEAD)
+
+[ -n "${ZIG:-}" ] || command -v zig >/dev/null 2>&1 || [ -x "$ROOT/.tools/zig/zig" ] || { echo "Zig is required: set ZIG or put zig on PATH." >&2; exit 1; }
 
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -43,19 +46,13 @@ publish Amberline.Platform linux-x64 "$STAGE/app/platform" -p:AmberlineRuntime=l
 publish Amberline.AirCompanion win-x64 "$WORK/companion" -p:AmberlineArchiveInstaller=false -p:EnableWindowsTargeting=true
 [ ! -e "$WORK/companion/SharpCompress.dll" ] || { echo "The companion was published with the client-files installer." >&2; exit 1; }
 
-ENET="$LINE_DIR/native/enet"
-if [ -n "${ZIG:-}" ] || command -v zig >/dev/null 2>&1; then
-  sh "$ENET/build.sh" "$STAGE/app/server"
-else
-  echo "Zig was not found: the ENet library is built with gcc, for this machine's glibc or a newer one."
-  gcc -shared -fPIC -O2 -I"$ENET/include" -DAMBERLINE_ENET_BRIDGE_BUILD -DENET_BUILDING_LIB -DHAS_POLL -DHAS_FCNTL -DHAS_INET_PTON -DHAS_INET_NTOP \
-    -DHAS_MSGHDR_FLAGS -DHAS_SOCKLEN_T -DHAS_GETADDRINFO -DHAS_GETNAMEINFO -DHAS_GETHOSTBYNAME_R -DHAS_GETHOSTBYADDR_R \
-    -Wl,-soname,libamberline_enet.so -s -o "$STAGE/app/server/libamberline_enet.so" "$ENET/callbacks.c" "$ENET/compress.c" "$ENET/host.c" \
-    "$ENET/list.c" "$ENET/packet.c" "$ENET/peer.c" "$ENET/protocol.c" "$ENET/unix.c" "$ENET/amberline_enet_bridge.c"
-fi
+sh "$LINE_DIR/native/enet/build.sh" "$STAGE/app/server"
+sh "$LINE_DIR/native/exehost/build.sh" "$STAGE/app/server"
+# One search of the client's code on this game folder, before the package names it.
+bash "$LINE_DIR/native/exehost/smoke-linux.sh" "$GAME/League of Legends.exe" "$GAME/LEVELS/Map1/AIPath.aimesh_ngrid" "$STAGE/app/server/exehost"
 
 find "$STAGE" "$WORK/companion" -name '*.pdb' -delete
-chmod +x "$STAGE/app/server/Amberline.Server" "$STAGE/app/platform/Amberline.Platform"
+chmod +x "$STAGE/app/server/Amberline.Server" "$STAGE/app/server/exehost" "$STAGE/app/platform/Amberline.Platform"
 cp "$LINE_DIR/tools/linux-host/amberline.sh" "$LINE_DIR/tools/linux-host/amberline-312.service" "$LINE_DIR/tools/linux-host/README.txt" "$STAGE/"
 chmod +x "$STAGE/amberline.sh"
 if [ -n "$STORE" ]; then

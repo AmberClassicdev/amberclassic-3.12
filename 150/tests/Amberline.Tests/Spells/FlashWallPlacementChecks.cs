@@ -20,9 +20,10 @@ public static class FlashWallPlacementChecks
                 new Position2(980, 1265), 1000.0, false),
             ("Chaos near-side interior", new Position2(12496, 12715),
                 new Position2(12600, 12865), 12600.0, false),
-            // 132 Flash range is 400 (129.44; 126: 450), and this cursor is 450 away: the landing clamps short of the wall, on its near side.
+            // Flash range is 400 and this cursor is 450 away: the clamped point is inside the wall, and the first walkable cell of the 3.12 spiral
+            // (MovementSystem.TeleportLanding) is on the far side.
             ("Chaos outward (clamped to 400)", new Position2(12496, 12715),
-                new Position2(12920, 12865), 12970.0, false),
+                new Position2(12920, 12865), 12920.0, true),
             ("Chaos inward", new Position2(13046, 12865),
                 new Position2(12600, 12865), 12600.0, false),
         };
@@ -84,7 +85,7 @@ public static class FlashWallPlacementChecks
             TestAssert.Equal(new Position2(7101, 7001), hero.Position, "and lands on the point");
         }
 
-        // The rejection keeps its contract on terrain: the hero stands on the body-fitting point nearest a wall point, and a Flash aimed into
+        // The rejection keeps its contract on terrain: the hero stands where a Flash into that wall point lands, and a Flash aimed into
         // the wall there corrects back onto its own start.
         using (var runtime = CreateRuntime())
         {
@@ -93,7 +94,7 @@ public static class FlashWallPlacementChecks
             for (var step = 0; step < 2000 && grid.IsMovementWalkable(wall); step++) wall = new Position2(wall.X + 5.0, wall.Z);
             wall = new Position2(wall.X + 30.0, wall.Z);
             var hero = Hero(runtime, new Position2(7001, 7001));
-            hero.Position = grid.ClosestSummonPlacement(runtime.Movement.ClientAnchor(wall), runtime.Movement.MovementRadius(hero));
+            hero.Position = runtime.Movement.TeleportLanding(wall);
             var position = hero.Position;
             var id = hero.TeleportId;
             TestAssert.False(grid.IsMovementWalkable(wall), "the aim lies inside the wall");

@@ -5,12 +5,10 @@ using Amberline.Network.Protocol;
 
 namespace Amberline.Tests;
 
-/// <summary>Batch 431: Xerath's R warning (the launcher cube's effect) reaches both clients unbound and lasts until the hit.</summary>
+/// <summary>Xerath's R warning reaches both clients unbound, once per shot, and is not removed before the hit.</summary>
 public static partial class ChampionLiveRegressionChecks
 {
-    // Batch 431 (Part 1, reproduce): Xerath's R launcher cube creates Xerath_E_cas_green on itself when its buff starts (Xerath_E_cas_red for the
-    // other team) and the buff's OnBuffDeactivate removes it when the cube dies in the shot's hit (the shot's self-damage). The cube is a placemarker:
-    // its character script is CharScriptTestCube (NoRender). The warning must reach both clients unbound at the cube's point and last until the hit.
+    // The 3.11 replay draws the warning at the cast, at the shot's point, bound to nothing. The launcher cube still dies in the shot's hit.
     [Check("scripting.bb-xerath-r-warning-is-sent-unbound-to-both-clients-until-the-hit")]
     public static void XerathRWarningIsSentUnboundUntilTheHit()
     {
@@ -59,11 +57,10 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.Equal(0u, effect.GetProperty("target_netid").GetUInt32(), $"observer {observer}: its target is unbound too (target 0)");
         }
         TestAssert.True(death is not null, "the launcher cube dies in the shot's hit (0xA6)");
+        foreach (var observer in new[] { 0, 1 })
+            TestAssert.Equal(1, warnings.Count(warning => warning.Observer == observer), $"observer {observer}: one warning per shot");
+        // Riot's 3.11 replay (30 warnings) never removes the warning: it runs out by itself.
         foreach (var (_, id, _) in warnings.Where(warning => warning.Observer == 0))
-        {
-            var killed = killedAt.TryGetValue(id, out var at) ? at : -1.0;
-            TestAssert.True(killed >= death!.Value - 1e-6,
-                $"the warning {id} lives until the hit: killed at {killed:F3}, the hit at {death.Value:F3}");
-        }
+            TestAssert.True(!killedAt.TryGetValue(id, out var at) || at >= death!.Value - 1e-6, $"the warning {id} is not removed before the hit at {death!.Value:F3}");
     }
 }

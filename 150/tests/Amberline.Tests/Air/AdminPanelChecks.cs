@@ -351,6 +351,8 @@ public static class AdminPanelChecks
         TestAssert.False(Proxied(8691, "play.example.org", "/register", IPAddress.Parse("203.0.113.9"), 8691), "a peer from outside");
         TestAssert.True(Proxied(8691, "play.example.org", "/account", IPAddress.Loopback, 8691), "My account counts the real addresses too");
         TestAssert.False(Proxied(8691, "play.example.org", "/account", IPAddress.Parse("203.0.113.9"), 8691), "My account, a peer from outside");
+        foreach (var path in new[] { "/Register", "/ACCOUNT" })
+            TestAssert.True(Proxied(8691, "play.example.org", path, IPAddress.Loopback, 8691), "the web server takes any letter case, and so does this");
         TestAssert.False(Proxied(8690, "play.example.org", "/account", IPAddress.Loopback, 8691), "My account on the local port");
         TestAssert.False(Proxied(8691, "play.example.org", "/air/rtmp", IPAddress.Loopback, 8691), "another path");
         TestAssert.False(Proxied(8691, "203.0.113.10", "/register", IPAddress.Loopback, 8691), "another name");

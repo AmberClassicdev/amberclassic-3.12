@@ -77,6 +77,9 @@ BuffOnUpdateActionsBuildingBlocks = {
   } },
   { Function = BBMath, Params = { Src1Var = "Now", Src2Var = "LastShot", Src2VarTable = "InstanceVars", Src1Value = 0, Src2Value = 0, DestVar = "Since",
       MathOp = MO_SUBTRACT } },
+  { Function = BBIf, Params = { Src1Var = "Since", Value2 = 1, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Aim312", EffectIDVarTable = "InstanceVars" } },
+  } },
   { Function = BBIf, Params = { Src1Var = "Since", Src2Var = "Period", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Reach", SrcValue = 400 } },
     { Function = BBForNClosestVisibleUnitsInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 0, RangeVar = "Reach",
@@ -88,8 +91,10 @@ BuffOnUpdateActionsBuildingBlocks = {
         { Function = BBMath, Params = { Src1Var = "Slot", Src1Value = 0, Src2Value = 1, DestVar = "Slot", MathOp = MO_ADD } },
         { Function = BBSetVarInTable, Params = { DestVar = "Shots", DestVarTable = "InstanceVars", SrcValue = 0 } },
       } },
-      -- 3.12 replays: the plant shows it is shooting at a champion (64 shots of 64; none of the 50 at other units).
-      { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "zyra_plant_overhead_indicator.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+      -- 3.12 replays: the plant shows it is shooting at a champion (64 shots of 64; none of the 50 at other units),
+      -- and that effect, which never ends by itself, is removed 1.03 s later (85 of 85).
+      { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Aim312", EffectIDVarTable = "InstanceVars" } },
+      { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "zyra_plant_overhead_indicator.troy", Flags = 0, EffectIDVar = "Aim312", EffectIDVarTable = "InstanceVars", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
       { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Unit", PosVar = "UnitPos", EndPosVar = "UnitPos",
           OverrideCastPosition = false, SlotNumber = 0, SlotNumberVar = "Slot", SlotType = SpellSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
           FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = true, UpdateAutoAttackTimer = false } },
@@ -98,6 +103,7 @@ BuffOnUpdateActionsBuildingBlocks = {
   } },
 }
 OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Aim312", EffectIDVarTable = "InstanceVars" } },
   -- Riot kills the birth effect when the plant expires (replays: 35 of 35 / 12 of 12 killed, ~10 s after it).
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "BirthFx", EffectIDVarTable = "InstanceVars", EffectIDVarTable = "InstanceVars" } },
   { Function = BBApplyDamage, Params = { AttackerVar = "Owner", TargetVar = "Owner", Damage = 9999, DamageType = TRUE_DAMAGE,

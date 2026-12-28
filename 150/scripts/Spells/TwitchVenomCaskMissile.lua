@@ -3,6 +3,8 @@
 -- CharScriptTwitch's attacks add them, with the same per-level damage from CharVars) and TwitchVenomCaskDebuff: TwitchVenomCask Effect2
 -- percent slow for Effect3 seconds (two stacks: the wiki's description of Venom Cask; the 150 data's Effect1 is 2).
 -- The poison lasts 6 s (3.11 and 3.12 replays, every add).
+-- Riot sends the cask as a cast answer (43 of 43 in the 3.11 to 3.13 replays).
+ChildCastAnswer312 = 1
 local Venom = {Function = BBSpellBuffAdd, Params = {TargetVar = "Unit", AttackerVar = "Owner", BuffName = "DeadlyVenom", BuffAddType = BUFF_STACKS_AND_RENEWS,
   StacksExclusive = true, BuffType = BUFF_Poison, MaxStack = 6, NumberOfStacks = 1, Duration = 6, BuffVarsTable = "NextBuffVars", TickRate = 0,
   CanMitigateDuration = false}}

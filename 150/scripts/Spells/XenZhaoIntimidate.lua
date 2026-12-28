@@ -1,6 +1,6 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this buff with its name, icon and effect only). Challenged: the unit's armor
 -- is reduced by 15% while it lasts (150 tooltips game_character_passiveDescription_XinZhao "[client text]" and
--- game_buff_tooltip_XinZhaoIntimidate "This unit's armor has been reduced"). Added by XenZhaoPuncture (attacks) and XenZhaoSweep (Audacious Charge).
+-- game_buff_tooltip_XinZhaoIntimidate "[client text]"). Added by XenZhaoPuncture (attacks) and XenZhaoSweep (Audacious Charge).
 BuffTextureName = "XinZhao_TirelessWarrior.dds"
 BuffName = "XinZhaoIntimidate"
 -- The mark names no bone: 1 765 marks of 1 765 in the 1.0.0.151/152 replays (a bone the unit lacks, as Zyra's plants do, leaves it misplaced).

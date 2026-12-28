@@ -316,6 +316,7 @@ public sealed partial class ReplicationDelivery : IReplicationIntentQueue
 
     public void Flush()
     {
+        if (CreateFirstUnits312 is { } createFirst && _observers.Any(observer => observer.Ready)) createFirst();
         _castHooks.Clear();
         RefreshManagedBallProjections();
         QueueHealAnnouncements();

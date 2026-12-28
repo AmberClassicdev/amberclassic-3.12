@@ -1,8 +1,7 @@
 -- NOT RETAIL. Crest of Crushing Wrath as Vilemaw gives it (1.0.0.150, the new Twisted Treeline; BuffName TTBossBuff, the stub's). The
 -- living champions of the team that kills Vilemaw get it for 120 seconds (TT_SpiderbossApplicator). Tooltip game_buff_tooltip_TTBossBuff:
 -- "[client text]". Sources:
--- LoL wiki, page Crest of Crushing Wrath (revision of 4 November 2012): duration 2:00, "bonus health and mana regeneration as well as
--- increased attack speed and cooldown reduction", lost on death; page Vilemaw (revisions of 27 October to 6 December 2012): "an attack
+-- LoL wiki, page Crest of Crushing Wrath (revision of 4 November 2012): duration 2:00, "[client text]", lost on death; page Vilemaw (revisions of 27 October to 6 December 2012): "an attack
 -- speed buff and 20% cooldown reduction".
 -- Reconstruction (no 2012 source gives the amounts): the attack speed is +20%, the figure of Crest of Nature's Fury, the old Twisted
 -- Treeline's attack speed and cooldown buff this crest replaced in 1.0.0.150 (V1.0.0.52: "increase attack speed by 20% and reduce

@@ -64,13 +64,23 @@ public static class Rework312Checks
             return match.Hero.Health - before;
         }
         var running = Gain();
-        LaneMinion(match, new Position2(7100, 7000));
         TestAssert.True(running > 3 * 0.004 * match.Hero.MaxHealth, $"0.4% of the maximum health a second over his own regeneration ({running:0.0})");
         match.Runtime.Combat.QueueBasicAttack(match.Foe, match.Hero);
         match.Advance(1.5);
         TestAssert.Near(3 * 0.004 * match.Hero.MaxHealth, running - Gain(), 1.5, "a champion's attack stops it");
         match.Advance(8.0);
         TestAssert.Near(running, Gain(), 1.0, "9 s later it runs again");
+        // The minion's blows are not lost regeneration: only the steps that raise his health count, and a step with a blow loses at most one tick.
+        LaneMinion(match, new Position2(7100, 7000));
+        match.Hero.Health = match.Hero.MaxHealth * 0.5;
+        var besideMinion = 0.0;
+        for (var step = 0; step < 30; step++)
+        {
+            var before = match.Hero.Health;
+            match.Advance(0.1);
+            besideMinion += Math.Max(0.0, match.Hero.Health - before);
+        }
+        TestAssert.Near(running, besideMinion, 2.5, "a minion does not stop it");
     }
 
     [Check("authored312.garen-decisive-strike-frees-him-hastes-and-silences")]

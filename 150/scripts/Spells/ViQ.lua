@@ -2,10 +2,11 @@
 -- the charge, letting the key go dashes toward the aim the client sent. The damage goes from Effect1 (+ Coefficient x bonus attack damage)
 -- to Effect2 (+ twice that) over ChannelDuration; that it grows evenly is not proven. The dash grows in five steps, one per quarter second,
 -- from CastRange to CastRangeGrowthMax: Riot = the 3.11 and 3.12 replays (6 games with Vi). 353 dashes, all of six lengths (about 250, 343,
--- 436, 529, 622 and 715), at 1450, 1515, 1465, 1455, 1483 and 1537. While she charges she is 15 percent slower and does not attack or use
--- her other abilities (the server refuses them: SpellSystem.HoldsCharge); a charge not let go fails 4.5 s after the press, with Vi_Q_Expire
--- twice, and keeps its whole cooldown (Riot). One that a stun, a silence or a taunt cuts leaves 3 s of cooldown (Riot: SetCooldown 3.00,
--- 0.33 and 0.46 s after it) and gives half the mana back (patch notes, V3.03).
+-- 436, 529, 622 and 715), at 1450, 1515, 1465, 1455, 1483 and 1537. While she charges she is 15 percent slower (ViQLaunch) and does not
+-- attack or use her other abilities (the server refuses them: SpellSystem.HoldsCharge); the right to attack is back when the dash starts
+-- (Riot); a charge not let go fails 4.5 s after the press, with Vi_Q_Expire twice, and keeps its whole cooldown (Riot). One that a stun, a
+-- silence or a taunt cuts leaves 3 s of cooldown (Riot: SetCooldown 3.00, 0.33 and 0.46 s after it) and gives half the mana back (patch
+-- notes, V3.03).
 SelfExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -40,9 +41,8 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle4", OverrideAnim = "Spell1_Idle", OwnerVar = "Owner" } },
 }
 BuffOnUpdateStatsBuildingBlocks = {
-  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBIf, Params = { Src1Var = "Phase", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBIncStat, Params = { Stat = IncPercentMultiplicativeMovementSpeedMod, TargetVar = "Owner", Delta = -0.15 } },
+    { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   } },
 }
 BuffOnUpdateActionsBuildingBlocks = {
@@ -52,6 +52,7 @@ BuffOnUpdateActionsBuildingBlocks = {
         DestVar = "Held", MathOp = MO_SUBTRACT } },
     { Function = BBIf, Params = { Src1Var = "ChargeReleased", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBSetVarInTable, Params = { DestVar = "Phase", DestVarTable = "InstanceVars", SrcValue = 1 } },
+      { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanAttack } },
       { Function = BBSetVarInTable, Params = { DestVar = "ChargeReleased", DestVarTable = "CharVars", SrcValue = 0 } },
       { Function = BBSetVarInTable, Params = { DestVar = "Charging", DestVarTable = "CharVars", SrcValue = 0 } },
       { Function = BBSetVarInTable, Params = { DestVar = "Level", SrcVar = "Level", SrcVarTable = "InstanceVars" } },

@@ -1,6 +1,6 @@
 -- NOT RETAIL. Mercury Hammer stance, 1.0.0.150. While Jayce holds the hammer he has JayceStanceGtH Effect4 armor and magic resist at his
 -- Transform rank (150 tooltip), and each of his hits gives JayceStaticField Effect5 mana once Lightning Field is learned (150 tooltip:
--- "Gains Effect5 mana per strike while in Hammer Stance").
+-- "[client text]").
 BuffOnUpdateStatsBuildingBlocks = {
   {Function = BBGetSlotSpellInfo, Params = {DestVar = "RLevel", SpellSlotValue = 3, SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
     OwnerVar = "Owner", Function = GetSlotSpellLevel}},

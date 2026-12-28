@@ -44,6 +44,8 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
     // needs the destroy packet), while a missile packet announces an object the server retires with one. The item
     // actives' sub-missiles are the second kind (BbItemModule.CastChild, matching the old TargetedItemMissiles wire).
     private readonly bool _announcedByMissilePacket;
+    // The missile's creation packet launches the flight on the clients: an Instacast spell, or a child whose cast answer no client gets.
+    private readonly bool _instant;
     private bool _castFrameRun;
     private readonly int _slot;
     private readonly int _rank;
@@ -97,12 +99,14 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
         Position2 origin = default, Position2 direction = default, Position3 aim = default,
         Func<SpellSystem, IReadOnlyList<Entity>>? windupTargets = null, HashSet<string>? targetFlags = null,
         Action? atWindupEnd = null, uint[]? chain = null, double? castTime = null, bool child = false,
-        Position2? launchFrom = null, bool announcedByMissilePacket = false, int itemId = 0, double launchHeight = 0.0)
+        Position2? launchFrom = null, bool announcedByMissilePacket = false, int itemId = 0, double launchHeight = 0.0,
+        bool createdByMissilePacket = false)
     {
         _launchHeight = launchHeight;
         _chain = chain;
         _child = child;
         _announcedByMissilePacket = announcedByMissilePacket;
+        _instant = cast.Data.IsInstant || createdByMissilePacket;
         _atWindupEnd = atWindupEnd;
         _windupTargets = windupTargets;
         _targetFlags = targetFlags;
@@ -294,7 +298,7 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
             // DoCast_ClientAndServer spends the cast's costs first, then runs the cast (SpellSystem.ChargeChampionCast).
             system.ChargeChampionCast(Caster, _slot, _cast);
             RunCastFrame(Math.Min(windup, dt));
-            if (!_instantAnnounced && _missileNetId != 0 && _cast.Data.IsInstant && !_announcedByMissilePacket)
+            if (!_instantAnnounced && _missileNetId != 0 && _instant && !_announcedByMissilePacket)
                 _instantAnnounced = SendInstantCreation(system, target);
             // The missile leaves after the spell's SelfExecute (BuffOnLaunchMissile of the caster's script buffs).
             _flight?.Launch(_position, target);
@@ -372,7 +376,7 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
     /// </summary>
     public void AnnounceLaunch(SpellSystem spells)
     {
-        if (_castRemaining > 1e-9 || _instantAnnounced || _missileNetId == 0 || !_cast.Data.IsInstant || _announcedByMissilePacket) return;
+        if (_castRemaining > 1e-9 || _instantAnnounced || _missileNetId == 0 || !_instant || _announcedByMissilePacket) return;
         if (spells.World.Get(_chain is null ? TargetNetId : _chain[_hop]) is not { } target) return;
         _instantAnnounced = SendInstantCreation(spells, target);
     }

@@ -1,7 +1,7 @@
 -- NOT RETAIL. Shock Blast through an Acceleration Gate (1.0.0.150). JayceShockBlastMis launches this missile from the point where the orb
 -- crossed the gate, toward CharVars.JayceWallAim (1600 from where Jayce fired); speed and range are this spell's own data. It explodes like the
 -- orb, on the first enemy it hits or at the end of its path, and deals Effect4 percent more damage at the gate's rank (150 tooltip:
--- "its damage will increase by 40%"; CharVars.JayceGateLevel, set by the gate). The explosion is jayce_range_q_xp_gate.troy, which this
+-- "[client text]"; CharVars.JayceGateLevel, set by the gate). The explosion is jayce_range_q_xp_gate.troy, which this
 -- spell's 150 file preloads. CharVars.JayceWallDone keeps an end that follows an explosion on a unit from exploding again.
 -- Just before the explosion Jayce gets the hidden JayceShockBlastWallSoundHit for 2 s (type Aura), as Riot's 1.0.0.151 server did (replays of 151 games;
 -- Jayce has no change in 151): a 150 buff (this spell's 150 file preloads it) whose own file holds only a VO skin override, so its role is

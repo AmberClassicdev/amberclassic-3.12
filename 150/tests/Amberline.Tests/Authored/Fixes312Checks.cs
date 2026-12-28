@@ -577,6 +577,92 @@ public static class Fixes312Checks
         }
     }
 
+    // Riot's 3.11 and 3.12 servers remove these with the buff that made them; the first three never end by themselves.
+    [Check("scripting.fixes-312-the-effect-of-a-buff-goes-with-the-buff")]
+    public static void EffectsOfBuffs()
+    {
+        static (int Made, int Left) Count(Match match, string effect)
+        {
+            var ids = match.Log.EffectCalls.Where(call => string.Equals(call.Name, effect, StringComparison.OrdinalIgnoreCase)).Select(call => call.Id).ToList();
+            return (ids.Count, ids.Count(id => !match.Log.Killed.Contains(id)));
+        }
+
+        using (var match = Arena("Trundle", "Garen", 200))
+        {
+            for (var cast = 0; cast < 2; cast++)
+            {
+                match.Refill();
+                TestAssert.True(match.Cast(1, at: match.Hero.Position), "the ground is laid");
+                match.Advance(3);
+                var (made, left) = Count(match, "trundle_w_speed_buff.troy");
+                TestAssert.True(made > 4 && left <= 2, $"the speed effect does not pile up: {made} made, {left} left");
+                match.Advance(8);
+                TestAssert.Equal(0, Count(match, "trundle_w_speed_buff.troy").Left, "none is left after the ground");
+            }
+            match.Refill();
+            TestAssert.True(match.Cast(1, at: match.Hero.Position), "the ground is laid again");
+            match.Advance(1);
+            match.Hero.Position = new Position2(3000, 3000);
+            match.Advance(1);
+            TestAssert.Equal(0, Count(match, "trundle_w_speed_buff.troy").Left, "none is left off the ground");
+        }
+        using (var match = Arena("Trundle", "Garen", 120))
+        {
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            TestAssert.True(match.Cast(0), "Chomp casts");
+            match.Hero.AttackTarget = match.Foe.NetId;
+            match.Advance(10);
+            TestAssert.Equal((1, 0), Count(match, "trundle_q_buff_end.troy"), "the end of Chomp");
+        }
+        using (var match = Arena("Jayce", "Garen", 2000))
+        {
+            TestAssert.True(match.Cast(3), "he takes his cannon");
+            match.Advance(1);
+            TestAssert.True(match.Cast(2, at: match.Hero.Position), "the gate is placed under him");
+            match.Advance(8);
+            var (made, left) = Count(match, "jayce_wall_accel_buf.troy");
+            TestAssert.True(made > 0 && left == 0, $"the haste of the gate: {made} made, {left} left");
+        }
+        using (var match = Arena("Zyra", "Garen", 600))
+        {
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            match.Hero.HeroAutoAcquire = false;
+            TestAssert.True(match.Cast(1, at: new Position2(7300, 7030)), "a seed is planted");
+            match.Advance(0.5);
+            TestAssert.True(match.Cast(2, at: match.Foe.Position), "Grasping Roots casts");
+            var most = 0;
+            for (var time = 0.0; time < 14; time += 0.25)
+            {
+                match.Advance(0.25);
+                most = Math.Max(most, Count(match, "zyra_plant_overhead_indicator.troy").Left);
+            }
+            var (made, left) = Count(match, "zyra_plant_overhead_indicator.troy");
+            TestAssert.True(made > 1 && most == 1 && left == 0, $"the aim of the plant: {made} made, {most} at once, {left} left");
+        }
+        using (var match = Arena("Karma", "Garen", 300))
+        {
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            match.Hero.Health = 100;
+            TestAssert.True(match.Cast(3), "Mantra casts");
+            match.Advance(0.3);
+            TestAssert.True(match.Cast(1, match.Foe), "Renewal casts");
+            match.Advance(4);
+            TestAssert.Equal((1, 0), Count(match, "karma_W_heal_01.troy"), "the heal of Renewal");
+            TestAssert.Equal((1, 0), Count(match, "karma_W_heal_02.troy"), "the second heal of Renewal");
+        }
+        using (var match = Arena("Vi", "Garen", 120))
+        {
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            match.Hero.AttackTarget = match.Foe.NetId;
+            match.Advance(5);
+            match.Hero.AttackTarget = 0;
+            match.Foe.Position = new Position2(12000, 12000);
+            match.Advance(6);
+            var (made, left) = Count(match, "VI_E_AttackSpeed_Knuckles.troy");
+            TestAssert.True(made > 0 && left == 0, $"the knuckles: {made} made, {left} left");
+        }
+    }
+
     private static string Text(List<(double At, string Name, double Seconds)> clips) => string.Join(", ", clips.Select(clip => $"{clip.At:0.00} {clip.Name} {clip.Seconds:0.##}"));
 
     private static List<(double At, string Name, double Seconds)> Played(string champion, Action<Match> play)

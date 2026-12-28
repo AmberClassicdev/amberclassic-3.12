@@ -33,12 +33,26 @@ public sealed partial class SpellSystem
     /// The charge is over when the script clears <c>CharVars.Charging</c>, even if the buff stays: Vi's Vault Breaker keeps ViQ until the end of its dash,
     /// and Riot's 3.12 servers answered Excessive Force during that dash.
     /// </summary>
-    private bool HoldsCharge(Core.Entity hero)
+    internal bool HoldsCharge(Core.Entity hero) => ChargeBuff(hero) is not null;
+
+    private Core.Buffs.BuffState? ChargeBuff(Core.Entity hero)
     {
-        if (_championDispatcher.FindModule(hero.ChampionName) is BbChampionModule module && module.CharVars(hero)["Charging"] is not 1.0) return false;
+        if (_championDispatcher.FindModule(hero.ChampionName) is BbChampionModule module && module.CharVars(hero)["Charging"] is not 1.0) return null;
         for (var slot = 0; slot < ChampionSlotCount; slot++)
-            if (ChargedSpell(hero, slot) is { } name && hero.Buffs.Any(buff => string.Equals(buff.Name, name, StringComparison.OrdinalIgnoreCase))) return true;
-        return false;
+            if (ChargedSpell(hero, slot) is { } name &&
+                hero.Buffs.FirstOrDefault(buff => string.Equals(buff.Name, name, StringComparison.OrdinalIgnoreCase)) is { } held) return held;
+        return null;
+    }
+
+    /// <summary>
+    /// Patch 3.12: ends a running charge before a channel (Recall, a capture) starts. The client lets go of the charge when the channel is answered and
+    /// never sends the release, so the charge stayed on the server until its hold ran out: no attack and no spell for up to 4.5 s (seen in the client,
+    /// 28 December 2026). "Using Recall while charging Piercing Arrow will also cancel the cast" (wiki, October 2013). It ends as a hold that runs
+    /// out does; no source tells the mana or the cooldown of this case.
+    /// </summary>
+    private void EndChargeForChannel(Core.Entity hero)
+    {
+        if (ChargeBuff(hero) is { Slot: >= 0 } held) _buffs.Remove(hero, held.Slot);
     }
 
     /// <summary>
@@ -51,7 +65,7 @@ public sealed partial class SpellSystem
     }
 
     // The name of the slot's spell when its record is a charged one (SpellData*UseChargeChanneling).
-    private string? ChargedSpell(Core.Entity hero, int slot)
+    internal string? ChargedSpell(Core.Entity hero, int slot)
     {
         var name = _championDispatcher.SpellName(hero, slot);
         if (string.IsNullOrEmpty(name) || !_data.HasSpell(name)) return null;

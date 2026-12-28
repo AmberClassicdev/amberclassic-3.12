@@ -1,6 +1,6 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this buff with its name, icon and PreLoad only). Battle Cry's passive since
 -- 1.0.0.143: every third basic attack that lands heals Xin Zhao for Effect1 (+ Coefficient x ability power) of XenZhaoBattleCry (150 tooltip:
--- "heals himself for @Effect1Amount@ (+@CharAbilityPower@) every third basic attack"; 26/32/38/44/50, 0.7). CharScriptXinZhao adds it once Battle
+-- "[client text]"; 26/32/38/44/50, 0.7). CharScriptXinZhao adds it once Battle
 -- Cry is learned. The 1.0.0.132 file was an attack speed aura, which 1.0.0.143 removed (the active alone raises attack speed now).
 -- Sources: the 150 tooltips (fontconfig_en_US 0.0.0.112), Xin Zhao's patch history on the League of Legends wiki (V1.0.0.143 rework, V1.0.0.144,
 -- V1.0.0.148), the notes of patch 1.0.0.143 and Xin Zhao's wiki page of October 2012 (the last revision before 1.0.0.151).

@@ -174,7 +174,7 @@ public static class ItemChecks
 
     /// <summary>One aggregated modifier, where a row the lookup does not have reads as zero.</summary>
     // Batch 311: "[client text]" (shipped fontconfig, the Movement
-    // Speed stat tooltip; every boots description: "does not stack with other Boots"). The pair that counts is the
+    // Speed stat tooltip; every boots description: "[client text]"). The pair that counts is the
     // largest (Reconstruction, see Inventory.AggregateModifiers), not the first slot; a non-boots speed item still adds.
     [Check("items.inventory.boots-unique-speed")]
     public static void BootsSpeedCountsOnce()

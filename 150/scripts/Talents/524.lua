@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 524, Destruction (3.12). The 3.12 release ships this script without code. Client text, point by point: "Increases
---   damage to turrets by 5%".
+-- NOT RETAIL. Mastery 524, Destruction (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: damage to turrets x 1.05. True damage is left alone, as the other damage masteries do (not seen on a turret).
 CharOnPreDealDamageBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "DamageType", Value2 = TRUE_DAMAGE, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

@@ -84,11 +84,13 @@ internal sealed class BbScriptMoves
 
     /// <summary>
     /// A dash to <paramref name="requested"/>. <c>FURTHEST_WITHIN_RANGE</c> lands on the furthest walkable point of the ray (terrain may be
-    /// crossed, <see cref="MovementSystem.FurthestWalkableLanding"/>); <c>FIRST_COLLISION_HIT</c> and <c>FIRST_WALL_HIT</c> stop at the first
+    /// crossed, <see cref="MovementSystem.DashLanding"/> and <see cref="MovementSystem.FurthestWalkableLanding"/>);
+    /// <c>FIRST_COLLISION_HIT</c> and <c>FIRST_WALL_HIT</c> stop at the first
     /// wall or static body (<c>ForcedMoveState.FirstCollision</c>). Returns the move, or null when nothing can move (a dead unit, no speed).
     /// </summary>
     public ForcedMoveState? Start(Entity unit, Position2 requested, double speed, double gravity, BbQueryMode type, bool postpone,
-        bool faceMovement, bool fitBody = false, double sizedTravel = 0.0, double pathLead = 0.0)
+        bool faceMovement, bool fitBody = false, double sizedTravel = 0.0, double pathLead = 0.0, bool ownDash = false, bool landingGiven = false,
+        bool freeEndCrosses = false)
     {
         var firstCollision = type is BbQueryMode.FIRST_COLLISION_HIT or BbQueryMode.FIRST_WALL_HIT;
         if (!firstCollision && type != BbQueryMode.FURTHEST_WITHIN_RANGE)
@@ -99,12 +101,18 @@ internal sealed class BbScriptMoves
         // Batch 460: a held unit (Dominion's setup) dashes no farther than the edge of its hold (MovementSystem.HeldInside).
         requested = movement.HeldInside(unit, requested);
         var origin = unit.Position;
-        var destination = firstCollision ? requested : movement.FurthestWalkableLanding(origin, requested, unit, dash: true);
+        // 3.12: Valor and Tumble reach a free end across the terrain between, and stop at the wall only when the end itself is blocked.
+        if (freeEndCrosses && firstCollision && movement.IsLandingFloor(requested, unit)) (firstCollision, landingGiven) = (false, true);
+        // 3.12: a champion's own dash follows the landing measured in the replays (MovementSystem.DashLanding); a knocked unit, and a move shorter
+        // than one step of that search, keep the older one.
+        Position2? own = firstCollision ? null : landingGiven ? movement.ClientAnchor(requested) :
+            ownDash && BbSpellHost.Distance(origin, requested) >= MovementSystem.DashLandingStep ? movement.DashLanding(origin, requested, unit) : null;
+        var destination = firstCollision ? requested : own ?? movement.FurthestWalkableLanding(origin, requested, unit, dash: true);
         // Owner decision B3 #3 (26 September 2026, "a pulled body never lands in a wall"), kept from the hand-written Rocket Grab: a move to a
         // given point (no IdealDistance cap: a pull onto the puller's centre) whose ray has no body-clear floor, the shared landing falls back
         // to the raw point. Blitzcrank standing in a walkable notch 0.8 units from terrain made that point one the victim's body does not fit
         // (clearance 0.8 against 42.1), so the victim lands on the nearest placement that fits, as the hand-written pull did.
-        if (!firstCollision && fitBody)
+        if (!firstCollision && fitBody && own is null)
         {
             var radius = movement.MovementRadius(unit);
             if (movement.Navigation.PointClearance(destination) < radius + 4.0)

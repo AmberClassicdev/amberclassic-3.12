@@ -1,5 +1,4 @@
--- NOT RETAIL. Mastery 553, Archmage (3.12). The 3.12 release ships this script without code. Client text, point by point: "Increases
---   Ability Power by 1.25% | Increases Ability Power by 2.5% | Increases Ability Power by 3.75% | Increases Ability Power by 5%".
+-- NOT RETAIL. Mastery 553, Archmage (3.12). The 3.12 release ships this script without code. Client text, point by point: "[client text]".
 -- Checked on 3.12 replays: x 1.0125 to x 1.05. MasteryBlastBuff is the 1.0.0.132 buff of mastery 253, still in the 3.12 release
 --   (Patches/MasteryBlastBuff.lua for the case of Rabadon's Deathcap).
 UpdateSelfBuffActionsBuildingBlocks = {

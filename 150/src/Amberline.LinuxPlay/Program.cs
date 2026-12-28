@@ -149,8 +149,10 @@ public static class Program
     private static Process LaunchGame(Folders folders, Wine wine, MaestroCreateRequest request, TextWriter log)
     {
         var plan = StockClientLauncher.PlanStart(folders.GameExecutable, request, MaestroPort);
+        var (executable, addressSpace) = GameAddressSpace.Prepare(folders.GameExecutable);
+        Console.WriteLine(addressSpace);
         Console.WriteLine("La partie se lance.");
-        return Start(wine.Start(folders.GameExecutable, folders.Game, plan.ArgumentList), log);
+        return Start(wine.Start(executable, folders.Game, plan.ArgumentList), log);
     }
 
     private static Process Start(ProcessStartInfo info, TextWriter log)

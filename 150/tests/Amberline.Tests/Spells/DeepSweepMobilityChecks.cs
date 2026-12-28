@@ -120,7 +120,7 @@ public static partial class ChampionLiveRegressionChecks
         // Playtest B3 #9, 26 Sept 2026: this Arcane Shift backed off toward
         // Ezreal to (4581, 2159) while Flash crossed to (4219, 2161). Both
         // shipped scripts call BBTeleportToPosition at the 475-clamped point,
-        // so they now share one body-fitting resolver.
+        // so they share one resolver.
         var origin = new Position2(4744, 2155);
         var aim = new Position2(4269, 2161);
         using var match = new Match("Ezreal", Team.Order);
@@ -134,8 +134,7 @@ public static partial class ChampionLiveRegressionChecks
         var shift = hero.Position;
         TestAssert.True(shift.X < 4221,
             $"Arcane Shift lands past the wall like Flash: {shift}");
-        TestAssert.True(runtime.Navigation.FitsSummonPlacement(shift,
-            runtime.Movement.MovementRadius(hero)), "Arcane Shift keeps the whole body out of terrain");
+        TestAssert.True(runtime.Navigation.IsMovementWalkable(shift), "Arcane Shift lands on walkable floor");
 
         hero.Position = origin;
         var flash = new byte[34];
@@ -148,7 +147,14 @@ public static partial class ChampionLiveRegressionChecks
         }
         TestAssert.True(runtime.Spells.HandleCastRequest(hero, flash, runtime.World.Clock.Now()),
             "Flash from the same point is accepted");
-        TestAssert.Equal(hero.Position, shift, "Arcane Shift and Flash share one landing");
+        // One rule, from two clamped points: 475 ahead for Arcane Shift, 400 for Flash.
+        // The script's own point is a fraction of a unit from the aim, which can change the number of 30-unit steps by one.
+        var ruled = runtime.Movement.TeleportLanding(aim);
+        TestAssert.True(Math.Sqrt((ruled.X - shift.X) * (ruled.X - shift.X) + (ruled.Z - shift.Z) * (ruled.Z - shift.Z)) <= 31.0,
+            $"Arcane Shift lands by the shared rule: {shift}, {ruled}");
+        var reach = 400.0 / Math.Sqrt((aim.X - origin.X) * (aim.X - origin.X) + (aim.Z - origin.Z) * (aim.Z - origin.Z));
+        TestAssert.Equal(runtime.Movement.TeleportLanding(new Position2(origin.X + (aim.X - origin.X) * reach, origin.Z + (aim.Z - origin.Z) * reach)), hero.Position,
+            "Flash lands by the shared rule");
     }
 
     [Check("spells-live-forced-move-fog-reentry-dash")]

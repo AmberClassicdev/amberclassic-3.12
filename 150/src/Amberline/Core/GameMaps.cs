@@ -79,7 +79,7 @@ public static partial class GameMaps
     /// <summary>
     /// AIR 1.70's <c>GameMode.ARAM</c>: the mode of map 7's custom games, sent to the game client as is (SynchVersion). The 1.0.0.150 client
     /// ships its files: DATA/Globals/ARAM_Stats.inibin (the end-of-game collection), ExcludedItemsARAM and LimitedQuantityItemsARAM, and
-    /// Map3's Mission.inibin names ExtraSummonerItem 2007 with the "Recall is disabled on this map" tooltip for it
+    /// Map3's Mission.inibin names ExtraSummonerItem 2007 with the "[client text]" tooltip for it
     /// (ExtraSummonerItemTUTORIAL keeps 2001 for the tutorial).
     /// </summary>
     public const string AramMode = "ARAM";

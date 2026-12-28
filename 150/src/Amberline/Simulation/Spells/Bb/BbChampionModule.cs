@@ -1120,7 +1120,10 @@ public sealed class BbChampionModule : IChampionSpellModule
         // The non-Instacast FireWithoutCasting line children: VolleyAttack, LuxLightBindingMis, LuxPrismaticWaveMissile,
         // AlZaharCalloftheVoidMissile, CaitlynAceintheHoleMissile, RumbleCarpetBombMissile, TalonShadowAssaultMisOne; 1.0.0.132 also GravesClusterShotAttack, AhriOrbMissile,
         // AhriOrbReturn and AhriSeduceMissile; and the Instacast ones already here. Reconstruction: what retail's server sent for them is not in the client.
-        var instantMissile = (data.IsInstant || child.FireWithoutCasting && castType == 3) &&
+        // 3.12: a homing child cast with FireWithoutCasting too. The bounces of Bouncing Blade, the chompers Jinx throws and Alpha Strike's leaps go out as their
+        // missile alone (KatarinaQMis 916, JinxEHit 360, AlphaStrikeBounce 255 in the 3.12 replays, no answer); the answer made the other players' clients launch
+        // each one the child's own cast time (0.25 s) after the server.
+        var instantMissile = (data.IsInstant || child.FireWithoutCasting && castType is 1 or 3) &&
                              !(parentOfChild is { IsInstant: true } && !child.FireWithoutCasting) &&
                              // 3.12: Aqua Prison's bubble goes out as a cast answer with its 0.5 s and no missile packet (162 of 162 in the replays).
                              script.Global("ChildCastAnswer312") is not Amberline.Scripting.BuildingBlocks.BbValue.Number { Value: not 0.0 };
@@ -1215,7 +1218,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             else if (system.Effects.IsReferenceReady(hero)) system.Effects.SendCast(hero, info);
             var flight = new BbSpellProjectile(Forget, host, script, hero, parentSlot, rank, context, info, first.NetId, missileId,
                 targetFlags: flags, chain: hops, atWindupEnd: () => host.Router.RunSelfExecute(script, hero, parentSlot, rank, 0.0, at, at, first),
-                castTime: wait, child: true);
+                castTime: wait, child: true, createdByMissilePacket: instantMissile);
             _flights.Add(flight);
             system.EnqueueSharedProjectile(flight);
             system.EnqueueSharedProjectile(new BbChainSync(hero, missileId, hops, wait));
@@ -1252,7 +1255,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             SendChildCast(info);
             var flight = new BbSpellProjectile(Forget, host, script, hero, parentSlot, rank, context, info, target.NetId, missileId,
                 targetFlags: flags, atWindupEnd: () => host.Router.RunSelfExecute(script, hero, parentSlot, rank, 0.0, at, at, target),
-                castTime: wait, child: true, launchFrom: child.CastPosition);
+                castTime: wait, child: true, launchFrom: child.CastPosition, createdByMissilePacket: instantMissile);
             _flights.Add(flight);
             system.EnqueueSharedProjectile(flight);
             return;
@@ -1315,7 +1318,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             // the spell's own cone data, as for a slot cone (CastCone). Reconstruction (batch 893; the retail server's cone origin is not in the
             // exe): the cast position is the script's OverrideCastPosition when it names one (launchFrom), as for the launch of every other child.
             // Graves' GravesChargeShotXplode is cast from a marker the script puts 150 units short of where the shell stopped, facing its end, and
-            // its tooltip says the shell "explodes dealing damage in a cone"; from Graves the cone (CastConeDistance 800) missed the units behind
+            // its tooltip says the shell "[client text]"; from Graves the cone (CastConeDistance 800) missed the units behind
             // the target and hit the ones beside him. No other cone child cast in a champion closure (126 or 132) overrides its cast position.
             BbTargetType.TTYPE_Cone => Cone.Units(sys, data, launchFrom, new Position2(child.End.X - launchFrom.X, child.End.Z - launchFrom.Z), hero),
             _ => Array.Empty<Entity>(),

@@ -11,7 +11,7 @@ internal static class ItemSummonerCooldown
     /// <summary>The enchantment Distortion on each pair of boots: "[client text]".</summary>
     private static readonly HashSet<int> Distortion = [3253, 3258, 3263, 3268, 3273, 3278, 3283];
 
-    /// <summary>Spirit of the Spectral Wraith: "Reduces the cooldown of Smite by 20%".</summary>
+    /// <summary>Spirit of the Spectral Wraith: "[client text]".</summary>
     private const int SpectralWraith = 3206;
 
     /// <summary>Eleisa's Miracle: "[client text]", kept once the item is consumed.</summary>

@@ -17,10 +17,10 @@ internal sealed class ExeHostException(string message) : Exception(message);
 internal sealed class ExeHostProcess : IDisposable
 {
     /// <summary>
-    /// The executable of this line: <c>League of Legends.exe</c> 1.0.0.150 (9,725,800 bytes; the 1.0.0.132 line pins B2A1BF13...5E18). The
+    /// The executable of this line: <c>League of Legends.exe</c> 3.12.0.258 (16,367,968 bytes; the 1.0.0.150 line pins 0F830C64...A1F0). The
     /// helper (native/exehost/exehost.c) holds this executable's addresses and checks the same digest as it maps the file.
     /// </summary>
-    internal const string GameExecutableSha256 = "0F830C6438F24270FDFAEA9702D20E6692FC7AFEE94BA048AD264A2C2E3BA1F0";
+    internal const string GameExecutableSha256 = "18523852F72A4DB43A50E2B7B9BDD1761DE3B16830C3AFC922CE5473CF94FD6A";
 
     // A frame takes well under a millisecond and the longest plan a few; a reply this late means the process hangs.
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(2);
@@ -55,12 +55,12 @@ internal sealed class ExeHostProcess : IDisposable
         if (RuntimeInformation.OSArchitecture != Architecture.X64) return $"the host is {RuntimeInformation.OSArchitecture}; the helper needs x86-64";
         if (helper is null || !File.Exists(helper)) return "exehost is not installed beside the server";
         if (!File.Exists(exe)) return "League of Legends.exe is missing from the game data root";
-        if (!IsTheGameExecutable(exe)) return "League of Legends.exe is not the 1.0.0.150 executable (SHA-256 differs)";
+        if (!IsTheGameExecutable(exe)) return "League of Legends.exe is not the 3.12.0.258 executable (SHA-256 differs)";
         if (!File.Exists(grid)) return "the map's navigation grid is missing";
         return null;
     }
 
-    // The digest of an 8 MB file costs about 50 ms, and every match asks; a file is hashed again when its path, size or write time changes. The
+    // The digest of a 16 MB file costs about 100 ms, and every match asks; a file is hashed again when its path, size or write time changes. The
     // helper checks the digest itself as it maps the file.
     private static readonly ConcurrentDictionary<(string Path, long Length, DateTime Written), bool> Hashed = new();
 

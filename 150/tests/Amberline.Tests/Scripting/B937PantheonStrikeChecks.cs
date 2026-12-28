@@ -83,7 +83,7 @@ public static class B937PantheonStrikeChecks
 
     /// <summary>
     /// The other shipped TickRate adds whose update hook is a periodic (batch 937's list): their first update seeds the periodic, so the pulses
-    /// come one period after the add. Entropy (item 3184) is pinned by its shipped tooltip, "80 True Damage over 2.5 seconds": EntropyBurning
+    /// come one period after the add. Entropy (item 3184) is pinned by its shipped tooltip, "[client text]": EntropyBurning
     /// (TickRate 1, Duration 2.5, 40 a pulse, not immediate) pulses at 1 and 2 s. Before batch 937 its first update came one TickRate late and
     /// it pulsed once (40). The red buff's Burning (TickRate 1, Duration 3) is reported, not pinned: no shipped text gives its total.
     /// </summary>

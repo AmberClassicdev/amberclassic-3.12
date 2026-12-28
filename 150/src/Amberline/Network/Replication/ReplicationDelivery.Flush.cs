@@ -157,6 +157,9 @@ public sealed partial class ReplicationDelivery
         if (IsCharacterFadePush(packet, out key)) observer.View.CharacterFades.Add(key);
         else if (IsCharacterFadePop(packet, out key)) observer.View.CharacterFades.Remove(key);
         else TrackBuff(observer.View, packet.Plaintext.Span);
+        if (packet.Plaintext.Length >= 5 && packet.Plaintext.Span[0] == SpellPackets.PlayAnimationOpcode &&
+            BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) is var animated)
+            observer.View.MoveClips[animated] = World.Get(animated)?.ForcedMove;
     }
 
     // Batch 554: every hero stat push (each buff add or remove on the hero, a level-up, the one-second block: HeroStatsService.Push,

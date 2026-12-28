@@ -308,6 +308,20 @@ public sealed class LeagueEnetHost : IDisposable
             stats.Mtu);
     }
 
+    internal uint Echoes(LeagueEnetPeer peer)
+    {
+        EnsureOwner();
+        EnsurePeer(peer);
+        return LeagueEnetNative.PeerEchoes(peer.Identity);
+    }
+
+    internal uint CommandsLost(LeagueEnetPeer peer)
+    {
+        EnsureOwner();
+        EnsurePeer(peer);
+        return LeagueEnetNative.PeerCommandsLost(peer.Identity);
+    }
+
     private LeagueEnetPeer GetPeer(IntPtr peer)
     {
         if (_peers.TryGetValue(peer, out var existing))
@@ -486,6 +500,18 @@ public sealed class LeagueEnetPeer
     public void Ping() => _host.Ping(this);
 
     public LeagueEnetPeerStats Stats => _host.Stats(this);
+
+    /// <summary>
+    /// 1.0.0.150: second datagrams sent on this connection. A client that loses packets gets its game packets twice, and keeps one
+    /// (amberline_enet_bridge.c; AMBERLINE_ENET_ECHO=0 turns it off).
+    /// </summary>
+    public uint Echoes => _host.Echoes(this);
+
+    /// <summary>
+    /// 3.12: reliable commands of this connection whose first sending did not arrive. <see cref="LeagueEnetPeerStats.PacketsLost"/> also counts
+    /// what the client had received and only answered late.
+    /// </summary>
+    public uint CommandsLost => _host.CommandsLost(this);
 
     internal bool IsUsable { get; private set; } = true;
 
@@ -747,4 +773,16 @@ internal static class LeagueEnetNative
     internal static extern void amberline_enet_event_dispose(ref NativeEvent @event);
 
     internal static void EventDispose(ref NativeEvent @event) => amberline_enet_event_dispose(ref @event);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern uint amberline_enet_peer_echoes(IntPtr peer);
+
+    internal static uint PeerEchoes(IntPtr peer)
+        => amberline_enet_peer_echoes(peer);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern uint amberline_enet_peer_commands_lost(IntPtr peer);
+
+    internal static uint PeerCommandsLost(IntPtr peer)
+        => amberline_enet_peer_commands_lost(peer);
 }

@@ -1,6 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Blood Well: what his spells cost him goes into it (its size is his resource,
 -- 30 + 45 per level in his record). 1 percent of attack speed per 2 percent of blood (tooltip); after 5 s without damage dealt or taken it
--- loses 2 percent of its size per second (wiki; tooltip: "2% a second while out of combat"). Damage that would kill him while
+-- loses 2 percent of its size per second (wiki; tooltip: "[client text]"). Damage that would kill him while
 -- AatroxPassiveReady stands is stopped and AatroxPassiveDeath begins. Riot tells the client the colour of the bar four times a second: 0
 -- ready, 1 spent.
 PersistsThroughDeath = true

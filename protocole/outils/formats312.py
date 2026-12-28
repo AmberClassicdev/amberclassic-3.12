@@ -42,6 +42,14 @@ def c_string_tail(at):
     return rule
 
 
+def character_voice(b):
+    """A u8 at 5: 1 resets the voice and one unused byte follows, 0 is followed by the voice name."""
+    if b[5] != 1:
+        c_string_tail(6)(b)
+    elif len(b) != 7:
+        raise Bad(f'{len(b)} bytes, expected 7')
+
+
 def entries(count_at, count_code, head, size):
     """A count at `count_at`, then that many entries of `size` bytes from `head`."""
     def rule(b):
@@ -203,7 +211,7 @@ def slot_spell_data(b):
 # taille des parametres par evenement (constatee dans les replays ; nom de classe : liste des evenements)
 RECAP_PARAMS = {16: 31, 17: 31, 45: 23, 46: 19}
 EVENT_PARAMS = {4: 60, 31: 60, 36: 60, 67: 32}             # les autres vus : 5 octets
-WORLD_EVENT_PARAMS = {110: 8, 111: 8, 109: 4, 118: 4, 139: 72, 140: 72, 141: 72}
+WORLD_EVENT_PARAMS = {110: 8, 111: 8, 109: 4, 118: 4, 139: 72, 140: 72, 141: 72, 142: 72}
 # Dominion, vus en 3.11 sous le numero 3.12 moins 4 ; 113 n'est vu nulle part, taille des messages voisins 110 a 112
 EVENT_PARAMS.update({**dict.fromkeys(range(119, 129), 8), **dict.fromkeys(range(129, 134), 4)})
 WORLD_EVENT_PARAMS.update({112: 8, 113: 8})
@@ -291,6 +299,7 @@ READERS = {
     0x50: ('OnLeaveVisiblityClient', 5),
     0x53: ('SynchVersionS2C', 4360),
     0x59: ('S2C_DestroyClientMissile', 5),
+    0x5A: ('S2C_SetSpellLevel', 9),
     0x5B: ('S2C_StartGame', 6),
     0x5D: ('NPC_Hero_Die', 23),
     0x5E: ('S2C_FadeOutMainSFX', 9),
@@ -306,6 +315,7 @@ READERS = {
     0x6A: ('S2C_SetAnimStates', anim_states),
     0x6D: ('S2C_ForceCreateMissile', 9),
     0x6E: ('BuyItemAns', 13),
+    0x6F: ('S2C_SetSpellData', 14),
     0x70: ('S2C_PauseAnimation', 6),
     0x72: ('S2C_CameraBehavior', 17),
     0x73: ('S2C_AnimatedBuildingSetCurrentSkin', 10),
@@ -316,6 +326,7 @@ READERS = {
     0x7F: ('S2C_ToolTipVars', entries(5, 'H', 7, 25)),
     0x84: ('S2C_SetInputLockFlag', 10),
     0x85: ('CHAR_SetCooldown', 10),
+    0x86: ('CHAR_CancelTargetingReticle', 6),
     0x87: ('FX_Create_Group', fx_group),
     0x88: ('S2C_QueryStatusAns', 6),
     0x89: ('Building_Die', 13),
@@ -323,7 +334,7 @@ READERS = {
     0x93: ('SetPARState', 13),
     0x94: ('NPC_BuffRemoveGroup', entries(9, 'B', 10, 9)),
     0x95: ('S2C_Ping_Load_Info', 29),
-    0x96: ('S2C_ChangeCharacterVoice', c_string_tail(6)),
+    0x96: ('S2C_ChangeCharacterVoice', character_voice),
     0x97: ('S2C_ChangeCharacterData', c_string_tail(14)),
     0x98: ('S2C_Exit', 10),
     0x9D: ('S2C_CreateTurret', 79),
@@ -364,14 +375,14 @@ READERS = {
     0xE9: ('S2C_ActivateMinionCamp', 84),
     0xEE: ('S2C_ChangeMissileTarget', 21),
     0xF0: ('S2C_SetShopEnabled', 6),
+    0xF5: ('S2C_SetHoverIndicatorTarget', 9),
+    0xF6: ('S2C_SetHoverIndicatorEnabled', 6),
     0xFD: ('S2C_SetItemCharges', 7),
     # Vus en 3.11 seulement (0x52 : dans l'executable seulement) 
     0x19: ('DisplayFloatingText', 142),
     0x52: ('SetItem', 12),
     0x54: ('S2C_HandleTipUpdate', 394),
-    0x5A: ('S2C_SetSpellLevel', 9),
     0x6B: ('S2C_ChainMissileSync', entries(5, 'I', 13, 4)),
-    0x6F: ('S2C_SetSpellData', 14),
     0x79: ('S2C_PlayVOAudioEvent', 139),
     0x8C: ('S2C_HandleQuestUpdate', 396),
     0xD1: ('UpdateLevelPropS2C', 89),
@@ -387,6 +398,7 @@ READERS = {
     0x109: ('NPC_BuffUpdateNumCounter', 12),
     0x10B: ('S2C_SetUndoEnabled', 8),
     0x10C: ('S2C_SetInventory', 95),
+    0x10D: ('S2C_ChangeMissileSpeed', 15),
     0x10E: ('S2C_SetCanSurrender', 8),
     0x10F: ('S2C_UnitSetLookAt', 24),
     0x115: ('ReplayOnly_MultiKillCountUpdate', 12),

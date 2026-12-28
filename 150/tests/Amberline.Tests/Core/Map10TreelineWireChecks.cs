@@ -164,6 +164,57 @@ public static class Map10TreelineWireChecks
         }
     }
 
+    /// <summary>
+    /// 3.12: the altars are the first minions of every client also when a champion brings a unit of its own to the start (Lulu's Pix, a pet): the
+    /// match's first flush, which the server runs before its first step, sent Pix alone, and no minion or monster could be targeted.
+    /// </summary>
+    [Check("map10.altars-before-a-champion-s-own-unit", Serial = true, TimeoutSeconds = 300)] // Serial: the match reads the process's map.
+    public static void AltarsBeforeAChampionsOwnUnit()
+    {
+        var map10 = GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline2012);
+        GameData.ConfigureDefault(map10);
+        try
+        {
+            SessionParticipantDefinition[] roster = [new(1, 0, "Order", "Lulu", Team.Order), new(2, 1, "Chaos", "Annie", Team.Chaos)];
+            using var runtime = MatchRuntime.CreateProduction(NavigationGrid.Load(map10), GameData.Default,
+                readySettleSeconds: 0.0, roster: roster, mapId: GameMaps.TwistedTreeline2012);
+            runtime.World.Clock.SetVirtual(0.0);
+            runtime.Session.CreateWorld();
+            for (var index = 0; index < roster.Length; index++)
+            {
+                var connection = 100L + index;
+                TestAssert.True(runtime.Session.Authenticate(connection, runtime.Session.BuildKeyCheck(roster[index].PlayerId)) is not null, "authenticate");
+                runtime.Session.Spawn(connection);
+                TestAssert.True(runtime.Session.MarkReady(connection), "ready");
+            }
+            runtime.Session.RunSchedulers();
+            TestAssert.True(runtime.Session.Started, "the map 10 match starts");
+            var sent = runtime.Session.Participants.Select(_ => new List<(double At, byte[] Bytes)>()).ToArray();
+            for (var index = 0; index < sent.Length; index++)
+            {
+                var seat = runtime.Session.Participants[index];
+                runtime.Delivery.AddObserver(MatchRuntimeNetwork.NewObserver(runtime, seat, new Tap(runtime, seat, sent[index])));
+            }
+            // ServerRuntime.Step: one flush at the start barrier, then the steps.
+            runtime.Delivery.Flush();
+            for (var step = 0; step < 30; step++) runtime.Tick(1.0 / 30.0);
+            foreach (var packets in sent)
+            {
+                var units = packets.Where(packet => packet.Bytes[0] is 0x3C or 0x50 or 0x67 or 0x81)
+                    .Select(packet => runtime.World.Get(BinaryPrimitives.ReadUInt32LittleEndian(packet.Bytes.AsSpan(packet.Bytes[0] == 0x3C ? 1 : 5)))?.ChampionName)
+                    .ToArray();
+                TestAssert.True(units.Take(2).SequenceEqual(["TT_Buffplat_L", "TT_Buffplat_R"]) &&
+                    units.Count(name => name?.StartsWith("TT_Buffplat", StringComparison.Ordinal) == true) == 2,
+                    $"the altars come first, once each ({string.Join(", ", units.Take(4))})");
+            }
+            TestAssert.True(sent[0].Any(packet => packet.Bytes[0] == 0x3C), "Pix reaches Lulu's client");
+        }
+        finally
+        {
+            GameData.ConfigureDefault(GameDataPaths.Default);
+        }
+    }
+
     /// <summary>A one-unit replication block of the unit's current mana only (map 2, mask 2), as the client's replication store leaves it.</summary>
     private static bool IsManaOf(byte[] bytes, uint netId) =>
         bytes.Length == 23 && bytes[0] == 0xCD && bytes[10] == 0x02 &&

@@ -15,7 +15,6 @@
  * The diagnostics requests that need Windows exception machinery (4 and 9 single-step, 8 guard pages) stop with a message here.
  */
 #define _GNU_SOURCE
-#include <cpuid.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <float.h>
@@ -177,6 +176,9 @@ static DWORD WINAPI GetTickCount(void)
     return (DWORD)((unsigned long long)t.tv_sec * 1000u + (unsigned long long)t.tv_nsec / 1000000u);
 }
 
+/* EncodePointer and DecodePointer, for the atexit calls of the client's function-local statics: the pointers are not obfuscated. */
+static void *WINAPI SamePointer(void *p) { return p; }
+
 /* The KERNEL32 imports the routines reach on their normal paths; every other one becomes a trapping stub that names itself. */
 static HANDLE GetModuleHandleA(const char *name) { (void)name; return (HANDLE)1; }
 static void *GetProcAddress(HANDLE module, const char *name)
@@ -185,14 +187,8 @@ static void *GetProcAddress(HANDLE module, const char *name)
     if (!strcmp(name, "GetTickCount")) return (void *)GetTickCount;
     if (!strcmp(name, "QueryPerformanceCounter")) return (void *)QueryPerformanceCounter;
     if (!strcmp(name, "QueryPerformanceFrequency")) return (void *)QueryPerformanceFrequency;
+    if (!strcmp(name, "EncodePointer") || !strcmp(name, "DecodePointer")) return (void *)SamePointer;
     return NULL;
-}
-
-#define PF_XMMI64_INSTRUCTIONS_AVAILABLE 10
-static BOOL IsProcessorFeaturePresent(DWORD feature)
-{
-    unsigned a, b, c, d;
-    return feature == PF_XMMI64_INSTRUCTIONS_AVAILABLE && __get_cpuid(1, &a, &b, &c, &d) && (d >> 26 & 1);
 }
 
 /* The MSVC control-word call, for its one use: the x87 precision field (bits 8-9; 24-bit is 00), the other bits kept. */

@@ -158,7 +158,7 @@ public static class Authored150FioraChecks
     [Check("scripting.authored150-fiora-riposte-parries-large-minions-only")]
     public static void RiposteLargeMinions()
     {
-        // 150 tooltip: "Works against champions, monsters, and large minions." A cannon (siege) minion's attack is parried and struck back;
+        // 150 tooltip: "[client text]" A cannon (siege) minion's attack is parried and struck back;
         // a melee minion's attack is not parried and the parry stays up.
         foreach (var (type, parries) in new[] { (MinionType.Siege, true), (MinionType.Melee, false) })
         {

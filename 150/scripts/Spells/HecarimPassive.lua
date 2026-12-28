@@ -1,6 +1,6 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Warpath (see CharScriptHecarim): attack damage from bonus movement speed.
--- The 150 buff tooltip reads "@f2@% of his bonus movement speed" and "Current Attack Damage Bonus: @f1@": the stats hook keeps both in
+-- The 150 buff tooltip reads "[client text]" and "Current Attack Damage Bonus: @f1@": the stats hook keeps both in
 -- InstanceVars and the actions hook sets them (Riot's 1.0.0.151 traffic, replay 462aa71d1f: 178 entries, 1 = the AD bonus, 2 = the share in percent, 10 at level 1).
 BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBGetStat, Params = { Stat = GetMovementSpeed, TargetVar = "Owner", DestVar = "Speed" } },

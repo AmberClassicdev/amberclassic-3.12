@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DIAGNOSTICS: batch 609. Smoke test of the Linux exehost for a VPS or CI: build it, start it on the player's League of Legends.exe
-# (1.0.0.150 on port/150; the helper checks its SHA-256) and Map1's grid, then one ping and one A* search across the middle of the map.
+# (3.12.0.258; the helper checks its SHA-256) and Map1's grid, then one ping and one A* search across the middle of the map.
 # Usage: smoke-linux.sh <League of Legends.exe> <LEVELS/Map1/AIPath.aimesh_ngrid> [helper]
 #   helper: an already built exehost to test instead of building one (any build speaks the same protocol, exehost.exe included).
 # Needs bash, dd, od, and a kernel that runs 32-bit programs (IA32 emulation). The full differential check is
@@ -50,10 +50,8 @@ read -r count < <(od -An -tu2 -j2 -N2 "$work/reply")
 read -r ns < <(od -An -tu4 -j4 -N4 "$work/reply")
 echo "A*: return $ret, partial $partial, $count points, $((ns / 1000)) us in the routine"
 [ "$ret" = 1 ] && [ "$count" -ge 2 ] || die "the search found no path"
-# The Windows helper (exehost.exe, batch 609) answers this search with 60 points; the Linux one must give the same bits.
-sum=$(tail -c +9 "$work/reply" | sha256sum | cut -c1-64)
-[ "$count" = 60 ] && [ "$sum" = 6f2e4eb0ba590a49584b7b9c2af2400185c2a8fff8a76823682f07357f33dff2 ] ||
-    die "the points differ from the Windows helper's ($count points, sha256 $sum)"
+# The points are not compared bit by bit: the 3.12 routines use rsqrtss, whose approximation differs from one make of processor to another.
+[ "$count" = 60 ] || die "expected 60 points, got $count"
 
 exec {to}>&-
 wait "$pid" || die "the helper exited with $?"

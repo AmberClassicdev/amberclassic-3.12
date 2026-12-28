@@ -348,11 +348,22 @@ public sealed class BbItemModule
     {
         if (ActiveScript(spellName) is not { } script) return;
         var at = target ?? hero;
-        if (script.Event("SelfExecute") is not null)
-            RouterOrThrow.RunSelfExecute(script, hero, inventorySlot, 1, 0.0, position, end, at, itemActive: true, itemId: itemId);
-        if (script.Event("TargetExecute") is not null)
-            RouterOrThrow.RunTargetExecute(script, hero, inventorySlot, 1, 0.0, position, end, at, itemActive: true, itemId: itemId);
+        _itemCasts++;
+        try
+        {
+            if (script.Event("SelfExecute") is not null)
+                RouterOrThrow.RunSelfExecute(script, hero, inventorySlot, 1, 0.0, position, end, at, itemActive: true, itemId: itemId);
+            if (script.Event("TargetExecute") is not null)
+                RouterOrThrow.RunTargetExecute(script, hero, inventorySlot, 1, 0.0, position, end, at, itemActive: true, itemId: itemId);
+        }
+        finally
+        {
+            if (--_itemCasts == 0) _host?.RestoreItemSlots();
+        }
     }
+
+    // The item actives now running. Shurelya's Reverie renames one extra slot, then casts it once per ally: the slot is put back after the last.
+    private int _itemCasts;
 
     /// <summary>
     /// Whether the cast of one item's active breaks the caster's stealth (batch 149 step 4). The rule is the one the
@@ -401,7 +412,7 @@ public sealed class BbItemModule
     private void CastChild(BbChildCast child)
     {
         try { CastItemChild(child); }
-        finally { _host?.RestoreItemSlots(); }
+        finally { if (_itemCasts == 0) _host?.RestoreItemSlots(); }
     }
 
     private void CastItemChild(BbChildCast child)

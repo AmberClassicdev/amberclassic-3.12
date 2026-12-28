@@ -145,7 +145,10 @@ public static partial class DominionGuardianChecks
             Offset(guardian, -580.0)) { Health = 1e7, MaxHealth = 1e7, Name = "Dummy" });
         int Answers() => seat.Packets.Count(packet => packet.Plaintext.Length > 5 && packet.Plaintext.Span[0] == SpellPackets.CastSpellAnswerOpcode &&
             BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) == guardian.NetId);
-        var (casts, answers, hits) = (new List<double>(), new List<double>(), new List<double>());
+        int Missiles() => seat.Packets.Count(packet => packet.Plaintext.Length > 5 && packet.Plaintext.Span[0] == 0x41 &&
+            BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) == guardian.NetId);
+        var (casts, answers, hits, shots) = (new List<double>(), new List<double>(), new List<double>(), new List<double>());
+        var flown = Missiles();
         var ready = CastAt(guardian);
         var sent = Answers();
         for (var tick = 0; tick < (int)Math.Round(12.0 / Step); tick++)
@@ -157,6 +160,7 @@ public static partial class DominionGuardianChecks
             ready = CastAt(guardian);
             for (var answer = sent; answer < Answers(); answer++) answers.Add(now);
             sent = Answers();
+            for (; flown < Missiles(); flown++) shots.Add(now);
             if (dummy.Health < health) hits.Add(now);
         }
         double Steps(double seconds) => Math.Ceiling(seconds / Step - 1e-6) * Step;
@@ -170,6 +174,9 @@ public static partial class DominionGuardianChecks
             $"one cast answer (0xBD) a cycle (intervals {Show(answers)})");
         TestAssert.True(Intervals(hits).All(interval => Math.Abs(interval - period) < 1e-6) && Math.Abs(hits.Count - answers.Count) <= 1,
             $"one shot a cycle ({hits.Count} hits for {answers.Count} casts; intervals {Show(hits)})");
+        // 3.11 replays: 614 shots of 614 leave 0.52 s after their cast answer.
+        TestAssert.True(shots.Count >= 6 && shots.All(shot => answers.Any(answer => shot - answer >= castTime - 0.04 && shot - answer <= castTime + 0.07)),
+            $"each shot leaves with the end of its cast (casts {string.Join(", ", answers.Select(t => t.ToString("F2")))}; shots {string.Join(", ", shots.Select(t => t.ToString("F2")))})");
     }
 
     /// <summary>

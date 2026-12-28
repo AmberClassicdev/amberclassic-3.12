@@ -75,6 +75,41 @@ public static class NewChampions312Checks
         TestAssert.Near(7300, match.Hero.Position.Z, 60, "he takes the shadow's place");
     }
 
+    // Riot: the mark comes 0.68 to 0.88 s after the cast, however short the dash (76 casts of 3.11 and 3.12).
+    [Check("authored312.zed-death-mark-lands-as-late-as-in-the-replays")]
+    public static void ZedMark()
+    {
+        foreach (var x in new[] { 7200.0, 7600.0 })
+        {
+            using var match = Arena("Zed", x);
+            var start = match.Now;
+            TestAssert.True(match.Cast(3, match.Foe), "R casts");
+            while (Buff(match.Foe, "ZedUltExecute") is null && match.Now - start < 2) match.Advance(1.0 / 30.0);
+            TestAssert.True(match.Now - start is >= 0.67 and <= 0.9, $"from {x - 7000:0} away: marked after {match.Now - start:0.00} s");
+        }
+    }
+
+    // Mission.inibin names the recall item by mode: 2005 (OdinRecall) in ODIN, 2007, which has no spell, in ARAM.
+    [Check("authored312.recall-item-of-each-map", Serial = true)]
+    public static void RecallItems()
+    {
+        GameMaps.AramMatch = true;
+        try
+        {
+            foreach (var (map, item, spell) in new[] { (GameMaps.Normal, 2001, "Recall"), (GameMaps.CrystalScar, 2005, "OdinRecall"), (GameMaps.HowlingAbyss, 2007, (string?)null) })
+            {
+                var data = new GameData(GameDataPaths.Default.ForMap(map));
+                TestAssert.Equal(item, data.ExtraSummonerItemId, $"map {map}: the item");
+                TestAssert.Equal(spell is not null, data.RecallItemHasSpell, $"map {map}: it has a spell");
+                if (spell is not null) TestAssert.Equal(spell, data.RecallSpellName, $"map {map}: the spell");
+            }
+        }
+        finally
+        {
+            GameMaps.AramMatch = false;
+        }
+    }
+
     // ExpirationTimer hides its unit: the shadows wore it, so the client drew their particles and no body.
     [Check("authored312.zed-shadows-are-drawn-while-they-live-and-hidden-once-dead")]
     public static void ZedShadowsAreDrawn()
@@ -232,6 +267,28 @@ public static class NewChampions312Checks
         TestAssert.Near(Effect("ZacQ", 1), SpellHits(match).Single(), 0.05, "Q deals Effect1");
     }
 
+    [Check("authored312.zac-grows-and-shrinks-with-his-health")]
+    public static void ZacSize()
+    {
+        using var match = Arena("Zac", 9000);
+        double Scale(double health, double most)
+        {
+            for (var step = 0; step < 15; step++)
+            {
+                match.Hero.MaxHealth = most;
+                match.Hero.Health = health * most;
+                match.Advance(1.0 / 30.0);
+            }
+            return 1 + match.Hero.Buffs.Sum(buff => buff.Payload.ScaleSkinCoef);
+        }
+        var bare = 455 + 95.0 * match.Hero.Level;
+        TestAssert.Near(1.0, Scale(1.0, bare), 0.005, "full health, no bonus health");
+        TestAssert.Near(0.85, Scale(0.5, bare), 0.005, "half his health");
+        TestAssert.Near(1.15, Scale(1.0, bare + 1000), 0.005, "1000 bonus health");
+        TestAssert.Near(0.925, Scale(0.5, bare + 1000), 0.005, "half of it");
+        TestAssert.Near(1.35, Scale(1.0, bare + 5000), 0.005, "the most");
+    }
+
     [Check("authored312.lissandra-ice-shard-slows-and-ring-of-frost-roots")]
     public static void LissandraQW()
     {
@@ -256,6 +313,38 @@ public static class NewChampions312Checks
         HasBuff(match.Foe, "AatroxQKnockup");
         match.Advance(1.1);
         HasBuff(match.Foe, "AatroxQKnockup", false);
+    }
+
+    // Riot (3.11 replays): at a turret, the inhibitor and the nexus the attacks do not count, and a third attack that is ready stays ready, heals nothing
+    // and adds nothing. Life steal gives nothing there either (3.11 to 3.13).
+    [Check("authored312.aatrox-third-attack-and-life-steal-pass-structures-by")]
+    public static void AatroxOnStructures()
+    {
+        foreach (var (type, kind) in new[] { (UnitType.Turret, EntityKind.Turret), (UnitType.Structure, EntityKind.Inhibitor), (UnitType.Structure, EntityKind.Nexus) })
+        foreach (var (mode, ready) in new[] { ("AatroxWLife", "AatroxWONHLifeBuff"), ("AatroxWPower", "AatroxWONHPowerBuff") })
+        {
+            using var match = Arena("Aatrox", 7150);
+            if (mode == "AatroxWPower") { TestAssert.True(match.Cast(1), "W casts"); match.Advance(0.6); }
+            HasBuff(match.Hero, mode);
+            var building = match.Runtime.World.Register(new Entity(match.Runtime.World.Allocate(type), kind, type, match.Foe.Team, new Position2(7000, 7150))
+                { Name = "Building", MaxHealth = 9000, Health = 9000 });
+            match.Hero.Health = match.Hero.MaxHealth * 0.4;
+            void Hit(Entity target) => TestAssert.True(match.Runtime.Combat.ApplyHit(match.Hero.NetId, target.NetId, 100, DamageType.Physical, DamageSourceKind.Basic));
+            for (var hit = 0; hit < 4; hit++) Hit(building);
+            HasBuff(match.Hero, ready, false);
+            for (var hit = 0; hit < 2; hit++) Hit(match.Foe);
+            HasBuff(match.Hero, ready);
+            var (life, stone) = (match.Hero.Health, building.Health);
+            match.Hero.LifeSteal = 0.5;
+            Hit(building);
+            HasBuff(match.Hero, ready);
+            TestAssert.Near(stone - 100, building.Health, 0.01, $"{kind}: the attack and nothing more");
+            TestAssert.Near(life, match.Hero.Health, 0.01, $"{kind}, {mode}: neither healed nor paid");
+            match.Hero.LifeSteal = 0.0;
+            Hit(match.Foe);
+            HasBuff(match.Hero, ready, false);
+            TestAssert.True(match.Hero.Health > life == (mode == "AatroxWLife"), $"{mode}: the third attack on a champion {life} -> {match.Hero.Health}");
+        }
     }
 
     // The throws of 8 to 10 units are read to a few units of the lattice (Riot: 1.4 to 1.95 s for Vi), and MovementSystem.OffClientAxis
@@ -563,6 +652,103 @@ public static class NewChampions312Checks
         TestAssert.Near(mana - 25, match.Hero.Mana, 3, "half of the 50 mana");
     }
 
+    // Riot: the slow goes with ViQLaunch, a quarter second or so before the charge ends; the right to attack is back when the dash starts.
+    [Check("authored312.vi-the-slow-of-a-kept-charge-ends-first-and-the-dash-gives-the-attack-back")]
+    public static void ViQKept()
+    {
+        using var match = Arena("Vi", 9000);
+        bool Attacks() => (Amberline.Simulation.Buffs.CharacterState.ActionWord(match.Hero) & 1u) != 0;
+        double Ends(Func<bool> over)
+        {
+            var at = match.Now;
+            while (!over() && match.Now - at < 7) match.Advance(0.03);
+            return match.Now - at;
+        }
+        match.Advance(0.3);
+        var speed = match.Hero.Speed;
+        TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), "Q starts to charge");
+        match.Advance(0.3);
+        TestAssert.Near(speed * 0.85, match.Hero.Speed, 0.5, "15 percent slower");
+        TestAssert.True(!Attacks(), "no attack while she charges");
+        var fast = 0.3 + Ends(() => match.Hero.Speed > speed - 0.5);
+        TestAssert.True(fast is > 3.95 and < 4.45 && Buff(match.Hero, "ViQ") is not null && !Attacks(), $"the slow ends first ({fast})");
+        var end = fast + Ends(() => Buff(match.Hero, "ViQ") is null);
+        TestAssert.True(end is > 4.4 and < 4.7 && Attacks(), $"the charge ends by itself ({end})");
+
+        match.Refill();
+        TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), "Q charges again");
+        match.Advance(1.4);
+        match.Runtime.Spells.UpdateCharge(match.Hero, new Amberline.Network.Protocol.ChargePackets.ChargeUpdate(0, false, true, 7800f, 0f, 7000f));
+        match.Advance(0.1);
+        TestAssert.True(Buff(match.Hero, "ViQDash") is not null && Attacks(), "the dash gives the attack back");
+    }
+
+    // The client lets go of a charge on a stop packet or a channel's answer, and never sends its release: the server held the charge to its end.
+    [Check("authored312.a-stop-keeps-the-charge-and-a-recall-ends-it")]
+    public static void ChargeStopsAndRecalls()
+    {
+        foreach (var (champion, slot, charge) in new[] { ("Vi", 0, "ViQ"), ("Varus", 0, "VarusQ"), ("Zac", 2, "ZacE") })
+        foreach (var recall in new[] { false, true })
+        {
+            if (champion == "Zac" && !recall) continue; // Any order ends Elastic Slingshot.
+            using var match = Arena(champion, 9000);
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Advance(0.3);
+            TestAssert.True(match.Cast(slot, at: new Position2(7800, 7000)), $"{champion} starts to charge");
+            match.Advance(0.5);
+            var from = wire.Packets.Count;
+            if (recall)
+                TestAssert.True(match.Cast(Amberline.Simulation.Spells.SpellSystem.RecallSlot), $"{champion} recalls");
+            else
+            {
+                var order = new byte[22];
+                order[0] = 0x76;
+                BitConverter.TryWriteBytes(order.AsSpan(1), match.Hero.NetId);
+                order[5] = 10;
+                var participant = match.Runtime.Session.Participants.Single(seat => seat.Hero == match.Hero);
+                TestAssert.True(match.Runtime.Dependencies.Gameplay(new Amberline.Network.Sessions.SessionGameplayContext(participant, match.Hero, 1, order, null, null, match.Hero)), "the stop is taken");
+            }
+            TestAssert.Equal(!recall, Buff(match.Hero, charge) is not null);
+            match.Advance(1.0);
+            var sent = wire.Packets.Skip(from).Select(item => item.Packet.Plaintext.ToArray()).Where(packet => packet.Length > 5 && BitConverter.ToUInt32(packet, 1) == match.Hero.NetId).ToList();
+            var stop = sent.FindLastIndex(packet => packet[0] == 0x39);
+            if (recall)
+            {
+                var answer = sent.FindIndex(packet => packet[0] == 0xBE);
+                TestAssert.True(answer >= 0 && stop < answer && Buff(match.Hero, "Recall") is not null, $"{champion}: the recall runs, no stop after its answer ({stop}, {answer}, {Names(match.Hero)})");
+                continue;
+            }
+            TestAssert.Equal(-1, stop);
+            match.Runtime.Spells.UpdateCharge(match.Hero, new Amberline.Network.Protocol.ChargePackets.ChargeUpdate((byte)slot, false, true, 7800f, 0f, 7000f));
+            match.Advance(0.1);
+            TestAssert.True(champion == "Vi" ? Buff(match.Hero, "ViQDash") is not null : Buff(match.Hero, charge) is null, $"{champion}: the release still counts");
+        }
+    }
+
+    [Check("authored312.the-end-of-a-charge-names-the-charge-after-a-summoner-spell")]
+    public static void ChargeEndAfterSummoner()
+    {
+        foreach (var (champion, charge) in new[] { ("Vi", "ViQ"), ("Varus", "VarusQ") })
+        {
+            using var match = Arena(champion, 9000);
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Hero.SummonerSpells[0] = "SummonerHaste";
+            match.Hero.SummonerCooldowns[0] = 0;
+            match.Advance(0.3);
+            TestAssert.True(match.Cast(0, at: new Position2(7800, 7000)), $"{champion} starts to charge");
+            match.Advance(0.5);
+            var self = new Position3(match.Hero.Position.X, 0, match.Hero.Position.Z);
+            TestAssert.True(match.Runtime.Spells.HandleCastRequest(match.Hero, new SpellCastRequest(0, true, self, self, 0), match.Now), "Ghost goes off inside the charge");
+            match.Advance(0.3);
+            var from = wire.Packets.Count;
+            match.Runtime.Spells.UpdateCharge(match.Hero, new Amberline.Network.Protocol.ChargePackets.ChargeUpdate(0, false, true, 7800f, 0f, 7000f));
+            match.Advance(0.2);
+            var end = wire.Packets.Skip(from).Select(item => item.Packet.Plaintext.ToArray()).Single(packet => packet[0] == SpellPackets.EndChargeCastAnswerOpcode);
+            var name = BitConverter.GetBytes(Amberline.Simulation.Spells.SpellSystem.ProtocolHash(charge));
+            TestAssert.True(end.AsSpan().IndexOf(name) > 0, $"{champion}: the end names {charge}");
+        }
+    }
+
     [Check("authored312.lucian-piercing-light-leads-a-moving-champion")]
     public static void LucianLead()
     {
@@ -820,6 +1006,32 @@ public static class NewChampions312Checks
                 slots.Add(packet[14]);
             }
             TestAssert.Equal(string.Join(" ", crit ? critical : normal), string.Join(" ", slots), $"{champion}{(crit ? " critical" : "")}");
+        }
+    }
+
+    [Check("authored312.mafia-jinx-dances-to-her-music")]
+    public static void JinxDanceMusic()
+    {
+        foreach (var skin in new[] { 0, 1 })
+        {
+            using var match = Arena("Jinx");
+            match.Hero.SkinId = skin;
+            bool Music() => match.Hero.Buffs.Any(buff => buff.Name == "JinxDanceSfx");
+            void Emote(ChampionEmote emote) { match.Runtime.Spells.RunEmote(match.Hero, emote); match.Advance(0.3); }
+            Emote(ChampionEmote.Dance);
+            TestAssert.Equal(skin == 1, Music(), $"skin {skin}: the dance");
+            if (skin == 0) continue;
+            match.Advance(5.0);
+            TestAssert.True(Music(), "it goes on while she dances");
+            match.Hero.Position = new Position2(match.Hero.Position.X + 50, match.Hero.Position.Z);
+            match.Advance(0.4);
+            TestAssert.True(!Music(), "it ends when she moves");
+            Emote(ChampionEmote.Dance); Emote(ChampionEmote.Laugh);
+            TestAssert.True(!Music(), "and with another emote");
+            Emote(ChampionEmote.Dance);
+            match.Hero.AttackCooldown = 0;
+            Attack(match, match.Foe, 0.5);
+            TestAssert.True(!Music(), "and with an attack");
         }
     }
 

@@ -631,6 +631,7 @@ public sealed partial class SpellSystem
     /// </summary>
     public bool BeginUseChannel(Entity hero, Entity used, string spellName)
     {
+        EndChargeForChannel(hero);
         if (SummonerScripts?.BeginUseChannel(hero, used, spellName) != true) return false;
         _championHooks.OnNamedSpellCast(hero, Bb.BbSummonerModule.UseChannelSlot, spellName, used);
         return true;

@@ -1,0 +1,142 @@
+using Amberline.Core;
+using static Amberline.Tests.BbM3;
+
+namespace Amberline.Tests;
+
+/// <summary>
+/// Where teleports and dashes end around terrain in 3.12 (<c>MovementSystem.Landing312.cs</c>). Origins, cursors and landings are those of 3.11 and
+/// 3.12 replays on Summoner's Rift; a landing on the wire is a multiple of 2, so 6 units of slack cover it.
+/// </summary>
+public static class WallLandings312Checks
+{
+    private const double Slack = 6.0;
+
+    private static double Gap(Position2 a, Position2 b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+
+    private static void Near(double x, double z, Position2 actual, string what, double slack = Slack) =>
+        TestAssert.True(Gap(new Position2(x, z), actual) <= slack, $"{what}: expected ({x}, {z}), got ({actual.X:0}, {actual.Z:0})");
+
+    private static Match Ready(string champion, double x, double z, int rank = 1)
+    {
+        var match = new Match(champion);
+        match.Hero.Position = match.Runtime.Movement.ClientAnchor(new Position2(x, z));
+        for (var i = 0; i < rank; i++) match.Learn(1);
+        match.Refill();
+        match.Advance(0.2);
+        return match;
+    }
+
+    /// <summary>The place a dash of <paramref name="champion"/> ends, cast from a point toward another.</summary>
+    private static Position2 Dash(string champion, int slot, double x, double z, double toX, double toZ, double wait = 1.5)
+    {
+        using var match = Ready(champion, x, z);
+        var aim = new Position2(toX, toZ);
+        match.Foe.Position = new Position2(1000.0, 1000.0);
+        TestAssert.True(match.Cast(slot, at: aim), $"{champion} casts slot {slot}");
+        match.Advance(wait);
+        return match.Hero.Position;
+    }
+
+    [Check("spells-312-flash-into-terrain-lands-where-the-replays-do")]
+    public static void FlashIntoTerrain()
+    {
+        using var match = new Match("Riven");
+        foreach (var (x, z, toX, toZ, endX, endZ) in new[]
+                 {
+                     (8295.0, 6515.0, 8730.0, 7029.0, 8635.0, 6905.0), (1544, 11281, 1239, 10332, 1445, 10957), (8018, 7221, 8901, 6877, 8439, 7111),
+                     (10026, 3089, 9010, 4072, 9551, 3171), (11680, 6643, 12030, 7181, 11987, 7059), (6381, 9867, 6578, 10383, 6737, 10453),
+                     (518, 10837, -34, 10028, 377, 10471), (11095, 10313, 10778, 9812, 10849, 9921), (8207, 2034, 8755, 1602, 8641, 1767),
+                     (5838, 11350, 5604, 12492, 5829, 11799),
+                 })
+        {
+            match.Hero.Position = new Position2(x, z);
+            Near(endX, endZ, match.Runtime.Spells.CorrectTeleportDestination(match.Hero, new Position2(toX, toZ), 400.0), $"Flash from ({x}, {z})");
+        }
+    }
+
+    [Check("spells-312-teleport-to-free-ground-keeps-the-point-beside-a-wall")]
+    public static void TeleportKeepsAFreePoint()
+    {
+        using var match = new Match("Riven");
+        var grid = match.Runtime.Navigation;
+        var tested = 0;
+        for (var x = 3000.0; x < 11000.0; x += 130.0)
+        for (var z = 3000.0; z < 11000.0; z += 130.0)
+        {
+            var point = match.Runtime.Movement.ClientAnchor(new Position2(x, z));
+            if (!grid.IsMovementWalkable(point) || grid.PointClearance(point, 40.0) >= 30.0) continue;
+            tested++;
+            TestAssert.Equal(point, match.Runtime.Movement.TeleportLanding(point), "a free point beside a wall is the landing");
+        }
+        TestAssert.True(tested > 50, $"points beside a wall were tested ({tested})");
+    }
+
+    [Check("spells-312-blocked-dash-end-goes-back-by-100-with-sides")]
+    public static void BlockedDashEnds()
+    {
+        Near(10105, 8487, Dash("Graves", 2, 9779, 8507, 10603, 8460), "Quickdraw, 100 back");
+        Near(7021, 9441, Dash("Graves", 2, 6699, 9393, 7415, 9391), "Quickdraw, 100 back and 50 aside");
+        Near(7305, 10435, Dash("Graves", 2, 7337, 10191, 6829, 11027), "Quickdraw, 200 back and 100 aside");
+        Near(4441, 8001, Dash("Renekton", 2, 4367, 7743, 4962, 8518), "Slice, 200 back and 100 aside");
+        Near(10621, 10035, Dash("Renekton", 2, 10909, 9835, 10255, 10289), "Slice, 100 back");
+        Near(4971, 7297, Dash("Leblanc", 1, 4469, 7319, 5131, 7226), "Distortion, 100 back and 50 aside");
+        Near(8945, 6099, Dash("Leblanc", 1, 8451, 6225, 9129, 6189), "Distortion, 100 back and 100 aside");
+        Near(3671, 7579, Dash("Gragas", 2, 3367, 7183, 3732, 7661), "Body Slam, 100 back");
+    }
+
+    [Check("spells-312-valor-and-tumble-cross-to-a-free-end-only")]
+    public static void ValorAndTumble()
+    {
+        // Free end behind 150 units of wall; behind 85; blocked end, whose walls start 190 and 180 units ahead.
+        Near(7277, 9377, Dash("Riven", 2, 7039, 9451, 7277, 9377, 0.5), "Valor crosses to a free end");
+        Near(6973, 10665, Dash("Riven", 2, 7217, 10709, 6973, 10665, 0.5), "Valor crosses to a free end, second wall");
+        var stopped = Gap(new Position2(7471, 9331), Dash("Riven", 2, 7471, 9331, 7669, 9179, 0.5));
+        TestAssert.True(stopped is > 150.0 and < 195.0, $"Valor stops at the wall when its end is blocked ({stopped:0})");
+        Near(5929, 12547, Dash("Vayne", 0, 5637, 12477, 5929, 12547, 0.6), "Tumble crosses to a free end");
+        stopped = Gap(new Position2(9735, 6521), Dash("Vayne", 0, 9735, 6521, 9439, 6473, 0.6));
+        TestAssert.True(stopped is > 170.0 and < 225.0, $"Tumble stops at the wall when its end is blocked ({stopped:0})");
+    }
+
+    [Check("spells-312-only-the-third-broken-wings-leaps-a-wall")]
+    public static void BrokenWings()
+    {
+        foreach (var (x, z, endX, endZ) in new[]
+                 {
+                     (2799.0, 9203.0, 3157.0, 9271.0), (3047, 9799, 2689, 9535), (2525, 5731, 2915, 6051), (2687, 9633, 3051, 9807),
+                     (6677, 8549, 6467, 8277), (7045, 8813, 7359, 9097),
+                 })
+        {
+            using var match = Ready("Riven", x, z);
+            match.Foe.Position = new Position2(1000.0, 1000.0);
+            var start = match.Hero.Position;
+            for (var strike = 1; strike <= 3; strike++)
+            {
+                match.Hero.Position = start;
+                TestAssert.True(match.Cast(0, at: new Position2(endX, endZ)), $"strike {strike} is cast");
+                match.Advance(0.6);
+                if (strike == 3) Near(endX, endZ, match.Hero.Position, $"third strike from ({x}, {z})", 14.0);
+                else
+                {
+                    // Every point of the way to the landing is floor: the strike has not crossed.
+                    var end = match.Hero.Position;
+                    for (var share = 0.0; share <= 1.0; share += 0.05)
+                        TestAssert.True(match.Runtime.Navigation.IsMovementWalkable(new Position2(start.X + (end.X - start.X) * share,
+                            start.Z + (end.Z - start.Z) * share)), $"strike {strike} from ({x}, {z}) stays on its side");
+                }
+            }
+            TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
+        }
+    }
+
+    [Check("spells-312-a-hero-landed-against-a-wall-can-walk-away")]
+    public static void WalksAwayFromTheWall()
+    {
+        using var match = new Match("Riven");
+        match.Hero.Position = match.Runtime.Spells.CorrectTeleportDestination(match.Hero,
+            new Position2(8641.0, 1767.0));
+        var from = match.Hero.Position;
+        match.Runtime.Movement.SetMoveOrder(match.Hero.NetId, new Position2(8207.0, 2034.0));
+        match.Advance(1.0);
+        TestAssert.True(Gap(from, match.Hero.Position) > 100.0, $"the hero left the wall ({Gap(from, match.Hero.Position):0})");
+    }
+}

@@ -160,10 +160,10 @@ public interface ISpellEffectSink
     void SendInstantMissileCast(Entity caster, SpellCastInfo info) => SendCast(caster, info);
     /// <summary>
     /// NOT RETAIL (no server source; the packet is Riot's, see <see cref="SpellPackets.CastSpellAnswerEndCharge"/>): the end of a charged cast in
-    /// a champion slot, at its release. Sends the last cast answer of that slot again, aimed at <paramref name="aim"/> (on the ground), flagged isEndCharge.
+    /// a champion slot, at its release. Sends the last cast answer of that spell again, aimed at <paramref name="aim"/> (on the ground), flagged isEndCharge.
     /// Offline sinks send nothing.
     /// </summary>
-    void SendEndChargeCast(Entity caster, int slot, Position2 aim) { }
+    void SendEndChargeCast(Entity caster, string spellName, Position2 aim) { }
     /// <summary>
     /// Patch 3.12: the charges a champion slot holds, and the seconds left and in total before the next one (0 and 0 when it is full). The packet
     /// is the 3.12 protocol's; a sink without it sends nothing.

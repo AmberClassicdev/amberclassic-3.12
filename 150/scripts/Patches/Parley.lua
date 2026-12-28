@@ -1,4 +1,4 @@
--- NOT RETAIL. Parley, Parrrley (Q) (1.0.0.132 script) with the 1.0.0.143 change "Now refunds half the mana cost if it kills the target" (patch
+-- NOT RETAIL. Parley, Parrrley (Q) (1.0.0.132 script) with the 1.0.0.143 change "[client text]" (patch
 -- notes 1.0.0.143, riftpatchnotes.com; the 150 tooltip). Where the 132 buff gives the kill's extra gold, Gangplank also gets back half of
 -- Parley's mana cost at his rank, read from the player's 150 spell data (ManaCost1-5).
 -- The kill's gold is added to the "Total Gold Plundered" of the 150 tooltip (@f2@; ParleyGoldTotal.lua): Riot's server counted it from 0, by

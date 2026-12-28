@@ -7,7 +7,8 @@ namespace Amberline.AirCompanion;
 /// <para>The languages are the sixteen of the game's solution (<c>lol_game_client_sln</c> 0.0.0.249, the one of game release 0.0.0.182). Unlike
 /// 1.0.0.150's, their texts are all in the game itself (<c>DATA\Menu\fontconfig_&lt;locale&gt;.txt</c>) and in the AIR client
 /// (<c>assets\locale\App</c> and <c>Game</c>, <c>resources-&lt;locale&gt;.swf</c>); the language projects hold the voices alone
-/// (<see cref="GameVoices"/>). So picking a text never downloads anything. Chinese is not in the solution and no archive has it for this version.</para>
+/// (<see cref="GameVoices"/>). So picking one of these texts never downloads anything. The two Chinese ones (owner, 28 December 2026) are not in that solution: they come from
+/// Riot's tournament realm, game 3.12.0.251, and their pack brings the game's and AIR's texts with the voices (<see cref="LanguagePacks.CarriesTexts"/>).</para>
 /// <para>Read in the 3.12.0.258 executable (0xb227f0): the game reads <c>[General] LanguageLocaleRegion</c> from <c>Data/Cfg/Locale.cfg</c>, then from
 /// its Game.cfg, else en_US.</para>
 /// </summary>
@@ -25,7 +26,7 @@ internal static class GameLanguage
     /// <summary>What the start is in: the language of the texts, and the one of the voices, null for the texts' own (<see cref="GameVoices"/>).</summary>
     internal sealed record Selection(Choice Text, Choice? Voices);
 
-    /// <summary>The solution's sixteen languages, in the order the list shows them.</summary>
+    /// <summary>The solution's sixteen languages, then the two Chinese ones, in the order the list shows them.</summary>
     internal static readonly IReadOnlyList<Choice> All =
     [
         new("en_US", "English (United States)"),
@@ -41,9 +42,11 @@ internal static class GameLanguage
         new("pt_BR", "Português (Brasil)"),
         new("ro_RO", "Română"),
         new("el_GR", "Ελληνικά"),
-        new("ko_KR", "한국어"),
+        new("ko_KR", "한국어 (Korean)"),
         new("ru_RU", "Русский"),
         new("tr_TR", "Türkçe"),
+        new("zh_CN", "简体中文 (Simplified)"),
+        new("zh_TW", "繁體中文 (Traditional)"),
     ];
 
     /// <summary>
@@ -62,13 +65,20 @@ internal static class GameLanguage
     /// <summary>Whether this PC keeps a "stay signed in" token for the server: the language window shows its Switch account button only then (set by <see cref="Program.ApplyLanguage"/>).</summary>
     internal static bool AccountKept { get; set; }
 
-    /// <summary>The languages whose texts are in the game folder and in the AIR client; en_US always.</summary>
+    /// <summary>
+    /// The languages whose texts are in the game folder and in the AIR client, en_US always; and those whose texts come in a pack
+    /// (<see cref="LanguagePacks.CarriesTexts"/>), with its size while it is not on the PC.
+    /// </summary>
     internal static IReadOnlyList<Choice> Offered(string gameDirectory, string airRoot) => All
-        .Where(choice => choice.Locale == DefaultLocale || (File.Exists(Path.Combine(gameDirectory, "DATA", "Menu", $"fontconfig_{choice.Locale}.txt")) &&
-            new[] { "App", "Game" }.All(part => File.Exists(Path.Combine(airRoot, "assets", "locale", part, $"resources-{choice.Locale}.swf")))))
+        .Select(choice => LanguagePacks.CarriesTexts(choice.Locale)
+            ? LanguagePacks.AirFolder(gameDirectory, choice.Locale) is not null ? choice
+                : LanguagePacks.Pins.TryGetValue(choice.Locale, out var pin) ? choice with { DownloadBytes = pin.Size } : null
+            : choice.Locale == DefaultLocale || (File.Exists(Path.Combine(gameDirectory, "DATA", "Menu", $"fontconfig_{choice.Locale}.txt")) &&
+                new[] { "App", "Game" }.All(part => File.Exists(Path.Combine(airRoot, "assets", "locale", part, $"resources-{choice.Locale}.swf")))) ? choice : null)
+        .OfType<Choice>()
         .ToList();
 
-    /// <summary>How the start fetches voices that are not there: the game folder and the language; true when the project is on the PC after it.</summary>
+    /// <summary>How the start fetches a pack that is not there: the game folder and the language; true when the project is on the PC after it.</summary>
     internal static Func<string, Choice, bool>? Fetch { get; set; }
 
     /// <summary>The offered language the game is set to (Locale.cfg, then game.cfg), else en_US.</summary>
@@ -108,6 +118,23 @@ internal static class GameLanguage
         var before = new Selection(current, GameVoices.Current(gameDirectory, voicesOffered));
         var answer = offered.Count > 1 && ask is not null ? ask(offered, voicesOffered, before) ?? before : before;
         var picked = answer.Text;
+        if (picked.DownloadBytes > 0)
+        {
+            var fetched = Fetch is not null && Fetch(gameDirectory, picked);
+            if (!fetched) picked = current.DownloadBytes > 0 ? All[0] : current;
+            write($"language: the pack of {answer.Text.Locale} {(fetched ? "was downloaded" : $"could not be downloaded; the start is in {picked.Locale}")}");
+        }
+        // The Chinese packs bring AIR's files: they go into the AIR copy at each start, as that copy is made again when its source changes.
+        try
+        {
+            var placed = LanguagePacks.DeployAir(gameDirectory, airRoot, picked.Locale);
+            if (placed > 0) write($"language: {placed} AIR files of {picked.Locale} placed");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            write($"language: the AIR files of {picked.Locale} could not be placed ({exception.GetType().Name}); the start is in {DefaultLocale}");
+            picked = All[0];
+        }
         try { Write(gameDirectory, picked.Locale); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { write($"language: the game's Locale.cfg is not set to {picked.Locale} ({exception.GetType().Name}); the game starts as it is"); }

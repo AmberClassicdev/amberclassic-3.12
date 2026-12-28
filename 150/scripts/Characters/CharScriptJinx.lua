@@ -101,3 +101,16 @@ CharOnDisconnectBuildingBlocks = {
       OverrideCastPosition = false, SlotNumber = 6, SlotType = InventorySlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
       FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
 }
+-- Mafia Jinx dances to "Get Jinxed": the client's CharScriptJinx and JinxDanceSfx preload the music's effect, and unlike the other sounds
+-- of her emotes no animation names it, so the server starts it. No replay shows it (no Mafia Jinx dances in ours).
+CharOnEmoteBuildingBlocks = {
+  { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "JinxDanceSfx", ResetDuration = 0 } },
+  { Function = BBIf, Params = { Src1Var = "EmoteId", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+    { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "JinxDanceSfx",
+          BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+          Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.1, CanMitigateDuration = false, IsHiddenOnClient = true } },
+    } },
+  } },
+}

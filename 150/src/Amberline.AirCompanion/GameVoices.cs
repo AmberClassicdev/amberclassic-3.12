@@ -21,10 +21,14 @@ internal static class GameVoices
     /// </summary>
     internal static IReadOnlyList<GameLanguage.Choice> Offered(string gameDirectory) => GameLanguage.All
         .Where(choice => LanguageOf(choice.Locale) == choice.Locale)
-        .Select(choice => choice.Locale == GameLanguage.DefaultLocale || GameLanguagePack.FindNewestRelease(gameDirectory, choice.Locale) is not null ? choice
+        .Select(choice => choice.Locale == GameLanguage.DefaultLocale || Installed(gameDirectory, choice.Locale) ? choice
             : LanguagePacks.Pins.TryGetValue(choice.Locale, out var pin) ? choice with { DownloadBytes = pin.Size } : null)
         .OfType<GameLanguage.Choice>()
         .ToList();
+
+    /// <summary>Whether the language's project is on the PC, whole: a Chinese one without its AIR files is fetched again.</summary>
+    private static bool Installed(string gameDirectory, string locale) => LanguagePacks.CarriesTexts(locale)
+        ? LanguagePacks.AirFolder(gameDirectory, locale) is not null : GameLanguagePack.FindNewestRelease(gameDirectory, locale) is not null;
 
     /// <summary>The language of the voices that go with a text: its own, en_US for the two other Englishes.</summary>
     internal static string LanguageOf(string text) => text is "en_AU" or "en_GB" ? GameLanguage.DefaultLocale : text;

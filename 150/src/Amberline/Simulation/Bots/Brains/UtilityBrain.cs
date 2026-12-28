@@ -24,7 +24,7 @@ public sealed partial class UtilityBrain : IBrain
     // Spell::Enums::TargetingType and SpellFlags.
     private const int Self = 0, Unit = 1, Area = 2, Cone = 3, SelfAoe = 4, UnitOrLocation = 5, Location = 6, Direction = 7, DragLine = 8,
         OffsetAoe = 9;
-    private const int AffectEnemies = 0x400, AffectFriends = 0x800, AffectNeutral = 0x4000, AffectMinions = 0x8000, AffectHeroes = 0x10000;
+    private const int AffectEnemies = 0x400, AffectFriends = 0x800, AffectNeutral = 0x4000, AffectMinions = 0x8000, AffectHeroes = 0x10000, IgnoreLaneMinion = 0x40000000;
     private const int Ultimate = 3;
 
     // Sundial's constants (brain_utility.cpp, brain_sr.hpp), Summoner's Rift fight policy.
@@ -75,6 +75,8 @@ public sealed partial class UtilityBrain : IBrain
     {
         "EzrealTrueshotBarrage", "LuxMaliceCannon", "EnchantedCrystalArrow", "KogMawVoidOoze", "CaitlynPiltoverPeacemaker",
         "NocturneDuskbringer", "OlafAxeThrowCast", "EzrealEssenceFlux",
+        // 3.12. Shyvana's Flame Breath goes through since V3.9.
+        "AatroxE", "LissandraQ", "LissandraE", "NamiR", "ZedShuriken", "JinxRWrapper", "SejuaniGlacialPrisonStart", "ShyvanaFireball",
     };
     private static readonly HashSet<string> Passives = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -859,6 +861,7 @@ public sealed partial class UtilityBrain : IBrain
     {
         var me = o.Self.Unit;
         if (me.Dead || o.Self.Casting) return;
+        if (Stance312(o, acts)) return;
         // Glacial Storm is turned on by CastSpells (a ground cast) and off here: no enemy champion within 1100 for 2 s, or under 10% mana.
         foreach (var storm in o.Self.Spells)
         {
@@ -1139,11 +1142,13 @@ public sealed partial class UtilityBrain : IBrain
             Task = "channel";
             return;
         }
+        if (Second312(o, acts)) return;
         if (LastStand(o, acts)) return;
         if (Rage(o, acts)) return;
         if (!Untouchable(o) && EscapeCast(o, acts)) return;
         if (SpellShieldUp(o, acts)) return;
         if (GlobalUltimate(o, acts)) return;
+        if (Rocket(o, acts)) return;
         if (Interrupt(o, acts)) return;
         if (Mantra(o, acts)) return;
         if (GiveMana(o, acts)) return;
@@ -1598,9 +1603,10 @@ public sealed partial class UtilityBrain : IBrain
             if (o.Jungler && sp[1].Name == BoxSpell && sp[1].Rank == 0) order = [1, .. order.Where(s => s != 1)];
             // 1.0.0.150: the order the jungle's players learnt them in, and the one they raised them in.
             var habit = Habit(o);
-            foreach (var s in habit?.First ?? order)
+            var taught = habit is null && SkillOrders.TryGetValue(o.Self.Champion, out var known) ? known : null;
+            foreach (var s in habit?.First ?? taught?.First ?? order)
                 if (slot is null && sp[s].Rank == 0 && sp[s].Upgradeable && !_upgradeRefused[s]) slot = s;
-            order = habit?.Raised ?? order;
+            order = habit?.Raised ?? taught?.Raised ?? order;
             foreach (var s in order)
                 if (slot is null && sp[s].Upgradeable && !_upgradeRefused[s]) slot = s;
         }
@@ -3682,6 +3688,11 @@ public sealed partial class UtilityBrain : IBrain
                 if (fierce) return true;
                 continue;
             }
+            if (Kit312(o, s, slot, focusTarget, monster, chaser, escaping, acts) is bool played)
+            {
+                if (played) return true;
+                continue;
+            }
             if (!s.Ready || s.Rank == 0 || s.Targeting < 0 || Passives.Contains(s.Name) || Toggles(s.Name, out _) || s.Name == TurretSpell ||
                 s.Name == CougarSpell || LastStands.Contains(s.Name) || s.Name == "KarmaMantra" ||
                 // Amber Classic (owner, 18 December 2026): Sivir's Spell Shield only against a spell about to hit her (SpellShieldUp).
@@ -3902,6 +3913,7 @@ public sealed partial class UtilityBrain : IBrain
                 Distance(chosen.Point, focusTarget.Position) < 500.0 && chosen.Point != me.Position)
             {
                 var off = AimSlop(chosen.Point);
+                if (s.Targeting is Area or Location) off = InRange(s, me.Position, off);
                 var (dx, dz) = (off.X - chosen.Point.X, off.Z - chosen.Point.Z);
                 if (dx != 0.0 || dz != 0.0) chosen = chosen with { Point = off, End = new Position2(chosen.End.X + dx, chosen.End.Z + dz) };
             }
@@ -4047,6 +4059,7 @@ public sealed partial class UtilityBrain : IBrain
             else if (UnitDashes.TryGetValue(s.Name, out var onto) && EscapeUnit(o, s, onto, chaser) is { } hop)
                 act = BrainAction.Cast(s.Slot, hop.Position, hop.Id);
             else if (Traps.Contains(s.Name)) act = BrainAction.Cast(s.Slot, me.Position);
+            act ??= Escape312(o, s, chaser);
             if (act is not BrainAction chosen) continue;
             acts.Add(chosen);
             _slotTried[s.Slot] = o.Time;
@@ -4369,7 +4382,7 @@ public sealed partial class UtilityBrain : IBrain
 
     private static readonly Dictionary<string, Onto> UnitDashes = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["ShadowStep"] = Onto.Any, ["JaxLeapStrike"] = Onto.Any, ["BlindMonkWOne"] = Onto.Ally, ["IreliaGatotsu"] = Onto.Enemy,
+        ["ShadowStep"] = Onto.Any, ["KatarinaE"] = Onto.Any, ["JaxLeapStrike"] = Onto.Any, ["BlindMonkWOne"] = Onto.Ally, ["IreliaGatotsu"] = Onto.Enemy,
     };
 
     /// <summary>The unit in the dash's range that takes it furthest toward its fountain (300 at least), away from the chaser (400).</summary>
@@ -4582,7 +4595,7 @@ public sealed partial class UtilityBrain : IBrain
                     : d <= area + target.Radius ? BrainAction.Cast(s.Slot, me.Position, me.Id) : null;
             case Unit:
                 // Amber Classic (game 584: Pantheon's Aegis leap never cast): a unit spell whose data names no side is for enemies.
-                if ((enemies || (!friends && !helps)) && target.Targetable && d <= range + target.Radius) return BrainAction.Cast(s.Slot, target.Position, target.Id);
+                if ((enemies || (!friends && !helps)) && target.Targetable && Takes(s, target) && d <= range + target.Radius) return BrainAction.Cast(s.Slot, target.Position, target.Id);
                 if (friends && !enemies && me.HealthFraction < 0.7 && !NoSelf.Contains(s.Name)) return BrainAction.Cast(s.Slot, me.Position, me.Id);
                 // Amber Classic (spells audit, 18 December 2026: Nunu's Blood Boil and Mordekaiser's Creeping Death were never cast): a
                 // friends-only spell that neither heals nor shields is a fight buff: in a trade or an all-in, on the allied champion within its
@@ -4637,6 +4650,14 @@ public sealed partial class UtilityBrain : IBrain
                 var reach = Distance(me.Position, aim);
                 // 1.0.0.150 (22 December 2026): a line missile strikes as its head passes the unit's centre, and nothing past its range.
                 if (reach > range + (s.Targeting is Area or Location ? s.Radius : leads && s.LineWidth > 0.0 ? 0.0 : target.Radius)) return null;
+                // 3.12: the server walks a caster out of range to the edge of it on the straight line, and holds it there for four seconds when
+                // that spot is in a wall (Trundle's Frozen Domain at the wolves, 860 away: he stood there ten minutes, casting it again and again).
+                // A camp's monster is walked up to; at a champion the area goes to the edge of the range, which still catches it.
+                if (s.Targeting is Area or Location && reach > range)
+                {
+                    if (target.Kind == UnitKind.Monster) return null;
+                    aim = InRange(s, me.Position, aim);
+                }
                 if (s.Targeting is Cone or Direction or UnitOrLocation && s.LineWidth > 0.0 && leads && !Pierces.Contains(s.Name) &&
                     Blocked(o, me.Position, aim, s.LineWidth))
                     return null;
@@ -4686,6 +4707,21 @@ public sealed partial class UtilityBrain : IBrain
                 return null;
         }
     }
+
+    /// <summary>The point itself, or the farthest one toward it the spell reaches without a step.</summary>
+    private static Position2 InRange(SpellView s, Position2 from, Position2 point) =>
+        Distance(from, point) > EffectiveRange(s) ? Toward(from, point, Math.Max(0.0, EffectiveRange(s) - 3.0)) : point;
+
+    /// <summary>
+    /// 3.12: whether a unit spell may be cast at this unit by the kinds its data names (BbSpellTargeting.RejectTarget): Nasus's Wither takes
+    /// champions only, and Rammus's Puncturing Taunt "can no longer target minions" (V3.7), a camp's monsters apart.
+    /// </summary>
+    private static bool Takes(SpellView s, UnitView target) => target.Kind switch
+    {
+        UnitKind.Monster => (s.Flags & (AffectMinions | AffectNeutral)) == (AffectMinions | AffectNeutral),
+        UnitKind.Minion => (s.Flags & AffectMinions) != 0 && (s.Flags & IgnoreLaneMinion) == 0,
+        _ => true,
+    };
 
     private const double DragReach = 600.0, DissonanceRadius = 225.0, ShockwaveRadius = 375.0, ReviveBelow = 0.25;
 

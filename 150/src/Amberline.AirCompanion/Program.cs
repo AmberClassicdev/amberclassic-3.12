@@ -264,10 +264,12 @@ public static class Program
         try
         {
             var texts = GameLanguagePack.ResolveLocale(directory);
-            // 3.12 line: the language projects hold the voices alone. The voices' own language (GameVoices) or the texts' one, and always en_US's, which
+            // 3.12 line: the language projects hold the voices alone, but for the Chinese ones. The voices' own language (GameVoices) or the texts' one, and always en_US's, which
             // the game falls back to (the other Englishes have no files of their own, and the others' voices may not be on the PC).
             write(GameLanguagePack.Ensure(directory, GameLanguagePack.DefaultLocale).ToString());
             var voices = GameVoices.Read(directory) ?? texts;
+            // The Chinese texts are in their project, with the voices: they are deployed whatever the voices are.
+            if (LanguagePacks.CarriesTexts(texts) && !voices.Equals(texts, StringComparison.OrdinalIgnoreCase)) write("texts: " + GameLanguagePack.Ensure(directory, texts));
             if (!voices.Equals(GameLanguagePack.DefaultLocale, StringComparison.OrdinalIgnoreCase) && GameLanguagePack.FindNewestRelease(directory, voices) is not null)
                 write("voices: " + GameLanguagePack.Ensure(directory, voices));
         }

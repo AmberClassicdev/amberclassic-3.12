@@ -56,6 +56,10 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     private readonly Dictionary<long, (long At, LeagueEnetPeerStats Stats)> _peerSamples = new();
     private const int PeerHealthSeconds = 10;
     private readonly Dictionary<long, PeerLossWindow> _peerLoss = new();
+    // Every packet, for the packets.by-type line; and per connection what was handed to ENet and read from it since its last connection.health line.
+    private readonly PacketCounters _packetCounters = new();
+    private readonly Dictionary<long, PeerTraffic> _traffic = new();
+    private long _packetCountersSince;
     private readonly Dictionary<long, ReplicationObserver> _observers = new();
     private readonly Dictionary<long, long> _authenticationDeadlines = new();
     /// <summary>How many packets the server may fail on before their connection is closed (<see cref="ContainPacketFault"/>).</summary>
@@ -339,6 +343,8 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     {
         if (_log is null) return;
         var now = _monotonicTimestamp();
+        if (_packetCountersSince == 0) _packetCountersSince = now;
+        else if (now - _packetCountersSince >= PeerHealthSeconds * Stopwatch.Frequency) LogPacketCounters(now);
         foreach (var (connectionId, peer) in _peers)
         {
             if (!peer.IsUsable || _peerSamples.TryGetValue(connectionId, out var previous) &&
@@ -347,12 +353,12 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             try { stats = peer.Stats; }
             catch (InvalidOperationException) { continue; /* A retired peer uses its last sample. */ }
             _peerSamples[connectionId] = (now, stats);
-            LogPeerHealth(connectionId, now, peer.ReliableQueued, stats);
+            LogPeerHealth(connectionId, now, peer.ReliableQueued, stats, peer.Echoes, peer.CommandsLost);
         }
     }
 
     // One connection.health line per seated client every 10 s: the server-to-client half of what the client's own netlog shows.
-    private void LogPeerHealth(long connectionId, long now, long reliableQueued, LeagueEnetPeerStats stats)
+    private void LogPeerHealth(long connectionId, long now, long reliableQueued, LeagueEnetPeerStats stats, uint echoes, uint commandsLost)
     {
         if (!_peerLoss.TryGetValue(connectionId, out var window))
         {
@@ -361,6 +367,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         }
         window.Sample(reliableQueued, stats.PacketsSent, stats.PacketsLost);
         if (now - window.Since < PeerHealthSeconds * Stopwatch.Frequency) return;
+        _traffic.Remove(connectionId, out var traffic);
         if (_runtime.Session.Participant(connectionId) is { } participant)
             _log!.Write("NET", "INFO", "connection.health", new Dictionary<string, object?>
             {
@@ -368,10 +375,49 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
                 ["game_time"] = _runtime.Session.HudTime,
                 ["wall_s"] = Math.Round((now - window.Since) / (double)Stopwatch.Frequency, 2),
                 ["reliable_queued"] = window.ReliableQueued, ["reliable_resent"] = window.Lost, ["commands_sent"] = window.Sent,
+                // Datagrams sent twice since the connection opened: above 0, this client loses packets (LeagueEnetPeer.Echoes).
+                ["echoes_total"] = echoes,
+                // Since the connection opened, what was really lost: reliable_resent also counts what the client received and answered late.
+                ["reliable_lost_total"] = commandsLost,
+                // Packets and their bytes, without ENet's headers, acknowledgements, resends and second datagrams.
+                ["packets_out"] = traffic?.PacketsOut ?? 0, ["bytes_out"] = traffic?.BytesOut ?? 0,
+                ["packets_in"] = traffic?.PacketsIn ?? 0, ["bytes_in"] = traffic?.BytesIn ?? 0,
                 ["rtt_ms"] = stats.RoundTripTimeMs, ["rtt_variance_ms"] = stats.RoundTripTimeVarianceMs,
                 ["waiting_data_bytes"] = (ulong)stats.WaitingDataBytes,
             });
         window.Restart(now);
+    }
+
+    // One packets.by-type line for the match every 10 s: every packet of every client, by type (PacketCounters).
+    private void LogPacketCounters(long now)
+    {
+        var (sent, received) = _packetCounters.Take();
+        if (sent.Count + received.Count != 0)
+            _log!.Write("NET", "INFO", "packets.by-type", new Dictionary<string, object?>
+            {
+                ["game_time"] = _runtime.Session.HudTime,
+                ["wall_s"] = Math.Round((now - _packetCountersSince) / (double)Stopwatch.Frequency, 2),
+                ["out"] = sent, ["in"] = received,
+            });
+        _packetCountersSince = now;
+    }
+
+    private sealed class PeerTraffic
+    {
+        public long PacketsOut, BytesOut, PacketsIn, BytesIn;
+    }
+
+    private PeerTraffic TrafficOf(long connectionId) =>
+        _traffic.TryGetValue(connectionId, out var traffic) ? traffic : _traffic[connectionId] = new PeerTraffic();
+
+    /// <summary>The one place a packet is handed to ENet, as it leaves: encrypted, and in a batch or alone.</summary>
+    private bool TrySendCounted(LeagueEnetPeer peer, byte channel, byte[] wire, LeagueEnetPacketFlags flags)
+    {
+        if (!peer.TrySend(channel, wire, flags)) return false;
+        var traffic = TrafficOf(peer.ConnectionId);
+        traffic.PacketsOut++;
+        traffic.BytesOut += wire.Length;
+        return true;
     }
 
     private void LogDisconnect(long connectionId, string reason, uint? eventData)
@@ -414,6 +460,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         _lastReceiveAt.Remove(connectionId);
         _peerSamples.Remove(connectionId);
         _peerLoss.Remove(connectionId);
+        _traffic.Remove(connectionId);
         _authenticationDeadlines.Remove(connectionId);
         _packetFaults.Remove(connectionId);
         Send(DetachSeat(_runtime, connectionId));
@@ -504,6 +551,10 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         var plain = Patch312Wire.FromClient((byte)@event.Channel,
             @event.Channel == 1 && @event.Payload.Length >= LegacyBlowfishCipher.BlockSize
                 ? _runtime.Session.CipherOfConnection(receivePeer.ConnectionId).Decrypt(@event.Payload) : @event.Payload);
+        if (plain.Length != 0) _packetCounters.Count(sent: false, @event.Channel, plain[0], @event.Payload.Length);
+        var received = TrafficOf(receivePeer.ConnectionId);
+        received.PacketsIn++;
+        received.BytesIn += @event.Payload.Length;
         if (@event.Channel == 1 && plain.Length != 0 && plain[0] == ClientReplicationStore.WaypointAccOpcode)
             _runtime.Session.Participant(receivePeer.ConnectionId)?.View.Store.ConfirmTeleports(plain);
         if (@event.Channel == 1 && plain.Length >= 5 && plain[0] == 0x95 &&
@@ -576,7 +627,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     /// A seat that did not finish loading within the session's limit starts the match detached. An attached peer
     /// is disconnected, which ends a client still in its loading screen (the stock client terminates when it is
     /// disconnected while loading); the player returns through the ordinary reconnect path. The retail
-    /// announcement "was disconnected due to loading time out!" cannot be raised: no client code path reads it.
+    /// announcement "[client text]" cannot be raised: no client code path reads it.
     /// </summary>
     private void DropLoadingTimeouts()
     {
@@ -693,6 +744,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         if (_disposed) return;
         foreach (var connectionId in _peers.Keys)
             LogDisconnect(connectionId, "network-disposed", null);
+        if (_log is not null && _packetCountersSince != 0) LogPacketCounters(_monotonicTimestamp());
         foreach (var peer in _peers.Values
                      .Where(peer => _authenticationDeadlines.ContainsKey(peer.ConnectionId))
                      .ToArray())
@@ -709,6 +761,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         _lastReceiveAt.Clear();
         _peerSamples.Clear();
         _peerLoss.Clear();
+        _traffic.Clear();
         _authenticationDeadlines.Clear();
         FlushAuthenticationOutcomeSummaries(_monotonicTimestamp(), force: true);
         if (_ownsHost) _host.Dispose();
@@ -912,7 +965,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         var packets = Patch150Batch.Build(held.Packets);
         held.Packets.Clear();
         foreach (var packet in packets)
-            held.Peer.TrySend(LeagueProtocolConstants.CombatChannel, Encrypted(connectionId, packet), LeagueEnetPacketFlags.Reliable);
+            TrySendCounted(held.Peer, LeagueProtocolConstants.CombatChannel, Encrypted(connectionId, packet), LeagueEnetPacketFlags.Reliable);
     }
 
     /// <summary>Every connection's held channel-3 packets, before the native flush.</summary>
@@ -959,6 +1012,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             {
                 if (!_batches.TryGetValue(peer.ConnectionId, out var held)) _batches[peer.ConnectionId] = held = (peer, new List<byte[]>());
                 held.Packets.Add(plaintext);
+                _packetCounters.Count(sent: true, packet.Channel, packet.Plaintext.Span[0], plaintext.Length);
                 TryEnqueueObserved(packet, peer.ConnectionId, static () => true);
                 return;
             }
@@ -979,6 +1033,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         }
         // Patch 150: a packet the 150 client does not have (Patch150Wire) is not sent.
         if (wire.Length == 0 && packet.Plaintext.Length != 0) return;
+        if (packet.Plaintext.Length != 0) _packetCounters.Count(sent: true, packet.Channel, packet.Plaintext.Span[0], wire.Length);
         if (_log is not null && packet.Channel != 0 && _log.Admit("PKT", "DEBUG"))
         {
             try
@@ -1024,7 +1079,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             }
         }
         TryEnqueueObserved(packet, peer.ConnectionId,
-            () => peer.TrySend(packet.Channel, wire, flags));
+            () => TrySendCounted(peer, packet.Channel, wire, flags));
     }
 
     /// <summary>Records the real queue result; this does not acknowledge native receipt.</summary>

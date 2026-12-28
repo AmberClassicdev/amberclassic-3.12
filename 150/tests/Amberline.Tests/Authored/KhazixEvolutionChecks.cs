@@ -95,7 +95,8 @@ public static class KhazixEvolutionChecks
         match.Advance(2.5);
         TestAssert.Near(7900, match.Hero.Position.X, 30, "he lands 900 away");
         TestAssert.True(match.Hero.SpellCooldowns[2] > 5, "Leap is on cooldown");
-        match.Foe.Position = new Position2(7950, 7000);
+        // Beside him on open ground: (7950, 7000) is blocked, and only the server's fallback mover puts a standing unit back on floor.
+        match.Foe.Position = new Position2(7800, 7000);
         match.Foe.Health = 1;
         match.Advance(0.5);
         var validation = match.CanCast(0, match.Foe);

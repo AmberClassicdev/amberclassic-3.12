@@ -3,6 +3,8 @@
 -- for Blight Crystal Varus (skin 1, the only other skin of the 1.0.0.150 character file. Choice: nothing names the skin of "_amber").
 -- The arrow stays as long as the volley's ground: Riot's server removed it 4.1 s after it landed (4 896 of 4 898 in the 1.0.0.151 and 152
 -- replays), so it is held by a buff of this script's own name on its marker.
+-- Riot sends each arrow as a cast answer (137 volleys of 137 in the 3.11 to 3.13 replays).
+ChildCastAnswer312 = 1
 SpellOnMissileEndBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
       OwnerVar = "Owner", Function = GetSlotSpellLevel } },

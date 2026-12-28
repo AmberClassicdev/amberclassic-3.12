@@ -756,7 +756,9 @@ internal sealed partial class ProductionGameplayDispatcher
         hero.LastAttackStopPoint = null;
         InterruptHeroWindup(hero, "stop-order");
         if (!replicate || !_effects.IsReferenceReady(hero)) return;
-        _effects.SendStopAttack(hero);
+        // 3.12: no stop packet while a spell is charged: the client lets go of the charge on it and never sends the release. Riot's 3.11 and 3.12 servers
+        // sent none inside 540 charges of Vi and Varus; 20 one-point paths came inside, and the charge went on to its release.
+        if (!_spells.HoldsCharge(hero)) _effects.SendStopAttack(hero);
         // The stop is a one-point path, which the client installs on receipt (the client's path-follow routine): the hero is stopped and
         // seated on its lattice anchor at once (MovementSystem.InstallStop), not at its next frame's stop arrival.
         SendHeroWaypoints(hero, _movement.InstallStop(hero), "hero-stop");

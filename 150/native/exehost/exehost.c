@@ -1,11 +1,7 @@
 /*
  * Runs the stock client's own movement code from the player's League of Legends.exe: production since batch 608 (op 11, the
  * persistent mirrors); batches 596-606 added the grid path search, the planner and the update as DIAGNOSTICS against the C# port.
- * Batch 768: the 1.0.0.132 executable (master is the 132 line; the 126 addresses live on branch 126). Every 132 address below was
- * matched to its 126 one by the function body: the 126 and 132 routines this file calls, and everything they call, are
- * the same instructions with the same field offsets (only the addresses and the assert line numbers differ), and each global is
- * the operand of the matching instruction. The grid line of sight under the smoothing inlines its two
- * clamped cell lookups with the same clamps.
+ * This is the 3.12 line: the addresses are those of the 3.12.0.258 executable (see ExeSha256 below).
  *
  * The EXE file is only read. Its bytes are copied into this process's memory (the sections at their virtual addresses,
  * base relocations applied when the preferred base is taken, the import table filled with this file's own functions),
@@ -28,51 +24,52 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The 1.0.0.150 line's executable (League of Legends.exe, 1.0.0.150, lol_game_client release 0.0.0.133, 9,725,800 bytes). It is also the pin
- * that host/tools/build-server.ps1 and the setup guide check a game folder against.
+/* The 3.12 line's executable (League of Legends.exe, 3.12.0.258, 16,367,968 bytes).
  *
- * 150 port: every address below was matched in this executable from its 1.0.0.132 one (in brackets) by the function body, its callers,
+ * 3.12 port: every address below was matched in this executable from its 1.0.0.150 one (in brackets) by the function body, its callers,
  * the strings it logs and the globals it touches. What changed between the two builds, besides the addresses:
- * - the grid path builder takes the grid in EAX and 9 stack arguments (the 132 one took ESI and 11: the constant 0.0 and -1.0 are gone);
- * - the add-actor routine takes the nav mesh in EDX (132: on the stack); the smooth-path routine takes the path in EAX and the actor on
- *   the stack (132: stdcall with both);
- * - the grid's header is aligned: min at +4 and max at +0x10 (132: +3 and +0xf), and a version 3 file's minor version goes to +0;
- * - the path stamp reads a float at +4 of the clock object (132: its virtual slot 4);
- * - the actor's stopwatches are objects {vtable, stamp} (132: bare stamps), and its fields moved (A_* below).
+ * - the compiler (Visual C++ 2012) keeps the standard conventions: the methods are thiscall (ECX) with their arguments on the stack,
+ *   where the 150 build passed some in EAX, EDX or ESI; the C runtime is MSVCR110;
+ * - the grid's header is packed again: min at +3 and max at +0xf (150: +4 and +0x10); its region table is a separate allocation, and the
+ *   grid object itself is 0x15c bytes;
+ * - the actor's position follows its flag byte unaligned, and most of its fields moved (A_* below);
+ * - the interfaces the update calls have one more virtual slot in front: the owner hook and the notifications are slot 3 (150: slot 2);
+ * - the float-to-int conversions are inlined SSE2, so the C runtime's SSE2 probe is not read any more.
+ *
+ * The collision settings are the game's: the 3.12 client reads DATA/CFG/defaults/NSEAI.cfg over the executable's own defaults. Read in
+ * the memory of a running 3.12.0.258 client: all twelve values are the file's. The 1.0.0.150 host kept the defaults (MovementSettings.cs).
  */
 static const uint8_t ExeSha256[32] = {
-    0x0f, 0x83, 0x0c, 0x64, 0x38, 0xf2, 0x42, 0x70, 0xfd, 0xfa, 0xea, 0x97, 0x02, 0xd2, 0x0e, 0x66,
-    0x92, 0xfc, 0x7a, 0xfe, 0xe9, 0x4b, 0xa0, 0x48, 0xad, 0x26, 0x4a, 0x2c, 0x2e, 0x3b, 0xa1, 0xf0};
+    0x18, 0x52, 0x38, 0x52, 0xf7, 0x2a, 0x4d, 0xb4, 0x3a, 0x50, 0xe2, 0xb7, 0xb9, 0xbd, 0xd1, 0x76,
+    0x1d, 0xe3, 0xb1, 0x68, 0x30, 0xc3, 0xaf, 0xc9, 0x22, 0xce, 0x54, 0x73, 0xcf, 0x94, 0xfd, 0x6a};
 
-/* 1.0.0.150 addresses; the 1.0.0.132 one of each is in brackets. */
+/* 3.12.0.258 addresses; the 1.0.0.150 one of each is in brackets. */
 #define PREFERRED_BASE 0x400000u
-#define FN_BUILD_NAV_GRID_PATH 0x8e6c10u /* [0x76a240] the grid path builder: EAX = grid, 9 stack arguments, ret 0x24 */
-#define FN_SET_MIN_MAX_POS 0x8e2930u     /* [0x766780] the lattice setter: cdecl, min xyz and max xyz (the path lattice) */
-#define VAR_SSE2_AVAILABLE 0xaf4e618u    /* [0xaed55f8] the C runtime start-up's SSE2 probe; the float-to-int helper reads it */
-#define VAR_CLOCK 0xe71dbcu              /* [0xd76824] the clock object; the path builder stamps the path with its float at +4 */
-#define VAR_CONSTRUCTOR_COPY 0xab8ac8u   /* [0x9de0fc] the value (3.0) the grid constructor copies to the G_HW field */
-#define VAR_LOAD_MAP_OWNER 0x2f2b460u    /* [0x2e22fc4] the map loader stores this address at the G_OWNER field */
+#define FN_BUILD_NAV_GRID_PATH 0x9301c0u /* [0x8e6c10] the grid path builder: thiscall (grid), 13 stack arguments of which 4 are unused */
+#define FN_SET_MIN_MAX_POS 0x934180u     /* [0x8e2930] the lattice setter: cdecl, min xyz and max xyz (the path lattice) */
+#define VAR_CLOCK 0x148427cu             /* [0xe71dbc] the clock object; the path builder stamps the path with its float at +4 */
+#define VAR_LOAD_MAP_OWNER 0x2e3f100u    /* [0x2f2b460] the map loader stores this address at the G_OWNER field */
 
-/* grid fields (set by the grid constructor and the binary loader). */
-#define GRID_SIZE 0x317f90u
-#define G_VERSION 0x0 /* the version 3 file's minor version (u16), which the 150 loader reads over the flags word */
-#define G_MIN 0x4
-#define G_MAX 0x10
+/* grid fields (set by the grid constructor 0x9324e0 and the binary loader 0x9321a0). */
+#define GRID_SIZE 0x15cu
+#define G_VERSION 0x0 /* the version 3 file's minor version (u16), which the loader reads over the flags word */
+#define G_MIN 0x3
+#define G_MAX 0xf
 #define G_CELLS 0x1c
 #define G_HEIGHTS 0x20
 #define G_HEIGHT_HEADER 0x24
 #define G_PARTIAL 0x36
-#define G_REGIONS 0xf4
+#define G_REGIONS 0xe4 /* a pointer to the region table (150: the table itself, inside the grid) */
 #define G_REGIONS_SIZE 0x317e50u
-#define G_HINT 0x317f48
-#define G_HINT_Z 0x317f4a
-#define G_HW 0x317f4c
-#define G_SELF 0x317f50
-#define G_WIDTH 0x317f74
-#define G_HEIGHT 0x317f78
-#define G_CELL_SIZE 0x317f7c
-#define G_HALF 0x317f80
-#define G_OWNER 0x317f84
+#define G_HINT 0xec
+#define G_HINT_Z 0xee
+#define G_HW 0xf0
+#define G_SELF 0xf4
+#define G_WIDTH 0x110
+#define G_HEIGHT 0x114
+#define G_CELL_SIZE 0x118
+#define G_HALF 0x11c
+#define G_OWNER 0x120
 #define CELL_SIZE 0x38
 #define CELL_FLAGS 0x32
 
@@ -122,7 +119,7 @@ static void *__cdecl OperatorNew(size_t size)
 
 static void __cdecl OperatorDelete(void *p) { free(p); }
 
-/* MSVCR80 _CIsqrt: argument and result in ST(0). */
+/* MSVCR110 _CIsqrt: argument and result in ST(0). */
 static __declspec(naked) void CiSqrt(void)
 {
     __asm {
@@ -132,8 +129,7 @@ static __declspec(naked) void CiSqrt(void)
 }
 
 /* The CRT's atexit machinery, which the client's function-local statics call on first use: nothing is kept (the helper never
-   runs the client's exit-time destructors), the pointers are not obfuscated. */
-static void *__cdecl EncodePointer_(void *p) { return p; }
+   runs the client's exit-time destructors). */
 static void __cdecl Lock_(int n) { (void)n; }
 static void *__cdecl DllOnExit(void *f, void *begin, void *end) { (void)begin, (void)end; return f; }
 static void *__cdecl OnExit_(void *f) { return f; }
@@ -141,7 +137,7 @@ static void *__cdecl OnExit_(void *f) { return f; }
 static void *Resolve(const char *dll, const char *name)
 {
     if (_stricmp(dll, "KERNEL32.dll") == 0) return (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), name);
-    if (_stricmp(dll, "MSVCR80.dll") != 0) return NULL;
+    if (_stricmp(dll, "MSVCR110.dll") != 0) return NULL;
     if (!strcmp(name, "??2@YAPAXI@Z") || !strcmp(name, "??_U@YAPAXI@Z")) return (void *)OperatorNew;
     if (!strcmp(name, "??3@YAXPAX@Z") || !strcmp(name, "??_V@YAXPAX@Z")) return (void *)OperatorDelete;
     if (!strcmp(name, "malloc")) return (void *)malloc;
@@ -154,7 +150,6 @@ static void *Resolve(const char *dll, const char *name)
     if (!strcmp(name, "memmove_s")) return (void *)memmove_s;
     if (!strcmp(name, "memcpy_s")) return (void *)memcpy_s;
     if (!strcmp(name, "_CIsqrt")) return (void *)CiSqrt;
-    if (!strcmp(name, "_encode_pointer") || !strcmp(name, "_decode_pointer")) return (void *)EncodePointer_;
     if (!strcmp(name, "_lock") || !strcmp(name, "_unlock")) return (void *)Lock_;
     if (!strcmp(name, "__dllonexit")) return (void *)DllOnExit;
     if (!strcmp(name, "_onexit")) return (void *)OnExit_;
@@ -205,7 +200,7 @@ static int MapImage(const wchar_t *path)
     uint8_t *file = ReadAll(path, &size);
     uint8_t hash[32];
     if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, NULL, 0, file, size, hash, sizeof hash) != 0) Fail("SHA-256 failed", NULL);
-    if (memcmp(hash, ExeSha256, sizeof hash) != 0) Fail("not the 1.0.0.150 League of Legends.exe (SHA-256 differs)", NULL);
+    if (memcmp(hash, ExeSha256, sizeof hash) != 0) Fail("not the 3.12.0.258 League of Legends.exe (SHA-256 differs)", NULL);
     IMAGE_DOS_HEADER *dos = (void *)file;
     IMAGE_NT_HEADERS32 *nt = (void *)(file + dos->e_lfanew);
     imageSize = nt->OptionalHeader.SizeOfImage;
@@ -244,8 +239,7 @@ static int MapImage(const wchar_t *path)
 
 /* ------------------------------------------------------------------ client state */
 
-/* The clock object the path builder stamps the path from: the 150 builder reads its float at +4 (132 called its virtual slot 4, which
-   the 132 helper answered with 0). Stays 0 here too. */
+/* The clock object the path builder stamps the path from (its float at +4). Stays 0 here. */
 static struct { uint32_t unused; float now; uint32_t pad[6]; } clockObject;
 
 typedef void(__cdecl *SetMinMaxPos)(float, float, float, float, float, float);
@@ -257,11 +251,11 @@ static void LoadGrid(const wchar_t *path)
     uint32_t o = 1;
     grid = calloc(1, GRID_SIZE);
     if (!grid) Fail("out of memory", NULL);
-    if (f[0] > 2) memcpy(grid + G_VERSION, f + 1, 2), o += 2; /* version 3 carries a minor version; the 150 loader reads it into +0 */
+    if (f[0] > 2) memcpy(grid + G_VERSION, f + 1, 2), o += 2; /* version 3 carries a minor version; the loader reads it into +0 */
     /* the grid constructor leaves these fields; everything else starts at zero. */
     *(int16_t *)(grid + G_HINT) = 0x7fff;
     *(int16_t *)(grid + G_HINT_Z) = 0x7fff;
-    *(uint32_t *)(grid + G_HW) = *(uint32_t *)Va(VAR_CONSTRUCTOR_COPY);
+    *(float *)(grid + G_HW) = 3.0f;
     *(uint8_t **)(grid + G_SELF) = grid;
     /* the grid's binary loader: the file's fields go into the object as they are. */
     memcpy(grid + G_MIN, f + o, 12), o += 12;
@@ -284,7 +278,9 @@ static void LoadGrid(const wchar_t *path)
     memcpy(heights, f + o, heightBytes), o += heightBytes;
     *(uint8_t **)(grid + G_HEIGHTS) = heights;
     if (o + G_REGIONS_SIZE > size) Fail("the grid file has no region table", NULL);
-    memcpy(grid + G_REGIONS, f + o, G_REGIONS_SIZE);
+    uint8_t *regions = OperatorNew(G_REGIONS_SIZE);
+    memcpy(regions, f + o, G_REGIONS_SIZE);
+    *(uint8_t **)(grid + G_REGIONS) = regions;
     grid[2] = 1;
     for (int32_t i = 0; i < width * height; i++)
         if (*(uint16_t *)(cells + i * CELL_SIZE + CELL_FLAGS) & 0x100) *(uint16_t *)grid |= 2;
@@ -297,11 +293,27 @@ static void LoadGrid(const wchar_t *path)
     free(f);
 }
 
+/* [Collision] of the game's NSEAI.cfg, as the running client holds it (seconds where the file has milliseconds). The three settings that
+ * the file and the executable agree on (MinionMaxCollisionAvoidanceRatio, MaxCollisionAvoidanceDist, TimeBetweenRepathsInMS) and the two
+ * switches are left alone. */
+static void SetCollisionSettings(void)
+{
+    static const struct { uint32_t address; float value; } settings[] = {
+        {0x11a5018u, 5000.0f}, /* MinCollisionAvoidanceDist (default 500) */
+        {0x11a501cu, 0.2f},    /* StuckDelayInMS (0.05) */
+        {0x11a5024u, 0.25f},   /* MinSpeedRatioBeforeStuck (0.2) */
+        {0x11a5028u, 50.0f},   /* ExtraSeparationSpeed (0.1) */
+        {0x11a502cu, 5.0f},    /* MaxAvoidanceRadiusFixedCost (50) */
+        {0x11a5034u, 70.0f},   /* AvoidanceRadiusIncrease (100) */
+        {0x11a5038u, 30.0f},   /* MaxAvoidanceRadiusCost (100) */
+    };
+    for (size_t i = 0; i < sizeof settings / sizeof settings[0]; i++) *(float *)Va(settings[i].address) = settings[i].value;
+}
+
 static void PrepareClientState(void)
 {
-    /* What the C runtime start-up would have stored: SSE2 present (the float-to-int helper then truncates with cvttsd2si). */
-    *(int32_t *)Va(VAR_SSE2_AVAILABLE) = IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE) ? 1 : 0;
     *(void **)Va(VAR_CLOCK) = &clockObject;
+    SetCollisionSettings();
     /* The client runs its game code with the x87 at 24-bit precision (Direct3D 9 sets it at device creation). */
     unsigned int cw;
     _controlfp_s(&cw, _PC_24, _MCW_PC);
@@ -330,47 +342,11 @@ typedef struct
 static uint8_t CallBuildNavGridPath(uint8_t *path, uint32_t hint, int16_t *start, float *startPos, int16_t *goal, float *goalPos,
     uint8_t *ctx, uint8_t *actor, int32_t cap)
 {
-    /* Every local is read before the first push: the compiler may address locals relative to ESP. */
-    uint32_t args[9];
-    args[0] = (uint32_t)(uintptr_t)path;
-    args[1] = (uint32_t)(uintptr_t)&hint; /* a pointer to the packed look-ahead cell (the look-ahead routine returns its out-parameter) */
-    args[2] = (uint32_t)(uintptr_t)start;
-    args[3] = (uint32_t)(uintptr_t)startPos;
-    args[4] = (uint32_t)(uintptr_t)goal;
-    args[5] = (uint32_t)(uintptr_t)goalPos;
-    args[6] = (uint32_t)(uintptr_t)ctx;
-    args[7] = (uint32_t)(uintptr_t)actor;
-    args[8] = (uint32_t)cap;
-    uint32_t *a = args;
-    void *fn = (void *)Va(FN_BUILD_NAV_GRID_PATH);
-    uint8_t *g = grid;
-    uint8_t r;
-    __asm {
-        mov eax, a
-        mov ecx, fn
-        mov edx, g
-        push ebx
-        push esi
-        push edi
-        mov ebx, ecx
-        mov esi, eax
-        push dword ptr [esi + 32]
-        push dword ptr [esi + 28]
-        push dword ptr [esi + 24]
-        push dword ptr [esi + 20]
-        push dword ptr [esi + 16]
-        push dword ptr [esi + 12]
-        push dword ptr [esi + 8]
-        push dword ptr [esi + 4]
-        push dword ptr [esi]
-        mov eax, edx
-        call ebx
-        pop edi
-        pop esi
-        pop ebx
-        mov r, al
-    }
-    return r;
+    typedef uint8_t(__thiscall *BuildNavGridPath)(uint8_t *, uint8_t *, uint32_t *, int16_t *, float *, int16_t *, float *, uint32_t, uint8_t *,
+        uint32_t, uint8_t *, uint32_t, int32_t, uint32_t);
+    /* The look-ahead cell goes as a pointer (the look-ahead routine returns its out-parameter). The four zeros are arguments the routine
+       never reads: the compiler dropped them on both sides, and its own callers push whatever is in ECX. */
+    return ((BuildNavGridPath)Va(FN_BUILD_NAV_GRID_PATH))(grid, path, &hint, start, startPos, goal, goalPos, 0, ctx, 0, actor, 0, cap, 0);
 }
 
 /* ------------------------------------------------------------------ the planner (batch 600)
@@ -378,48 +354,50 @@ static uint8_t CallBuildNavGridPath(uint8_t *path, uint32_t hint, int16_t *start
    The client's build-path routine (then its smooth-path wrapper), as the issue-order routine calls them, on an actor mirror
    of the mover, with every other unit registered in the client's own actor grid (the nav-cell actor lists and the MultiGrid)
    by the client's own add-actor routine. */
-#define FN_BUILD_PATH 0x8f1fe0u       /* [0x7640b0] EAX = actor, stack: path, click; ret 8 */
-#define FN_SMOOTH_PATH 0x8f1140u      /* [0x7638b0] EAX = path, stack: actor; ret 4 (132: stdcall (actor, path)) */
-#define FN_ADD_ACTOR 0x97b560u        /* [0x8cbff0] the cell's add-actor routine: ESI = actor, EDX = nav mesh; ret (132: mesh on the stack) */
-#define FN_CELL_REMOVE 0x97c700u      /* [0x8a9350] the cell's actor list without the actor: ECX = cell, EDX = actor */
-#define FN_MULTIGRID_REMOVE 0x4629f0u /* [0x4f4b10] stdcall (actor) */
-#define FN_MULTIGRID_CTOR 0x45ec90u   /* [0x455010] the multi-grid's static constructor */
-#define VAR_NAV_MESH 0x2f2b460u       /* [0x2e22fc4] the nav mesh: its first field is the TestNavGrid; every actor's A_NAV_MESH points here */
-#define VAR_GAME_CLOCK 0xaf39bfcu     /* [0xaec08ac] the game clock: {float now;...; running flag at +8}; the stopwatches read it */
-#define VAR_STUCK_FUNCTOR 0x2f1bbecu  /* [0x2eb1b04] Loki functors made by the static initializers */
-#define VAR_OCCUPIED_FUNCTOR 0x2f1bbf0u /* [0x2eb1b08] */
-#define VTBL_STUCK_FUNCTOR 0xad8de4u    /* [0xa32228] */
-#define FN_STUCK_CALLBACK 0x8e2e40u     /* [0x76b970] */
-#define VTBL_OCCUPIED_FUNCTOR 0xad8df4u /* [0xa32238] */
-#define FN_OCCUPIED_CALLBACK 0x8e2d80u  /* [0x766ae0] */
-#define VTBL_STOPWATCH 0xb10db4u        /* the actor's stopwatches (A_STOPWATCHES): slot 0 elapsed = clock - stamp, slot 1 restart */
-#define VTBL_REAL_STOPWATCH 0xb10ddcu   /* the stopwatch at A_REAL_STOPWATCH (another clock); the actor constructor sets it */
+#define FN_BUILD_PATH 0x91fd20u       /* [0x8f1fe0] thiscall (actor; path, click) */
+#define FN_SMOOTH_PATH 0x91f890u      /* [0x8f1140] thiscall (actor; path) */
+#define FN_ADD_ACTOR 0x936df0u        /* [0x97b560] the add-actor routine: thiscall (nav mesh; actor) */
+#define FN_CELL_REMOVE 0x933fd0u      /* [0x97c700] the cell's actor list without the actor: thiscall (cell; actor) */
+#define FN_MULTIGRID_REMOVE 0x472ec0u /* [0x4629f0] stdcall (actor) */
+#define FN_MULTIGRID_CTOR 0x46e4f0u   /* [0x45ec90] the multi-grid's static constructor */
+#define VAR_NAV_MESH 0x2e3f100u       /* [0x2f2b460] the nav mesh: its first field is the TestNavGrid; every actor's A_NAV_MESH points here */
+#define VAR_GAME_CLOCK 0x2e73e78u     /* [0xaf39bfc] the game clock: {float now;...; running flag at +8}; the stopwatches read it */
+#define VAR_STUCK_FUNCTOR 0x2e30f54u  /* [0x2f1bbec] Loki functors made by the static initializers (0x474b10, 0x474b60) */
+#define VAR_OCCUPIED_FUNCTOR 0x2e30f58u /* [0x2f1bbf0] */
+#define VTBL_STUCK_FUNCTOR 0xff4308u    /* [0xad8de4] */
+#define FN_STUCK_CALLBACK 0x9326d0u     /* [0x8e2e40] */
+#define VTBL_OCCUPIED_FUNCTOR 0xff42e0u /* [0xad8df4] */
+#define FN_OCCUPIED_CALLBACK 0x932620u  /* [0x8e2d80] */
+#define VTBL_STOPWATCH 0x103866cu       /* [0xb10db4] the actor's stopwatches (A_STOPWATCHES): slot 0 elapsed = clock - stamp, slot 1 restart */
+#define VTBL_REAL_STOPWATCH 0x1038694u  /* [0xb10ddc] the stopwatch at A_REAL_STOPWATCH (another clock); the actor constructor sets it */
 
-/* actor fields the planner and the actor tests read; the 1.0.0.132 offset of each is in brackets (132 packed the position right after
-   the flag byte; 150 aligns it). */
+/* actor fields the planner and the actor tests read (the actor constructor is 0x924610); the 1.0.0.150 offset of each is in brackets. */
 #define ACTOR_SIZE 0x300
-#define A_NAV_MESH 0x58     /* [0x5c] */
+#define A_NAV_MESH 0x58     /* [0x58] */
 #define A_CLEAN 0x60        /* [0x60] the stamp of the stopwatch object at 0x5c */
-#define A_CELL 0x84         /* [0x78] */
-#define A_VEL_X 0x98        /* [0x8c] */
-#define A_VEL_Z 0xa0        /* [0x94] */
-#define A_SPEED 0xa4        /* [0x98] */
-#define A_MOVING 0xa8       /* [0x9c] */
-#define A_END_X 0x10c       /* [0x100] */
-#define A_END_Z 0x114       /* [0x108] */
-#define A_LAST_DT 0x148     /* [0x138] */
-#define A_GHOSTED 0x264     /* [0x254] */
-#define A_GHOST_PROOF 0x265 /* [0x255] */
-#define A_REPATH 0x268      /* [0x258] */
-#define A_RADIUS 0x27c      /* [0x26c] */
-#define A_FLAG 0x2a0        /* [0x290] */
-#define A_POS_X 0x2a4       /* [0x291] */
-#define A_POS_Y 0x2a8       /* [0x295] */
-#define A_POS_Z 0x2ac       /* [0x299] */
-/* 150 only: the four stopwatches {vtable, stamp} (clean, arrival and two the planner and the update do not read here), and the
-   constructor's other stopwatch. */
+#define A_CELL 0x84         /* [0x84] */
+#define A_VEL_X 0x98        /* [0x98] */
+#define A_VEL_Z 0xa0        /* [0xa0] */
+#define A_SPEED 0xa4        /* [0xa4] */
+#define A_MOVING 0xa8       /* [0xa8] */
+#define A_END_X 0x108       /* [0x10c] */
+#define A_END_Z 0x110       /* [0x114] */
+#define A_LAST_DT 0x144     /* [0x148] */
+#define A_GHOSTED 0x260     /* [0x264] */
+#define A_GHOST_PROOF 0x261 /* [0x265] */
+#define A_REPATH 0x264      /* [0x268] */
+#define A_RADIUS 0x274      /* [0x27c] */
+#define A_FLAG 0x294        /* [0x2a0] */
+#define A_POS_X 0x295       /* [0x2a4] not aligned */
+#define A_POS_Y 0x299       /* [0x2a8] */
+#define A_POS_Z 0x29d       /* [0x2ac] */
+/* The four stopwatches {vtable, stamp} (clean, arrival and two the planner and the update do not read here), and the constructor's
+   other stopwatch. */
 static const uint32_t A_STOPWATCHES[4] = {0x5c, 0x64, 0x6c, 0x74};
-#define A_REAL_STOPWATCH 0x13c
+#define A_REAL_STOPWATCH 0x138
+/* The path object (NavigationPath): index at +0, mesh at +4, points vector (begin, last, capacity) at +0x20. */
+#define PATH_BEGIN 0x20
+#define PATH_LAST 0x24
 
 #define MAX_ACTORS 512
 static uint8_t *mirrors[MAX_ACTORS];
@@ -449,98 +427,26 @@ static void InitPlanner(void)
     if (!moverMirror || !mirrors[MAX_ACTORS - 1]) Fail("out of memory", NULL);
 }
 
-static void AddActor(uint8_t *actor)
-{
-    void *fn = (void *)Va(FN_ADD_ACTOR);
-    void *mesh = (void *)Va(VAR_NAV_MESH);
-    __asm {
-        mov eax, mesh
-        mov ecx, fn
-        mov edx, actor
-        push ebx
-        push esi
-        push edi
-        mov esi, edx
-        mov edx, eax
-        call ecx
-        pop edi
-        pop esi
-        pop ebx
-    }
-}
+typedef void(__thiscall *Method1)(void *self, void *argument);
+typedef void(__thiscall *Method2)(void *self, void *first, void *second);
+typedef void(__stdcall *Remove)(uint8_t *actor);
+
+static void AddActor(uint8_t *actor) { ((Method1)Va(FN_ADD_ACTOR))((void *)Va(VAR_NAV_MESH), actor); }
 
 static void RemoveActor(uint8_t *actor)
 {
-    uint32_t cell = *(uint32_t *)(actor + A_CELL);
-    void *cellRemove = (void *)Va(FN_CELL_REMOVE);
-    void *gridRemove = (void *)Va(FN_MULTIGRID_REMOVE);
+    void *cell = *(void **)(actor + A_CELL);
     if (cell)
     {
-        __asm {
-            mov ecx, cell
-            mov edx, actor
-            mov eax, cellRemove
-            push ebx
-            push esi
-            push edi
-            call eax
-            pop edi
-            pop esi
-            pop ebx
-        }
-        *(uint32_t *)(actor + A_CELL) = 0;
+        ((Method1)Va(FN_CELL_REMOVE))(cell, actor);
+        *(void **)(actor + A_CELL) = NULL;
     }
-    __asm {
-        mov eax, actor
-        mov ecx, gridRemove
-        push ebx
-        push esi
-        push edi
-        push eax
-        call ecx
-        pop edi
-        pop esi
-        pop ebx
-    }
+    ((Remove)Va(FN_MULTIGRID_REMOVE))(actor);
 }
 
-static void CallBuildPath(uint8_t *actor, uint8_t *path, float *click)
-{
-    void *fn = (void *)Va(FN_BUILD_PATH);
-    __asm {
-        mov eax, click
-        mov ecx, path
-        mov edx, fn
-        push ebx
-        push esi
-        push edi
-        push eax
-        push ecx
-        mov eax, actor
-        call edx
-        pop edi
-        pop esi
-        pop ebx
-    }
-}
+static void CallBuildPath(uint8_t *actor, uint8_t *path, float *click) { ((Method2)Va(FN_BUILD_PATH))(actor, path, click); }
 
-static void CallSmoothPath(uint8_t *actor, uint8_t *path)
-{
-    void *fn = (void *)Va(FN_SMOOTH_PATH);
-    __asm {
-        mov eax, path
-        mov ecx, actor
-        mov edx, fn
-        push ebx
-        push esi
-        push edi
-        push ecx
-        call edx
-        pop edi
-        pop esi
-        pop ebx
-    }
-}
+static void CallSmoothPath(uint8_t *actor, uint8_t *path) { ((Method1)Va(FN_SMOOTH_PATH))(actor, path); }
 
 #pragma pack(push, 1)
 typedef struct
@@ -561,7 +467,7 @@ typedef struct
 } PlanRequest;
 #pragma pack(pop)
 
-/* The vtables the 150 actor constructor gives its stopwatch objects (the 132 actor held bare stamps). */
+/* The vtables the actor constructor gives its stopwatch objects. */
 static void SetStopwatches(uint8_t *a)
 {
     for (int i = 0; i < 4; i++) *(uint32_t *)(a + A_STOPWATCHES[i]) = (uint32_t)Va(VTBL_STOPWATCH);
@@ -615,11 +521,11 @@ static uint32_t Plan(const PlanRequest *q, const PlanActor *units, float *out, u
     /* A failed BuildNavigationPath (return 0) leaves the path empty. IssueOrder smooths it all the same, which makes a walk from
        the snapped position to the path's zero end point, (1, 1) on Map1's lattice; the server stops the unit instead (the port's
        null), so an empty path is answered as no plan. */
-    if (*(float **)(path + 0x24) != *(float **)(path + 0x28)) CallSmoothPath(moverMirror, path);
+    if (*(float **)(path + PATH_BEGIN) != *(float **)(path + PATH_LAST)) CallSmoothPath(moverMirror, path);
     QueryPerformanceCounter(&t1);
     QueryPerformanceFrequency(&f);
     *planNs = (uint32_t)((t1.QuadPart - t0.QuadPart) * 1000000000LL / f.QuadPart);
-    float *begin = *(float **)(path + 0x24), *end = *(float **)(path + 0x28);
+    float *begin = *(float **)(path + PATH_BEGIN), *end = *(float **)(path + PATH_LAST);
     uint32_t n = begin ? (uint32_t)(end - begin) / 3 : 0;
     if (n > capacity) n = capacity;
     if (n) memcpy(out, begin, n * 12);
@@ -629,22 +535,23 @@ static uint32_t Plan(const PlanRequest *q, const PlanActor *units, float *out, u
 
 /* ------------------------------------------------------------------ the contact solver (batch 602, prototype)
 
-   The client's update routine (stdcall (actor, dt, flag), ret 0xc) on a mirror that carries its own path (the path object: index,
+   The client's update routine (thiscall (actor; dt, flag)) on a mirror that carries its own path (the path object: index,
    end point, points vector) and is registered in the client's actor grid like the other units. The owner
-   interface answers 0 to the per-neighbour hook (virtual slot 2, thiscall with two arguments); the move notification
+   interface answers 0 to the per-neighbour hook (virtual slot 3, thiscall with two arguments); the move notification
    is left empty. */
-#define FN_UPDATE 0x8f2e80u /* [0x765450] stdcall (actor, dt, flag), ret 0xc */
-#define A_PATH 0xac         /* [0xa0] */
-#define A_PATH_END 0xc0     /* [0xb4] */
-#define A_PATH_BEGIN 0xd0   /* [0xc4] */
-#define A_PATH_LAST 0xd4    /* [0xc8] */
-#define A_PATH_CAP 0xd8     /* [0xcc] */
-#define A_ARRIVAL 0x68      /* [0x64] the stamp of the stopwatch object at 0x64 */
-#define A_ATTEMPTS 0x80     /* [0x74] */
-#define A_OWNER_HOOK 0x48   /* [0x4c] */
-#define A_NOTIFY 0x54       /* [0x58] */
-#define A_COLLISIONS 0xe1   /* [0xd5] */
-#define A_PATH_ON 0xa8      /* [0x9c] */
+#define FN_UPDATE 0x923400u /* [0x8f2e80] thiscall (actor; dt, flag), ret 8 */
+#define A_PATH 0xac         /* [0xac] */
+#define A_PATH_END 0xc0     /* [0xc0] */
+#define A_PATH_BEGIN 0xcc   /* [0xd0] */
+#define A_PATH_LAST 0xd0    /* [0xd4] */
+#define A_PATH_CAP 0xd4     /* [0xd8] */
+#define A_ARRIVAL 0x68      /* [0x68] the stamp of the stopwatch object at 0x64 */
+#define A_ATTEMPTS 0x80     /* [0x80] */
+#define A_OWNER_HOOK 0x48   /* [0x48] */
+#define A_NOTIFY 0x54       /* [0x54] */
+#define A_COLLISIONS 0xdd   /* [0xe1] */
+#define A_PATH_ON 0xa8      /* [0xa8] */
+#define SLOT_HOOK 3         /* [2] the owner hook's and the notification's virtual slot */
 
 static __declspec(naked) void OwnerHook(void) /* thiscall (other actor, kind): 0 = carry on */
 {
@@ -656,7 +563,7 @@ static __declspec(naked) void OwnerHook(void) /* thiscall (other actor, kind): 0
 static void *ownerVtable[8];
 static void *ownerObject[1] = {ownerVtable};
 
-/* the path-finished notification of the stop on arrival (virtual slot 2, no arguments). */
+/* the path-finished notification of the stop on arrival (virtual slot 3, no arguments). */
 static __declspec(naked) void Notify(void)
 {
     __asm { ret }
@@ -696,23 +603,8 @@ static uint32_t updateFlag;
 
 static void CallUpdate(uint8_t *actor, float dt)
 {
-    void *fn = (void *)Va(FN_UPDATE);
-    uint32_t flag = updateFlag;
-    __asm {
-        mov eax, actor
-        mov ecx, dt
-        mov edx, fn
-        push ebx
-        push esi
-        push edi
-        push flag
-        push ecx
-        push eax
-        call edx
-        pop edi
-        pop esi
-        pop ebx
-    }
+    typedef void(__thiscall *UpdateMethod)(void *, float, uint32_t);
+    ((UpdateMethod)Va(FN_UPDATE))(actor, dt, updateFlag);
 }
 
 /* DIAGNOSTICS: field watch. While it runs, every mirror page is a guard page, and the exception handler marks each byte offset
@@ -747,9 +639,9 @@ static void Update(const UpdateRequest *q, const float *points, const PlanActor 
     }
     uint8_t *a = moverMirror;
     FillActor(a, &q->self);
-    ownerVtable[2] = (void *)OwnerHook;
+    ownerVtable[SLOT_HOOK] = (void *)OwnerHook;
     *(void **)(a + A_OWNER_HOOK) = ownerObject;
-    notifyVtable[2] = (void *)Notify;
+    notifyVtable[SLOT_HOOK] = (void *)Notify;
     *(void **)(a + A_NOTIFY) = notifyObject;
     pimpl[1] = a;
     a[A_COLLISIONS] = q->collisions; /* the neighbour collector skips every neighbour of an actor whose collision byte is clear */
@@ -857,9 +749,9 @@ static uint32_t Frame(const uint8_t *p, uint32_t length, uint8_t *out, uint32_t 
             continue;
         }
         if (n + sizeof(UpdateReply) > capacity) Fail("frame reply too long", NULL);
-        ownerVtable[2] = (void *)OwnerHook;
+        ownerVtable[SLOT_HOOK] = (void *)OwnerHook;
         *(void **)(a + A_OWNER_HOOK) = ownerObject;
-        notifyVtable[2] = (void *)Notify;
+        notifyVtable[SLOT_HOOK] = (void *)Notify;
         *(void **)(a + A_NOTIFY) = notifyObject;
         pimpl[1] = a;
         *(void **)(a + 4) = pimpl;
@@ -924,7 +816,7 @@ static uint32_t Frame(const uint8_t *p, uint32_t length, uint8_t *out, uint32_t 
 #define P_FLAG 0x404  /* the update's flag argument (obj+0xb8 bit 0, see UpdateRequest) */
 #define P_PIMPL 0x410 /* the mirror's implementation pointer; it points back at the actor (the stop goes through it) */
 #define G_STUCK_FOUND 0x34 /* the stuck-actor check sets this grid byte when it finds a stuck actor */
-#define AT_NEIGHBOUR_HOOK 0x8f33efu /* [0x7659a5] the return address of Update's call of the owner hook over the neighbour list */
+#define AT_NEIGHBOUR_HOOK 0x923982u /* [0x8f33ef] the return address of Update's call of the owner hook over the neighbour list */
 #define MAX_COLLIDERS 64
 #define MAX_PATH_POINTS 1024
 
@@ -946,7 +838,7 @@ typedef struct
 
 typedef struct
 {
-    PlanActor row; /* the moving byte is ignored: the path record owns +0x9c */
+    PlanActor row; /* the moving byte is ignored: the path record owns A_PATH_ON */
     float arrivalStamp;
     int32_t attempts;
     uint8_t collisions, updateFlag, pad[2];
@@ -964,7 +856,7 @@ typedef struct
 
 enum { RecSet = 1, RecRemove = 2, RecPath = 3, RecUpdate = 4, RecPlan = 5 };
 
-/* What the owner hook saw during the current Update: the mover's +0x8c/+0x94 at the first call (the step AssembleWaypointList made, before
+/* What the owner hook saw during the current Update: the mover's velocity at the first call (the step AssembleWaypointList made, before
    HandleActorCollision changes it) and the neighbours the gather listed as colliders. */
 static uint32_t neighbourHookReturn;
 static int hookSeen, hookColliders;
@@ -988,15 +880,16 @@ static void __cdecl NoteNeighbour(const uint8_t *other, const uint32_t *entry, c
     }
 }
 
-/* a persistent mirror's slot 2 answers 0 (carry on) like OwnerHook. At the neighbour loop ESI holds the list
-   entry and EBX the mover, which this fixed build (SHA-256 above) keeps there across the call. */
+/* a persistent mirror's hook answers 0 (carry on) like OwnerHook. At the neighbour loop ESI holds the list entry, and Update's local at
+   [esp + 0x58] the mover, in this fixed build (SHA-256 above). On entry the two arguments and the return address lie below it. */
+#define HOOK_MOVER 0x64 /* 0x58 + 12 */
 static __declspec(naked) void TracingHook(void)
 {
     __asm {
         mov eax, [esp]
         cmp eax, neighbourHookReturn
         jne done
-        push ebx
+        push dword ptr [esp + HOOK_MOVER]
         push esi
         push dword ptr [esp + 12]
         call NoteNeighbour
@@ -1209,10 +1102,10 @@ static uint32_t Mirrors(const uint8_t *p, uint32_t length, uint8_t *out, uint32_
             grid[G_PARTIAL] = 0; /* BuildNavGridPath sets it when its search ran out (the server charges such a plan the search cap) */
             CallBuildPath(a, path, click);
             /* A failed BuildNavigationPath leaves the path empty, and the server answers no plan (see Plan). */
-            if (*(float **)(path + 0x24) != *(float **)(path + 0x28)) CallSmoothPath(a, path);
+            if (*(float **)(path + PATH_BEGIN) != *(float **)(path + PATH_LAST)) CallSmoothPath(a, path);
             for (uint32_t k = 0; k < hidden; k++) AddActor(LiveActor(hide[k]));
             at += 12 + hidden * 2;
-            float *b = *(float **)(path + 0x24), *e = *(float **)(path + 0x28);
+            float *b = *(float **)(path + PATH_BEGIN), *e = *(float **)(path + PATH_LAST);
             uint32_t count = b ? (uint32_t)(e - b) / 3 : 0;
             if (n + 8 + count * 12 > capacity) Fail("mirror reply too long", NULL);
             uint32_t partial = grid[G_PARTIAL];
@@ -1235,13 +1128,13 @@ static uint32_t Mirrors(const uint8_t *p, uint32_t length, uint8_t *out, uint32_
 static void InitMirrors(void)
 {
     neighbourHookReturn = (uint32_t)Va(AT_NEIGHBOUR_HOOK);
-    tracingVtable[2] = (void *)TracingHook;
-    notifyVtable[2] = (void *)Notify;
+    tracingVtable[SLOT_HOOK] = (void *)TracingHook;
+    notifyVtable[SLOT_HOOK] = (void *)Notify;
 }
 
 /* DIAGNOSTICS: single-stepping (trap flag) for the emulator estimate (instruction counts and mix) and the pop trace. */
-#define AT_AFTER_POP 0x8e6ef4u /* [0x76a600] the grid path builder, the instruction after its call to the open-list pop */
-#define POP_RECORD 0x44 /* [0x54] the popped record and its key sit at [esp + POP_RECORD] and [esp + POP_RECORD + 4] */
+#define AT_AFTER_POP 0x9304d4u /* [0x8e6ef4] the grid path builder, the instruction after its call to the open-list pop */
+#define POP_RECORD 0x4c /* [0x44] the popped record and its key sit at [esp + POP_RECORD] and [esp + POP_RECORD + 4] */
 #define MAX_POPS 20000
 static volatile LONG stepping, entered;
 static uint64_t stepsInImage, stepsOutside; /* client instructions executed; calls out of the image (not stepped) */
@@ -1462,7 +1355,7 @@ static void Serve(void)
                 r = SteppedCall(path, hint, start, q.startPos, goal, q.goalPos, ctx, actor, q.cap);
             }
             QueryPerformanceCounter(&t1);
-            float *begin = *(float **)(path + 0x24), *end = *(float **)(path + 0x28);
+            float *begin = *(float **)(path + PATH_BEGIN), *end = *(float **)(path + PATH_LAST);
             AStarHead h = {r, grid[G_PARTIAL], (uint16_t)(begin ? (end - begin) / 3 : 0),
                 (uint32_t)((t1.QuadPart - t0.QuadPart) * 1000000000LL / frequency.QuadPart)};
             uint32_t n = sizeof h;

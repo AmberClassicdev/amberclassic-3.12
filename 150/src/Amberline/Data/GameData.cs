@@ -1,4 +1,5 @@
 using System.Globalization;
+using Amberline.Core;
 
 namespace Amberline.Data;
 
@@ -316,10 +317,24 @@ public sealed partial class GameData
     public string RecallSpellName => _recallSpellName ??=
         new ItemCatalog(Paths).Get(ExtraSummonerItemId)?.SpellName is { Length: > 0 } name ? name : "Recall";
 
+    /// <summary>Whether the map's recall item names a spell: Howling Abyss's 2007 names none, and the recall slot stays empty there.</summary>
+    public bool RecallItemHasSpell => _recallItemHasSpell ??= new ItemCatalog(Paths).Get(ExtraSummonerItemId)?.SpellName is { Length: > 0 };
+
+    private bool? _recallItemHasSpell;
+
+    /// <summary>
+    /// 3.12: the section carries the mode: <c>ExtraSummonerItemODIN*ItemID</c> 2005 in LEVELS/Map8 (OdinRecall, 4.5 s) and
+    /// <c>ExtraSummonerItemARAM*ItemID</c> 2007 in LEVELS/Map12 (TeleportHomeDisabled, no spell). The plain section is the older clients'.
+    /// </summary>
     private int ReadExtraSummonerItemId()
     {
         var path = Paths.Under("LEVELS", Paths.MapName, "Mission.inibin");
-        return File.Exists(path) && InibinReader.Load(path).TryGetValue(InibinReader.KeyHash("ExtraSummonerItem*ItemID"), out var id)
+        if (!File.Exists(path)) return 2001;
+        var mission = InibinReader.Load(path);
+        var mapId = int.TryParse(Paths.MapName.AsSpan(3), out var number) ? number : GameMaps.Normal;
+        var mode = mapId == GameMaps.HowlingAbyss && !GameMaps.AramMatch ? GameMaps.TutorialMode : GameMaps.ModeOf(mapId);
+        return mission.TryGetValue(InibinReader.KeyHash($"ExtraSummonerItem{mode}*ItemID"), out var id) ||
+               mission.TryGetValue(InibinReader.KeyHash("ExtraSummonerItem*ItemID"), out id)
             ? (int)id.AsClientFloat()
             : 2001;
     }

@@ -1,4 +1,6 @@
 -- NOT RETAIL. Seraph's Embrace. Client text of 3.12: "[client text]"
+-- Effects of the replays: spectral_fury_cas on the holder with the cast (12 uses of 12), SteamGolemShield_hit on the holder with each hit the
+-- shield takes.
 DoesntTriggerSpellCasts = true
 NotSingleTargetSpell = true
 NonDispellable = true
@@ -20,6 +22,9 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "Shield", RequiredVarTable = "InstanceVars" } },
   { Function = BBIncreaseShield, Params = { UnitVar = "Owner", AmountVar = "Shield", AmountVarTable = "InstanceVars", Amount = 0,
       MagicShield = true, PhysicalShield = true } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "spectral_fury_cas.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner",
+      Flags = 0, EffectIDVar = "Nothing", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "seraphsembrace_shield.troy", BindObjectVar = "Owner",
       TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Particle", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",
       SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10,
@@ -33,6 +38,9 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Particle", EffectIDVarTable = "InstanceVars" } },
 }
 BuffOnPreDamageBuildingBlocks = {
+  { Function = BBSpellEffectCreate, Params = { EffectName = "SteamGolemShield_hit.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner",
+      Flags = 0, EffectIDVar = "Nothing", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
   { Function = BBSetVarInTable, Params = { DestVar = "Before", SrcVar = "Shield", SrcVarTable = "InstanceVars" } },
   { Function = BBIf, Params = { Src1Var = "Shield", Src1VarTable = "InstanceVars", Src2Var = "DamageAmount",
       CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {

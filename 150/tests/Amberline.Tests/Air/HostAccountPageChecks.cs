@@ -522,6 +522,43 @@ public static class HostAccountPageChecks
     /// check can sign a user in or seat them in a lobby or a match. Only the page is mapped: the full Platform's gate and limits are the
     /// other checks'. <c>host_one</c> is the host's own login.
     /// </summary>
+    [Check("server.host-account-page-sign-in-limit", TimeoutSeconds = 120)]
+    public static void PasswordsSentToThePageCountAsSignIns() => SignInLimitAsync().GetAwaiter().GetResult();
+
+    private static async Task SignInLimitAsync()
+    {
+        await using var desk = await Desk.OpenAsync("league-host-account-limit");
+        var user = desk.Accounts.RegisterPublic("user1", Password, "User One");
+        var token = Token(await desk.Browser.GetStringAsync(Account));
+        async Task<HttpStatusCode> SendAsync(string? from, FormUrlEncodedContent form)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, Account) { Content = form };
+            if (from is not null) request.Headers.Add("Test-Address", from);
+            using var response = await desk.Browser.SendAsync(request);
+            return response.StatusCode;
+        }
+        FormUrlEncodedContent Form(string action, string password, string next = NewPassword) => new(new Dictionary<string, string>
+        {
+            [token.Key] = token.Value, ["action"] = action, ["username"] = "user1", ["password"] = password,
+            ["new"] = next, ["again"] = next, ["confirm"] = "yes",
+        });
+        const string guesser = "203.0.113.5";
+        for (var i = 0; i < 3; i++)
+            TestAssert.Equal(HttpStatusCode.BadRequest, await SendAsync(guesser, Form("password", "wrong-horse-1", "short")), "the form's own problem");
+        TestAssert.True(desk.Access.TryBegin(IPAddress.Parse(guesser)), "a form without a password check counts nothing");
+        for (var i = 0; i < 9; i++)
+            TestAssert.Equal(HttpStatusCode.BadRequest, await SendAsync(guesser, Form(i % 2 == 0 ? "password" : "delete", "wrong-horse-1")), "a wrong password");
+        TestAssert.Equal(HttpStatusCode.TooManyRequests, await SendAsync(guesser, Form("password", Password)), "even the right one waits");
+        TestAssert.Equal(HttpStatusCode.TooManyRequests, await SendAsync(guesser, Form("delete", Password)), "on both forms");
+        TestAssert.True(desk.Accounts.Authenticate("user1", Password)?.Id == user.Id, "nothing was changed or deleted");
+        TestAssert.True(desk.Access.Throttled(IPAddress.Parse(guesser)), "the client's sign-in waits as well");
+
+        // The page's attempts and the client's fill one limit per login.
+        for (var i = 1; i <= 41; i++) TestAssert.True(desk.Access.TryBegin(IPAddress.Parse($"198.51.100.{i}"), "user1"));
+        TestAssert.Equal(HttpStatusCode.TooManyRequests, await SendAsync("192.0.2.1", Form("password", Password)), "a new address waits for that login");
+        TestAssert.Equal(HttpStatusCode.OK, await SendAsync(null, Form("password", Password)), "the host's own computer is not held to it");
+    }
+
     private sealed class Desk : IAsyncDisposable
     {
         public required string Root { get; init; }
@@ -563,6 +600,13 @@ public static class HostAccountPageChecks
             builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
             builder.Services.AddAntiforgery(options => options.Cookie.Name = "Amberline.Forms");
             var app = builder.Build();
+            // A request that names an address stands for one on the friends' port from there.
+            app.Use((context, next) =>
+            {
+                if (IPAddress.TryParse(context.Request.Headers["Test-Address"], out var from))
+                    (context.Request.Scheme, context.Connection.RemoteIpAddress) = ("https", from);
+                return next(context);
+            });
             page.Map(app);
             await app.StartAsync();
             var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true, CookieContainer = new CookieContainer(), UseProxy = false })

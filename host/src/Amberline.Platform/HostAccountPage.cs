@@ -18,7 +18,8 @@ namespace Amberline.Platform;
 /// <item>A wrong name or password, an unknown name and a disabled login are one message, after the sign-in's own fixed-time check
 /// (<see cref="PlatformAccounts.Authenticate"/>); the host's own login is refused only after it, so the page never says whose name it is.</item>
 /// <item>Every POST counts toward the <see cref="Policy"/> limit, <see cref="PerAddress"/> an hour from one address (Program), and toward
-/// <see cref="PerHour"/> from every address together; either refusal is <see cref="TooMany"/>'s plain page.</item>
+/// <see cref="PerHour"/> from every address together; either refusal is <see cref="TooMany"/>'s plain page. A password sent over the friends'
+/// port also counts as a client's sign-in does (<see cref="AirRemoteAccess.TryBegin"/>), per address and per login.</item>
 /// <item>Nothing here writes a log line: no password, no username. A password is only hashed and never shown back.</item>
 /// </list>
 /// </summary>
@@ -35,6 +36,9 @@ public sealed class HostAccountPage(HostLoop loop, PlatformAccounts accounts, Pl
 
     /// <summary>A refused POST (either cap), in plain words.</summary>
     internal static readonly IResult TooMany = Shown("<h1>Too many tries</h1><p>Try again in an hour.</p>", StatusCodes.Status429TooManyRequests);
+
+    /// <summary>A password not looked at because the address or the login has used its sign-in attempts up.</summary>
+    private static readonly IResult Throttled = Shown("<h1>Too many tries</h1><p>Try again in 15 minutes.</p>", StatusCodes.Status429TooManyRequests);
 
     private const string NoMatch = "That name and password do not match.";
 
@@ -68,11 +72,11 @@ public sealed class HostAccountPage(HostLoop loop, PlatformAccounts accounts, Pl
         var username = form["username"].ToString();
         var password = form["password"].ToString();
         return form["action"].ToString() == "delete"
-            ? Delete(token, username, password, form["confirm"].ToString() == "yes")
-            : Change(token, username, password, form["new"].ToString(), form["again"].ToString());
+            ? Delete(context, token, username, password, form["confirm"].ToString() == "yes")
+            : Change(context, token, username, password, form["new"].ToString(), form["again"].ToString());
     }
 
-    private IResult Change(string token, string username, string password, string next, string again)
+    private IResult Change(HttpContext context, string token, string username, string password, string next, string again)
     {
         // The form's own problems first, which need no password check; then the check, the same for every name.
         var rule = PlatformAccounts.Refusals(username, next, username).Password;
@@ -80,7 +84,8 @@ public sealed class HostAccountPage(HostLoop loop, PlatformAccounts accounts, Pl
             return Shown(FormPage(token, "password", username, rule is null ? ("Type the same new password twice.", "pw-again") : (HostPages.LoginProblem(rule).Text, "pw-new")),
                 StatusCodes.Status400BadRequest);
         // A host Disable between the password check and the change wins (ChangeOwnPassword refuses it under the store's lock): the same message.
-        if (accounts.Authenticate(username, password) is not { } user || !accounts.ChangeOwnPassword(user.Id, next))
+        if (!SignIn(context, username, password, out var signedIn)) return Throttled;
+        if (signedIn is not { } user || !accounts.ChangeOwnPassword(user.Id, next))
             return Shown(FormPage(token, "password", username, (NoMatch, "pw-username")), StatusCodes.Status400BadRequest);
         // A revoke that could not be saved is gone from memory only: after a restart the old token would work again, so the page says so (as the
         // host's New password does) and a second change runs the revoke again. Public sheet: .problem (the host sheet's .warn is not in it).
@@ -89,12 +94,13 @@ public sealed class HostAccountPage(HostLoop loop, PlatformAccounts accounts, Pl
             : "<p class=problem role=alert>Amberline could not sign you out everywhere. Change your password again in a minute.</p>"));
     }
 
-    private IResult Delete(string token, string username, string password, bool confirmed)
+    private IResult Delete(HttpContext context, string token, string username, string password, bool confirmed)
     {
         if (!confirmed)
             return Shown(FormPage(token, "delete", username, ("Tick the box to confirm that you want to delete your account.", "del-confirm")),
                 StatusCodes.Status400BadRequest);
-        if (accounts.Authenticate(username, password) is not { } user)
+        if (!SignIn(context, username, password, out var signedIn)) return Throttled;
+        if (signedIn is not { } user)
             return Shown(FormPage(token, "delete", username, (NoMatch, "del-username")), StatusCodes.Status400BadRequest);
         try
         {
@@ -115,6 +121,18 @@ public sealed class HostAccountPage(HostLoop loop, PlatformAccounts accounts, Pl
             // Deleted meanwhile (another tab): a name like any other that does not match.
             _ => Shown(FormPage(token, "delete", username, (NoMatch, "del-username")), StatusCodes.Status400BadRequest),
         };
+    }
+
+    /// <summary>The password check, with the client sign-in's limits on the friends' port, as the login queue has them; false when they refuse it.</summary>
+    private bool SignIn(HttpContext context, string username, string password, out PlatformAccount? account)
+    {
+        account = null;
+        var remote = context.Request.IsHttps ? remoteAccess : null;
+        var address = context.Connection.RemoteIpAddress;
+        if (remote?.TryBegin(address, username) == false) return false;
+        account = accounts.Authenticate(username, password);
+        if (account is not null) remote?.Succeeded(address, account.Username);
+        return true;
     }
 
     private static IResult Shown(string content, int status = StatusCodes.Status200OK) => HostPages.PublicPage(content, status, HostPages.AccountStyleHref);

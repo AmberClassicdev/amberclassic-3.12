@@ -242,7 +242,7 @@ public sealed class DominionScore
     /// 1 for the other. VictoryPointDisplay.gfx CrystalHealth.OnPointThreshold moves that team's crystal to frame
     /// stage + 1 (the crystal sprites 34 and 49 have 4 frames, stage0 to stage3, so the quest's threshold 4, stage 4, changes no crystal). The
     /// announcer's "@src your team | enemy team@" (Announcements_ODIN.ini:704-742) reads the same source field (the "src" functor,
-    /// its global parameter), so the team whose nexus fell hears "Your team has 375 nexus health remaining!" and the other "The enemy has ...".
+    /// its global parameter), so the team whose nexus fell hears "[client text]" and the other "The enemy has ...".
     /// Reconstruction: no shipped tree raises the thresholds (batch 455), so the trigger is the server's, from the texts above and the wiki
     /// (Nexus, Dominion: the announcer spoke "Whenever a Nexus reached 75% (375), 50% (250), or 25% (125) health"). Several thresholds reached in
     /// one step send only the deepest; a fallen nexus (0) sends none. A team with no champion gets none: an unknown source would shatter each

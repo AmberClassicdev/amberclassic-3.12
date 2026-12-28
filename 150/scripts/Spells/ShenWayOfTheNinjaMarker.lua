@@ -12,7 +12,7 @@
 -- left, rounded up, written on Shen's pass (9, 8 at 1.05 s, 7 at 2.09 s ... 1 at 8.19 s, over at 9.23 s without an attack; 9, 8 at 1.02 s, 7 at
 -- 1.28 s after a hit, 6 at 1.55 s, 4 at 2.59 s after the next). CharVars KiReadyAt is the game time the strike comes back.
 -- 3.12: an attack takes 1 second off (patch notes V3.01, from 1.5), 2 with Feint (ShenFeint Effect5).
--- 3.12: the clients are not told of ShenWayOfTheNinjaAura (0 add in the 3.11 to 3.13 replays, 2 games with Shen), so it is BUFF_Internal here.
+-- 3.12: the clients are not told of ShenWayOfTheNinjaAura (0 add in the 3.11 to 3.13 replays, 2 games with Shen), so it is BUFF_Internal here; the timer is too (ShenKiAttack).
 OnBuffActivateBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ShenWayOfTheNinjaAura", BuffAddType = BUFF_RENEW_EXISTING,
     StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0,

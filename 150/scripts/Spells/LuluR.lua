@@ -1,8 +1,7 @@
 -- Lulu, Wild Growth (R), as of 1.0.0.150. NOT RETAIL: written for Amberline (150/scripts/README.md).
 -- An ally champion (or Lulu) grows for Effect4 seconds: Effect1 + Coefficient * AP more maximum health (given as health too), a model
 -- Effect5 % larger. Enemies within CastRadiusSecondary are knocked up when it starts (LuluRBoom) and slowed by Effect2 % while near it
--- (LuluRSlow), a slow that lasts Effect3 seconds past the last touch (1.0.0.150 tooltip "slows nearby enemies by @Effect2Amount@% for
--- @Effect3Amount@ seconds"; LoL Wikia, Lulu, rev 1140810 of 2012-10-08: "for that duration and an additional 1 second").
+-- (LuluRSlow), a slow that lasts Effect3 seconds past the last touch (1.0.0.150 tooltip "[client text]"; LoL Wikia, Lulu, rev 1140810 of 2012-10-08: "for that duration and an additional 1 second").
 -- Reconstruction (RiotZed 4.17, MIT): the knock-up lasts 0.5 s.
 -- Effects (all preloaded by the 150 file of LuluR; when and where is RiotZed's 4.17 notes, kit.lulu.traffic-417 and kit.lulu.effects-417):
 -- with the growth's first update lulu_r_cas.troy on the grown ally, ended with the growth, and lulu_r_forward.troy left to finish;

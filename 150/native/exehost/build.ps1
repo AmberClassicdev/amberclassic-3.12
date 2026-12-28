@@ -39,8 +39,7 @@ if ($Runtime -eq 'win-x64') {
     $arguments += @('-target', 'x86-windows-gnu', '-municode', '-Wl,--stack,1048576')
     $libraries = @('-lbcrypt')
 } else {
-    # Image base 0xc000000, so the 1.0.0.132 client image's own range (0x400000 + 0xac1a000) stays free and it maps unrelocated
-    # (batch 768; 0x8048000 lay inside it).
+    # Image base 0xc000000, so the 3.12.0.258 client image's own range (0x400000 + 0x2c10000) stays free and it maps unrelocated.
     $name = 'exehost'
     $arguments += @('-target', 'x86-linux-musl', '-static', '-fno-pie', '-no-pie', '-Wl,--image-base=0xc000000')
     $libraries = @()

@@ -375,6 +375,8 @@ public static class SpellPackets
         return Packet(stream, LeaguePacketReliability.Reliable, Hero(netId));
     }
 
+    public const byte PlayAnimationOpcode = 0xB9;
+
     // Patch 132: the registration binds opcode 0xB9 (126: 0xB8; 0xBB is fade).
     // The handler reads flags at +5, duration at +9 and a
     // NUL-terminated animation name at +13.
@@ -412,7 +414,7 @@ public static class SpellPackets
         if (name.Length == 0 || name.Contains('\0')) throw new ArgumentException("Animation name is empty or contains NUL.", nameof(name));
         if (!float.IsFinite(duration) || duration < 0) throw new ArgumentOutOfRangeException(nameof(duration));
         using var writer = ProtocolEncoding.Writer(14 + name.Length, out var stream);
-        writer.Write((byte)0xB9);
+        writer.Write(PlayAnimationOpcode);
         writer.Write(netId);
         writer.Write((loop ? PlayLoop : 0u) | (lockAnimation ? PlayLock : 0u) | (blend ? 0u : PlayNoBlend) | extraFlags);
         writer.Write(duration);

@@ -23,6 +23,8 @@
     <Compile Include="..\Amberline.AirCompanion\HudChatRestore.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AudioListenerFile.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameDxvk.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameFrameCap.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameAddressSpace.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameRuntimes.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\FolderMove.cs" LinkBase="companion" />
     <!-- The companion's own copy of these two, in its own namespace (AMBERLINE_RADS_COMPANION), as its project has them. -->

@@ -1,4 +1,4 @@
--- NOT RETAIL. Phantom Dancer (3.12). Client text of 3.12: "UNIQUE Passive: Champion can move through units."
+-- NOT RETAIL. Phantom Dancer (3.12). Client text of 3.12: "[client text]"
 UpdateSelfBuffStatsBuildingBlocks = {
   { Function = BBIsCountedCopy312, Params = { OwnerVar = "Owner", SlotNumber = 0, SlotNumberVar = "Slot", ItemIDs = {3046},
       DestVar = "Counted" } },

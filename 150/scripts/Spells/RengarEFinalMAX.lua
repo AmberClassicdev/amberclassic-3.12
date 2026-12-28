@@ -1,7 +1,7 @@
 -- Rengar, Bola Strike with five Ferocity: the bola reaching its target, and the root it leaves (see RengarE.lua). NOT RETAIL: written
 -- The root is a BUFF_Net (22), as Riot's 1.0.0.151 server sent RengarEFinalMAX (33 of 33) and as Riot's own roots are typed.
 -- for Amberline (150/scripts/README.md). In the 1.0.0.150 client this script is also the root buff (its stub carries BuffName RengarERoot,
--- the icon and the "Snared" text). 1.0.0.150 tooltip: "Ferocity bonus: Roots the target for Effect5 second". The damage and the slow
+-- the icon and the "Snared" text). 1.0.0.150 tooltip: "[client text]". The damage and the slow
 -- are RengarE's, as the tooltip gives them; this file's own Effect1/Effect3 (10 more) are not in any tooltip and are not used.
 -- Wiki of October 2012: "The slow is applied in full after the 1 second, and decays over the remaining 1.5 seconds".
 TargetExecuteBuildingBlocks = {

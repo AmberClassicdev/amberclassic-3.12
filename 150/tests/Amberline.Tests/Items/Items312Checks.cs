@@ -419,6 +419,19 @@ public static class Items312Checks
             arena.Advance(0.6);
             TestAssert.Equal("holder@C_Buffbone_Glb_Layout_Loc>holder+face", Seen(arena, "ItemHurricaneAnchor.troy"));
         }
+        // Mercurial Scimitar: Summoner_Boost shows when the use takes a debuff off the holder, and not otherwise.
+        foreach (var slowed in new[] { true, false })
+            using (var arena = new Arena())
+            {
+                arena.Give(3139);
+                arena.GiveTo(2, 3144);
+                if (slowed) TestAssert.True(arena.Use(0, arena.Holder, seat: 2), "the enemy's Cutlass");
+                arena.Advance(0.1);
+                TestAssert.True(arena.Use(0), "Mercurial Scimitar");
+                arena.Advance(0.1);
+                TestAssert.Equal(slowed, Seen(arena, "Summoner_Boost.troy").Length > 0, $"Summoner_Boost, slowed {slowed}");
+                TestAssert.True(Seen(arena, "Summoner_Cast.troy").Length > 0, "Summoner_Cast");
+            }
         foreach (var item in new[] { 3128, 3188 })
             using (var arena = new Arena(holder: "Annie"))
             {
@@ -755,6 +768,55 @@ public static class Items312Checks
         TestAssert.False(Ghosted(), "the item is gone");
     }
 
+    /// <summary>Twin Shadows: two ghosts leave at once for the two nearest enemy champions, however far they are.</summary>
+    [Check("items312.twin-shadows-seek-at-any-distance")]
+    public static void TwinShadowsDistance()
+    {
+        using var arena = new Arena();
+        arena.Give(3023);
+        arena.Enemy.Position = new Position2(4000, 10000);
+        arena.Second.Position = new Position2(12000, 12000);
+        TestAssert.True(arena.Use(0), "the active is accepted");
+        arena.Advance(0.5);
+        var ghosts = arena.Runtime.World.Entities.Values.Where(unit => unit.Name == "LesserWraith" && unit.Team == Team.Order).ToList();
+        TestAssert.Equal(2, ghosts.Count, "two ghosts");
+        var from = ghosts.Select(ghost => ghost.Position).ToList();
+        arena.Advance(4);
+        for (var index = 0; index < 2; index++)
+        {
+            var ran = Math.Sqrt(Math.Pow(ghosts[index].Position.X - from[index].X, 2) + Math.Pow(ghosts[index].Position.Z - from[index].Z, 2));
+            TestAssert.True(ran > 800, $"ghost {index} runs after its champion ({ran:0})");
+        }
+        double Gap(Entity a, Entity b) => Math.Sqrt(Math.Pow(a.Position.X - b.Position.X, 2) + Math.Pow(a.Position.Z - b.Position.Z, 2));
+        TestAssert.True(ghosts.Any(ghost => Gap(ghost, arena.Enemy) < 4243 - 600), "one ghost goes for the nearest champion");
+        TestAssert.True(ghosts.Any(ghost => Gap(ghost, arena.Second) < 7071 - 600), "the other goes for the second one");
+        arena.Advance(3);
+        TestAssert.True(ghosts.All(ghost => ghost.Health <= 0 || !arena.Runtime.World.Entities.ContainsKey(ghost.NetId)), "the ghosts end after 6 seconds");
+    }
+
+    /// <summary>Twin Shadows: a ghost stops on the first enemy champion in its way, so both can end on the same one.</summary>
+    [Check("items312.twin-shadows-stop-on-the-first-champion")]
+    public static void TwinShadowsFirstTouched()
+    {
+        using var arena = new Arena();
+        arena.Give(3023);
+        arena.Enemy.Position = new Position2(7600, 7600);
+        arena.Second.Position = new Position2(8400, 8400);
+        TestAssert.True(arena.Use(0), "the active is accepted");
+        arena.Advance(0.5);
+        var ghosts = arena.Runtime.World.Entities.Values.Where(unit => unit.Name == "LesserWraith" && unit.Team == Team.Order).ToList();
+        TestAssert.Equal(2, ghosts.Count, "two ghosts");
+        var slowed = false;
+        for (var step = 0; step < 80; step++)
+        {
+            arena.Advance(0.05);
+            slowed |= arena.Enemy.Buffs.Any(buff => buff.Name == "ItemWraithCollarSlow");
+            TestAssert.True(arena.Second.Buffs.All(buff => buff.Name != "ItemWraithCollarSlow"), "the champion behind is not reached");
+        }
+        TestAssert.True(slowed, "the champion in front is slowed");
+        TestAssert.True(ghosts.All(ghost => ghost.Health <= 0 || !arena.Runtime.World.Entities.ContainsKey(ghost.NetId)), "both ghosts ended on it");
+    }
+
     [Check("items312.shurelya-reaches-minions")]
     public static void ShurelyaMinions()
     {
@@ -765,5 +827,21 @@ public static class Items312Checks
         arena.Advance(0.1);
         TestAssert.True(Arena.Has(minion, "ShurelyaMinionHaste"), "the allied minion runs");
         TestAssert.True(Arena.Has(arena.Ally, "Haste") && Arena.Has(arena.Holder, "Haste"), "so do the champions");
+    }
+
+    // One missile an ally: the slot the script renames for it stays renamed until the item's cast is over.
+    [Check("items312.shurelya-with-two-allies")]
+    public static void ShurelyaTwoAllies()
+    {
+        using var arena = new Arena();
+        arena.Second.Team = Team.Order;
+        arena.Second.Position = new Position2(7000, 7250);
+        arena.Give(3069);
+        TestAssert.True(arena.Use(0), "used");
+        arena.Advance(0.1);
+        foreach (var hero in new[] { arena.Holder, arena.Ally, arena.Second })
+            TestAssert.True(Arena.Has(hero, "Haste"), $"{hero.ChampionName} runs");
+        TestAssert.True(arena.Holder.ItemCooldowns[0] > 50, "the cooldown runs");
+        TestAssert.True(arena.Holder.ActiveSpellNames.All(name => name != "ShurelyasSpell"), "the renamed slot is put back");
     }
 }

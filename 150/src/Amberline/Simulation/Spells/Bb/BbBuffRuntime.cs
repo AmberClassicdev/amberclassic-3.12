@@ -2209,7 +2209,7 @@ internal sealed class BbBuffRuntime
                     // Batch 937 (players, 22 November 2026: Pantheon's E strikes twice at the channel's end). Reconstruction: a TickRate hook that
                     // carries a BBExecutePeriodically runs at the buff's first update, then once per TickRate, so the periodic seeds its
                     // LastTimeExecuted on the line the later runs keep (TickElapsed starts after this run). The evidence is the shipped tooltip
-                    // alone: Entropy is "80 True Damage over 2.5 seconds" from EntropyBurning (TickRate 1, Duration 2.5, 40 a pulse, ExecuteImmediately
+                    // alone: Entropy is "[client text]" from EntropyBurning (TickRate 1, Duration 2.5, 40 a pulse, ExecuteImmediately
                     // false), two pulses only when the seed is at the add. (The native's zeroed mLastTickTimeUpdateActions is not evidence for it:
                     // the bare TickRate hooks below keep their first run one TickRate after the add, which their shipped numbers require: Death
                     // Lotus throws 10 daggers (wiki V1.0.0.75 "Daggers increased to 10 from 9"; at the add it would be 11), Explosive Shot deals

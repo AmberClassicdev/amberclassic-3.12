@@ -1,6 +1,5 @@
 -- NOT RETAIL. Barrier (SummonerBarrier) at its 3.12 figures; the release ships no code.
--- Client text: "[client text]" Mastery 611: "Barrier: Increases shield
---   amount by 20". Patch notes V1.0.0.152, Summoner Spells: "Cooldown increased to 210 seconds from 125", "Shield amount reduced to 95 + 20
+-- Client text: "[client text]" Mastery 611: "[client text]". Patch notes V1.0.0.152, Summoner Spells: "Cooldown increased to 210 seconds from 125", "Shield amount reduced to 95 + 20
 --   per level", "Shield duration reduced to 2 seconds from 4 seconds".
 -- The numbers of the tooltip and the cooldowns are those of the 3.12 replays (summoner slots, all masteries). The buff is type 2 and lasts
 --   2 seconds there. summoner_barrier_activate.troy is played at the cast and summoner_barrier.troy for as long as the shield holds (the

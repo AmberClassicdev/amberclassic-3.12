@@ -72,11 +72,11 @@ OnBuffActivateBuildingBlocks = {
         EffectIDVar = "Beam", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
         UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
         SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "karma_W_heal_01.troy", BindObjectVar = "Attacker",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "karma_W_heal_01.troy", BindObjectVar = "Attacker", EffectIDVar = "Heal1", EffectIDVarTable = "InstanceVars",
         BoneName = "C_Buffbone_Glb_Layout_Loc", TargetObjectVar = "Attacker", Flags = 0, SpecificUnitOnlyVar = "Nothing",
         SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
         FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "karma_W_heal_02.troy", BindObjectVar = "Attacker",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "karma_W_heal_02.troy", BindObjectVar = "Attacker", EffectIDVar = "Heal2", EffectIDVarTable = "InstanceVars",
         BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Attacker", Flags = 0, SpecificUnitOnlyVar = "Nothing",
         SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
         FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
@@ -147,6 +147,9 @@ BuffOnUpdateActionsBuildingBlocks = {
 }
 OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Beam", EffectIDVarTable = "InstanceVars" } },
+  -- 3.12 replays: the two heal effects go with the tether (3 of 3).
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Heal1", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Heal2", EffectIDVarTable = "InstanceVars" } },
   { Function = BBRemovePerceptionBubble, Params = { BubbleIDVar = "Seen", BubbleIDVarTable = "InstanceVars" } },
   { Function = BBRemovePerceptionBubble, Params = { BubbleIDVar = "SeenToo", BubbleIDVarTable = "InstanceVars" } },
   { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_IS_DEAD }, SubBlocks = {

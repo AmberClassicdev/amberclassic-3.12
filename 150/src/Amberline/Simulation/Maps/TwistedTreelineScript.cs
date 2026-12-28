@@ -18,7 +18,7 @@ namespace Amberline.Simulation.Maps;
 /// halted by having a champion opposed to the capturing team on the altar, but this only pauses the capture"; "the capturing champion
 /// taking damage does not interrupt"; "Altars also give vision of themselves to both teams"; one altar +4 gold on kills, two also +10%
 /// attack damage and ability power (the TreelineMasterBuffT1Left/T1Right/T2 scripts).</item>
-/// <item>fontconfig_en_US (1.0.0.150): "Captured altars are locked for 90 seconds", "Capture enemy altars by standing on them",
+/// <item>fontconfig_en_US (1.0.0.150): "[client text]", "[client text]",
 /// OnStartMessage2Map10 "The altars will unlock in sixty seconds!" and OnStartMessage4Map10 "The altars have unlocked!".</item>
 /// <item>Patch notes V1.0.0.151: "Altars now unlock at 3:00 minutes instead of 2:00"; 3.12's warning (OnStartGameMessage2) comes thirty
 /// seconds before (DuelSession).</item>
@@ -41,10 +41,10 @@ public sealed partial class TwistedTreelineScript
     /// </summary>
     public const double AltarUnlockSeconds = 180.0;
 
-    /// <summary>3.12.0.258 fontconfig, game_announcement_OnStartMessage2Map10: "The altars will unlock in thirty seconds!" (sixty in 1.0.0.150).</summary>
+    /// <summary>3.12.0.258 fontconfig, game_announcement_OnStartMessage2Map10: "[client text]" (sixty in 1.0.0.150).</summary>
     public const double AltarWarningSeconds = AltarUnlockSeconds - 30.0;
 
-    /// <summary>"Captured altars are locked for 90 seconds" (fontconfig, game_treeline_tip_text_altars3; the capture announcements).</summary>
+    /// <summary>"[client text]" (fontconfig, game_treeline_tip_text_altars3; the capture announcements).</summary>
     public const double AltarLockSeconds = 90.0;
 
     /// <summary>"Standing on top of it for roughly 8 seconds" (LoL wiki, page Altar, 12 November 2012).</summary>
@@ -135,25 +135,32 @@ public sealed partial class TwistedTreelineScript
     private static readonly string[] Tiers =
         ["TreelineMasterBuffT0", "TreelineMasterBuffT1Left", "TreelineMasterBuffT1Right", "TreelineMasterBuffT2"];
 
+    /// <summary>
+    /// 3.12: puts the altars in the world, once. The match's first flush calls it before it sends anything (<c>ReplicationDelivery.CreateFirstUnits312</c>):
+    /// a unit a champion brings (Lulu's Pix) would else reach the clients before the altars, whose record orders their minion table (Patch312Wire).
+    /// </summary>
+    public void EnsureStarted(double now)
+    {
+        if (_started || !double.IsFinite(now) || !_unitScripts.IsBound) return;
+        _started = true;
+        _last = now;
+        foreach (var altar in Altars)
+        {
+            altar.Unit = Spawn(altar.Character, altar.Position);
+            PresentCreated(altar);
+            OpenAltarSight(altar);
+        }
+        _log?.Write("GAMEPLAY", "INFO", "treeline.start", new Dictionary<string, object?>
+        {
+            ["altars"] = Altars.Count(altar => altar.Unit is not null), ["unlock"] = AltarUnlockSeconds,
+        });
+    }
+
     /// <summary>One step of the match clock (<c>ProductionSimulationDriver.MapScript</c>).</summary>
     public void Tick(double now)
     {
         if (!double.IsFinite(now) || !_unitScripts.IsBound) return;
-        if (!_started)
-        {
-            _started = true;
-            _last = now;
-            foreach (var altar in Altars)
-            {
-                altar.Unit = Spawn(altar.Character, altar.Position);
-                PresentCreated(altar);
-                OpenAltarSight(altar);
-            }
-            _log?.Write("GAMEPLAY", "INFO", "treeline.start", new Dictionary<string, object?>
-            {
-                ["altars"] = Altars.Count(altar => altar.Unit is not null), ["unlock"] = AltarUnlockSeconds,
-            });
-        }
+        EnsureStarted(now);
         var dt = Math.Max(0.0, now - _last);
         _last = now;
         foreach (var altar in Altars) Step(altar, now, dt);

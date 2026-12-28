@@ -4,7 +4,7 @@
 -- the same champion (max 225%), increased from 20%". Riot's 3.12.0.258 replays: 1.05, 1.3125, 1.575, 1.8375, 2.1, 2.3625 times the turret's attack
 -- damage after armor. The 1.05 is the map's own turret-to-champion ratio (LEVELS/Map1/Constants.var), so this script's part is 1 + 0.25 a stack
 -- (132: 0.9 + 0.2), with the 132 script's two counters: three stacks on the turret, then two on the target (132: three), as the client's item 1502
--- says: "[client text]", then "25% additional damage. (Max 50% bonus damage)".
+-- says: "[client text]", then "[client text]".
 NonDispellable = true
 BuffOnHitUnitBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {

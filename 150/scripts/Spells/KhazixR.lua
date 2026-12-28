@@ -1,7 +1,6 @@
 -- NOT RETAIL. Void Assault, 1.0.0.150 (Kha'Zix released in 1.0.0.148). The globals are the 150 file's. Each cast stealths Kha'Zix for
 -- KhazixR Effect1 seconds with Effect3 percent movement speed (KhazixRStealth) and grants Unseen Threat (KhazixPDamage). The first cast opens
--- a window of Effect2 seconds (this script's buff, KhazixR) for one more cast, free of mana (150 tooltip: "can be cast a second time within
--- Effect2 seconds"). Between the two casts the slot waits Effect1 + 2 s, the RiotZed public source's lockout from 4.17 traffic. When the
+-- a window of Effect2 seconds (this script's buff, KhazixR) for one more cast, free of mana (150 tooltip: "[client text]"). Between the two casts the slot waits Effect1 + 2 s, the RiotZed public source's lockout from 4.17 traffic. When the
 -- window ends (second cast or time out) the slot gets its full cooldown with cooldown reduction, as the 1.0.0.132 AhriTumble does for its
 -- recasts. Evolved Active Camouflage: three casts in the window instead of two, and Effect4 percent less damage taken while stealthed
 -- (150 tooltip; KhazixRStealth.lua). CharVars.KhazixRCasts counts the casts of the open window. The evolution points are in

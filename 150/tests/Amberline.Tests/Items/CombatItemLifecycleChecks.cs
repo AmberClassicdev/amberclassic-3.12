@@ -106,7 +106,7 @@ public static partial class ChampionLiveRegressionChecks
             // (ProductionMatchComposition.Tick); a bare TickBuffs leaves it where it was. The add is TickRate 1, so
             // its BuffOnUpdateActions runs once a second after its first run. Batch 937: that first run is the buff's
             // first update after the hit (it only seeds LastTimeExecuted), so the first damage is one second after it
-            // (Entropy's "80 True Damage over 2.5 seconds": two pulses of 40). Before, the first run was one second
+            // (Entropy's "[client text]": two pulses of 40). Before, the first run was one second
             // after the hit and the first damage two. The red burn keeps the engine clock and its own split ticks.
             void Step(double dt)
             {

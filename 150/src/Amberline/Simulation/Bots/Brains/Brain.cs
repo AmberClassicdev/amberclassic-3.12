@@ -261,6 +261,8 @@ public sealed class SelfView
     public bool Zombie;
     /// <summary>Where its own living summoned units stand (Heimerdinger's turrets, Malzahar's voidlings, ...).</summary>
     public List<Position2> Pets = new();
+    /// <summary>3.12: where Zed's shadows stand (ZedWShadowBuff, ZedRShadowBuff); Ult: the one Death Mark left.</summary>
+    public List<(Position2 At, bool Ult)> Shadows = new();
     /// <summary>1.0.0.150: the share of its health each of them has left, in the order of <see cref="Pets"/>.</summary>
     public List<double> PetHealth = new();
     /// <summary>Amber Classic (owner, 18 December 2026: "LeBlanc's clone should move, Shaco's too"): its controllable clone (Shaco's

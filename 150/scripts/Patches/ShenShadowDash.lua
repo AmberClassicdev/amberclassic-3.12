@@ -1,7 +1,7 @@
 -- NOT RETAIL. ShenShadowDash (1.0.0.132 script) with the 1.0.0.134 changes (patch notes 1.0.0.134; Shen's patch history on the League of Legends
 -- wiki; Shen's wiki page of 5 November 2012, rev. 1450532; the 150 tooltip game_spell_tooltip_ShenShadowDash):
 --   "Taunt duration changed to 1.5 seconds at all ranks from 1 / 1.25 / 1.5 / 1.75 / 2": read from the player's 150 data (Effect1).
---   "Energy gain changed to 40 per champion hit from 50" and the tooltip "Restores @Effect2Amount@ Energy per champion affected": the dash's
+--   "Energy gain changed to 40 per champion hit from 50" and the tooltip "[client text]": the dash's
 --   collision branch gave 50, and the script refunded one champion per dash; it now refunds every champion (five at most), 40 each.
 --   "New Effect: 50 / 85 / 120 / 155 / 190 (+50% AP) damage to enemy champions": Effect4 + Coefficient x AP, magic, to each taunted champion.
 -- The damage reduction from taunted units is in the written ShenShadowDashCooldown.lua (the buff the dash puts on each taunted unit).

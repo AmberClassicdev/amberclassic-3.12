@@ -1,6 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Blood Price: every third attack that lands deals Effect2 (+ Coefficient2 x
--- bonus attack damage) besides, as damage of its own (Riot), for Effect4 percent of that in health, which goes into the well. Not given to
--- structures: not proven.
+-- bonus attack damage) besides, as damage of its own (Riot), for Effect4 percent of that in health, which goes into the well. Attacks on
+-- structures neither count nor use it up (Riot, 3.11 replays; wiki, October 2013).
 PersistsThroughDeath = true
 OnBuffActivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "AatroxBlade", EffectIDVarTable = "CharVars" } },
@@ -72,15 +72,15 @@ BuffOnHitUnitBuildingBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 0 } },
   } },
   { Function = BBIf, Params = { Src1Var = "Lands", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBIf, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-      { Function = BBSetVarInTable, Params = { DestVar = "AatroxHits", DestVarTable = "CharVars", SrcValue = 0 } },
-      { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AatroxWONHPowerBuff",
-          ResetDuration = 0 } },
-      { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION,
-          SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
-      { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-      { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_AI }, SubBlocks = {
-        { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_AI }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
+        { Function = BBIf, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "AatroxHits", DestVarTable = "CharVars", SrcValue = 0 } },
+          { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AatroxWONHPowerBuff",
+              ResetDuration = 0 } },
+          { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION,
+              SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
+          { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
           { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 2, SpellName = "AatroxW", LevelVar = "Level" } },
           { Function = BBGetSpellCoefficient, Params = { DestVar = "ScalingRatio", Coefficient = 2, SpellName = "AatroxW" } },
           { Function = BBGetStat, Params = { Stat = GetFlatPhysicalDamageMod, TargetVar = "Owner", DestVar = "ScalingStat" } },
@@ -108,15 +108,17 @@ BuffOnHitUnitBuildingBlocks = {
               DamageVar = "Damage", DamageType = PHYSICAL_DAMAGE, SourceDamageType = DAMAGESOURCE_PROC, PercentOfAttack = 1,
               SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
         } },
-      } },
-    } },
-    { Function = BBElse, Params = {}, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1,
-          DestVar = "AatroxHits", DestVarTable = "CharVars", MathOp = MO_ADD } },
-      { Function = BBIf, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-        { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AatroxWONHPowerBuff",
-            BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
-            Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+        { Function = BBElse, Params = {}, SubBlocks = {
+          { Function = BBMath, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1,
+              DestVar = "AatroxHits", DestVarTable = "CharVars", MathOp = MO_ADD } },
+          { Function = BBIf, Params = { Src1Var = "AatroxHits", Src1VarTable = "CharVars", Value2 = 2,
+              CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+            { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AatroxWONHPowerBuff",
+                BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1,
+                NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
+                IsHiddenOnClient = false } },
+          } },
+        } },
       } },
     } },
   } },

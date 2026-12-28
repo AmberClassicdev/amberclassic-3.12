@@ -50,7 +50,7 @@ CharOnDisconnectBuildingBlocks = {
     SlotNumber = 6, SlotType = InventorySlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true, FireWithoutCasting = false,
     UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false}},
 }
--- Hyper Charge's tooltip ("These attacks deal @Effect4Amount@% (@f1@) damage"): @f1@ is that percentage of his total attack damage, the number the
+-- Hyper Charge's tooltip ("[client text]"): @f1@ is that percentage of his total attack damage, the number the
 -- shots deal. Riot's 1.0.0.151 replays send it in Jayce's W slot (45.6 to 296 growing with his attack damage). Without this write the client shows 0.
 -- Transform's tooltip ("[client text]"): the hammer's resists, 5 to 35 in Riot's 3.12 replays (his R slot).
 UpdateSelfBuffActionsBuildingBlocks = {

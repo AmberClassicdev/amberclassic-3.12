@@ -5,7 +5,9 @@ internal static partial class LanguagePacks
     /// <summary>
     /// The voices of the thirteen languages that have their own, on files.amberclassic.dev/312-langues (size, SHA-256, unpacked bytes): the language
     /// projects of the solution lol_game_client_sln 0.0.0.249, each file checked by MD5 against its release manifest. Built by donnees/outils/voix.py,
-    /// which gives the same bytes on every run.
+    /// which gives the same bytes on every run. The two Chinese ones, with the texts, are Riot's tournament realm's (tmnt, solution 0.0.0.96: game
+    /// 3.12.0.251, voices zh_CN 0.0.0.33 and zh_TW 0.0.0.25, AIR 0.0.0.90, whose other files are this line's AIR client, byte for byte). The live
+    /// solution has no Chinese. Built by donnees/outils/chinois.py.
     /// </summary>
     static partial void LinePinsInto(Dictionary<string, Pin> pins)
     {
@@ -22,5 +24,7 @@ internal static partial class LanguagePacks
         pins["ro_RO"] = new(429275708, "31BC235F7063651AB7ACC89BA6E9E5D6699EC1BC2C44F9B200CAC927B018917B", 429275200);
         pins["ru_RU"] = new(441446236, "90F8C3B11781BEDF914EE15032BF48B1B9E6450554F2F80C8E3876EB6B1A5B4E", 441445728);
         pins["tr_TR"] = new(420179516, "1FCA65D04D9009D5E663BBE854806A21204206C09B35C13F2398D4FCF5F7D33E", 420179008);
+        pins["zh_CN"] = new(475919779, "6905EBFED0016B134DAD5568F4010B41838C682CB1D126A8AB9DD9088E3D4225", 475877259);
+        pins["zh_TW"] = new(415443079, "61610AB77273105F0FE6A105A497E5661B7D122A014EE3D5AC68123354C12758", 415402843);
     }
 }

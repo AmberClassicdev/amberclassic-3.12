@@ -54,7 +54,7 @@ check_package() {
 }
 # The game's own program is 32-bit, and exehost runs its movement code: a kernel without 32-bit programs cannot host a match.
 check_machine() {
-  # exehost is not ported to 3.12: without it the server moves the units with its own code.
+  # A package without exehost still plays: the server then moves the units with its own code, without contact between them.
   [ -e "$HERE/app/server/exehost" ] || return 0
   code=0
   "$HERE/app/server/exehost" >/dev/null 2>&1 </dev/null || code=$?

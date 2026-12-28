@@ -1,7 +1,9 @@
+using System.Reflection;
 using System.Text.Json;
 using Amberline.Core;
 using Amberline.Data;
 using Amberline.Network.Sessions;
+using Amberline.Simulation.Bots.Brains;
 using Amberline.Simulation.Maps;
 
 namespace Amberline.Tests.Bots;
@@ -22,6 +24,36 @@ public static class CompositionMatchChecks
         TestAssert.Equal("Amumu=jungle Ashe=2 Garen=0 Sona=2", Seated("Amumu", person: "Lux", "Amumu", "Garen", "Ashe", "Sona"), "beside a person");
         // A person with Smite jungles: no bot does, and the four bots take the three lanes.
         TestAssert.Equal("Annie=1 Ashe=2 Jax=0 Sona=2", Seated(jungler: null, person: "Nocturne", "Jax", "Annie", "Ashe", "Sona"), "beside a person who jungles");
+    }
+
+    [Check("brain.composition-first-decision-is-rehearsed", Serial = true, TimeoutSeconds = 300)] // Serial: the match reads the process's map.
+    public static void TheFirstDecisionIsRehearsed()
+    {
+        var roster = new List<SessionParticipantDefinition> { new(1, 0, "Person", "Ryze", Team.Order) };
+        foreach (var bot in new[] { "Skarner", "Zyra", "Nasus", "Graves", "Soraka" })
+            roster.Add(new((ulong)roster.Count + 1, (uint)roster.Count, bot + " Bot", bot, Team.Chaos, "SummonerFlash",
+                bot == "Skarner" ? "SummonerSmite" : "SummonerDot", IsBot: true));
+        using var runtime = MatchRuntime.CreateProduction(NavigationGrid.LoadDefault(), GameData.Default, readySettleSeconds: 0.0, roster: roster);
+        runtime.World.Clock.SetVirtual(0.0);
+        var session = runtime.Session;
+        session.CreateWorld();
+        var seats = (BrainSeats)session.MapPinged!.Target!;
+        object? Field(string name) => typeof(BrainSeats).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(seats);
+        var walks = Field("_walks");
+        var camps = ((Dictionary<int, float[]>)Field("_campFields")!).ToDictionary();
+        TestAssert.True(walks is not null && camps.Count > 0, "the walking distances are there before the match starts");
+        // Nothing of the rehearsal reaches the world: no spell learnt, nothing bought, no step.
+        foreach (var hero in session.Participants.Where(seat => seat.IsBot).Select(seat => seat.Hero!))
+            TestAssert.True(hero.SpellRanks.All(rank => rank == 0) && hero.Inventory.All(item => item is null) && hero.Waypoints.Count == 0, $"{hero.ChampionName} waits");
+        TestAssert.True(session.Authenticate(1, session.BuildKeyCheck(1)) is not null, "authenticate");
+        session.Spawn(1);
+        TestAssert.True(session.MarkReady(1), "ready");
+        session.RunSchedulers();
+        for (var tick = 0; tick < 10; tick++) runtime.Tick(1.0 / 30.0);
+        TestAssert.True(ReferenceEquals(walks, Field("_walks")), "the first decision works no map out again");
+        var after = (Dictionary<int, float[]>)Field("_campFields")!;
+        TestAssert.True(after.Count == camps.Count && camps.All(pair => ReferenceEquals(after[pair.Key], pair.Value)), "nor a camp");
+        TestAssert.True(session.Participants.Where(seat => seat.IsBot).All(seat => seat.Hero!.SpellRanks.Any(rank => rank > 0)), "and the bots play");
     }
 
     /// <summary>Chaos's bots and where the server sent each: "champion=lane" (0 top, 1 mid, 2 bottom) or "champion=jungle".</summary>

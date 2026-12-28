@@ -1064,6 +1064,7 @@ internal static class ProductionMatchComposition
                 },
             };
             var altars = treeline;
+            delivery.CreateFirstUnits312 = () => altars.EnsureStarted(combat.CurrentTime);
             var owedBefore = delivery.FirstSightStateProvider;
             delivery.FirstSightStateProvider = observer => owedBefore is null
                 ? altars.FirstSightState(observer.HeroNetId, observer.View.Known)
@@ -1166,6 +1167,27 @@ internal static class ProductionMatchComposition
                     ? session.DispatchSeatShop(seat, payload)
                     : session.DispatchSeatGameplay(seat, payload, gameplay.Dispatch, unit => unit.Team == seat.Team || TeamSight(seat.Team, unit)),
             };
+            // NOT RETAIL: the brains' first decision worked out the walk to every camp and point of the map and ran its code for the first time, in the
+            // match's first step (100 to 280 ms on the live server). A rehearsal does it while the players load: other seats with other brains, no memory,
+            // no voice and no hand, on the same world; only the walking distances, the map's own, go to the brains that play.
+            var rehearsalSight = new Amberline.Simulation.Bots.Brains.TeamSightNow(world, environment);
+            var rehearsal = new Amberline.Simulation.Bots.Brains.BrainSeats(world, combat, spells, waves, null,
+                (seat, unit) => unit.Team == seat.Team || TeamSight(seat.Team, unit))
+            {
+                SightNow = team => rehearsalSight.Of(team, VisibilityRules.BuildTeamProviders(world, team, delivery.Balls, holder.TeamSightAdditions),
+                    point => holder.ItemVision.RevealsStealthAt(team, point)),
+                SeesPoint = brainSeats.SeesPoint, Height = brainSeats.Height, Jungle = scheduler, Map = mapId, Treeline = treeline, Brush = brainSeats.Brush,
+                Walkable = brainSeats.Walkable, People = brainSeats.People, CanShop = brainSeats.CanShop, ShopFor = brainSeats.ShopFor,
+                Send = (_, _) => false,
+            };
+            session.WorldReady = () =>
+            {
+                try { brainSeats.TakeWalksOf(rehearsal); }
+                catch (Exception ex)
+                {
+                    sessionLog?.Write("GAMEPLAY", "WARN", "bots.rehearsal.failed", new Dictionary<string, object?> { ["error"] = ex.ToString() });
+                }
+            };
             // Amber Classic: the persons' chat lines reach the brains (gank requests, "gj" / "gg").
             chat.Heard = brainSeats.Hear;
             session.MapPinged = brainSeats.Pinged;
@@ -1198,14 +1220,16 @@ internal static class ProductionMatchComposition
                     : brainSeats.ComposeLanes(humans, laners, jungler >= 0 ? members[jungler] : null);
                 for (var k = 0; k < members.Count; k++)
                 {
-                    Amberline.Simulation.Bots.Brains.IBrain brain = brainKind == "utility"
+                    Amberline.Simulation.Bots.Brains.IBrain NewBrain() => brainKind == "utility"
                         ? new Amberline.Simulation.Bots.Brains.UtilityBrain(unchecked((uint)members[k].PlayerId), tuning[members[k].BotProfile, Amberline.Simulation.Bots.Brains.BotTuning.ModeOf(mapId, aram)],
                             unchecked((uint)members[k].PlayerId * 2654435761u ^ matchDraw), Amberline.Simulation.Bots.Brains.BrainBuilds.ClassOf(members[k].ChampionName))
                         : new Amberline.Simulation.Bots.Brains.MinimalBrain();
+                    var brain = NewBrain();
                     // The jungler keeps the mid lane's route for its walks home and for its lane play after twenty minutes.
                     // The Twisted Treeline has no mid lane: its jungler keeps the top lane's route (0).
-                    if (k == jungler) brainSeats.Attach(members[k], brain, twistedTreeline ? 0 : 1, jungler: true);
-                    else brainSeats.Attach(members[k], brain, laneOf[laners.IndexOf(members[k])]);
+                    var lane = k == jungler ? twistedTreeline ? 0 : 1 : laneOf[laners.IndexOf(members[k])];
+                    brainSeats.Attach(members[k], brain, lane, jungler: k == jungler);
+                    rehearsal.Attach(members[k], NewBrain(), lane, jungler: k == jungler);
                 }
             }
             // A brain that throws never ends the game: its seats go back to the scripts for the rest of the match.

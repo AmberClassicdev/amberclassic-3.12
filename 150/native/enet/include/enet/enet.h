@@ -283,6 +283,7 @@ typedef struct _ENetPeer
    enet_uint32   packetLossEpoch;
    enet_uint32   packetsSent;
    enet_uint32   packetsLost;
+   enet_uint32   commandsLost;       /**< NOT STOCK ENET (3.12): reliable commands of this connection whose first sending did not arrive */
    enet_uint32   packetLoss;          /**< mean packet loss of reliable packets as a ratio with respect to the constant ENET_PEER_PACKET_LOSS_SCALE */
    enet_uint32   packetLossVariance;
    enet_uint32   packetThrottle;
@@ -395,6 +396,7 @@ typedef struct _ENetHost
    size_t               maximumPacketSize;           /**< the maximum allowable packet size that may be sent or received on a peer */
    size_t               maximumWaitingData;          /**< the maximum aggregate amount of buffer space a peer may use waiting for packets to be delivered */
    int                  enforceWaitingDataLimit;     /**< enforce maximumWaitingData before allocating incoming payloads when enabled */
+   void (ENET_CALLBACK * sentCallback) (struct _ENetHost * host, struct _ENetPeer * peer); /**< NOT STOCK ENET (1.0.0.150): called after each datagram, its commands and buffers still in the host */
 } ENetHost;
 
 /**

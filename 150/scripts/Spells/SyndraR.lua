@@ -6,7 +6,7 @@
 -- Sequence measured on Riot's traffic (51 casts, replays 1.0.0.150, 151 and 152): SyndraRTimer (3 s) and the clip Spell4_cast at the cast;
 -- Syndra_R_ready on Syndra and on every Dark Sphere already on the ground; the three fly out as SyndraRSpread missiles; the rest is
 -- SyndraRWillFire's.
--- Transcendent: 75 more reach at rank 3 (V1.0.0.154; game_buff_tooltip_SyndraPassive, "Unleashed Power: Range increased by 75"). The 3.12 data
+-- Transcendent: 75 more reach at rank 3 (V1.0.0.154; game_buff_tooltip_SyndraPassive, "[client text]"). The 3.12 data
 -- has 675 at every rank, so AdjustCastInfo adds it.
 TargetExecuteBuildingBlocks = {
   -- 1.0.0.150: Riot's server turned the caster here (0x4D in the cast's frame, 10 of 10 of the 150/151 replays).

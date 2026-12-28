@@ -1289,7 +1289,7 @@ public static class CombatPackets
     /// EventFunctions&lt;ParamsMinionKill&gt;, vtable 0xad61fc, the Dragon's and Baron's too): ReadFromBuffer 0x4582e0 takes 0x11 bytes,
     /// [event u8][source u32][other u32][u32][u32]. Announcements_CLASSIC.ini [OnKillSpiderBoss] (1.0.0.150) shows no banner and plays no
     /// sound; its chat line is game_announcement_OnKillSpiderBoss_@src your team | enemy team@_chat ("@srctr name@ has defeated Vilemaw!"
-    /// for the killer's team, "The enemy team has defeated Vilemaw!" for the other), so the source is the killing champion. The other unit is
+    /// for the killer's team, "[client text]" for the other), so the source is the killing champion. The other unit is
     /// Vilemaw (RiotZed 4.17's event_neutral_kill: killer, victim). Reconstruction: the two last u32 are 0; no announcer token reads them (the
     /// token table registers none for ids 116 to 121) and what they held in 1.0.0.150 is not in the client.
     /// </summary>

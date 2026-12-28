@@ -211,27 +211,31 @@ public static class DominionBaseChecks
     }
 
     /// <summary>
-    /// Batch 668: the forcefield goes on the wire as the shipped script makes it. <c>OdinOpeningBarrierParticle.luaobj</c> binds
-    /// <c>Odin_Forcefield_green.troy</c> to the barrier (BindObjectVar Owner, SpecificTeamOnly the barrier's team). Batch 521 sent it unbound to keep
-    /// the blur after the camera looks away; the client drops a hidden system's one-shot layers either way (batch 668 record), so the bind is the script's.
+    /// 3.12: the forcefields are blue over the Order base and purple over the Chaos base, on no unit (six 3.11 replays of the Crystal Scar). Each team
+    /// gets its own; the other base lies in the fog. The 1.0.0.132 script drew a green one for a base's own team and a red one, gone from the 3.12 client, for the other.
     /// </summary>
-    [Check("dominion.opening-barrier-forcefield-is-bound-to-the-barrier")]
-    public static void OpeningBarrierForcefieldIsBoundToTheBarrier()
+    [Check("dominion.opening-barrier-forcefields-are-blue-and-purple")]
+    public static void OpeningBarrierForcefields()
     {
         WithMatch(runtime =>
         {
-            var seat = runtime.Session.Participants.Single(participant => participant.Team == Team.Order);
-            var wire = new List<Amberline.Network.Protocol.PlaintextPacket>();
-            runtime.Delivery.AddObserver(new Amberline.Network.Replication.ReplicationObserver(seat.PlayerId, seat.Team, seat.Hero!.NetId,
-                new Capture(wire), ready: true, view: seat.View));
+            var wires = runtime.Session.Participants.Select(seat =>
+            {
+                var wire = new List<Amberline.Network.Protocol.PlaintextPacket>();
+                runtime.Delivery.AddObserver(new Amberline.Network.Replication.ReplicationObserver(seat.PlayerId, seat.Team, seat.Hero!.NetId,
+                    new Capture(wire), ready: true, view: seat.View));
+                return (seat.Team, Wire: wire);
+            }).ToList();
             Advance(runtime, 2.0);
-            var barrier = Barriers(runtime).Single(unit => unit.Team == Team.Order);
-            var green = Amberline.Network.Protocol.SpellPackets.BuffNameHash("Odin_Forcefield_green");
-            var creates = wire.Select(packet => packet.Plaintext.ToArray())
-                .Where(bytes => bytes.Length == 73 && bytes[0] == 0x8D && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(6)) == green).ToList();
-            TestAssert.Equal(1, creates.Count, "the Order client gets the Order barrier's green forcefield once");
-            TestAssert.Equal(barrier.NetId, BinaryPrimitives.ReadUInt32LittleEndian(creates[0].AsSpan(29)),
-                "the forcefield is bound to the barrier (the script's BindObjectVar Owner)");
+            foreach (var (team, wire) in wires)
+                foreach (var (effect, expected) in new[] { ("Odin_Forcefield_blue", team == Team.Order ? 1 : 0), ("Odin_Forcefield_purple", team == Team.Order ? 0 : 1), ("Odin_Forcefield_green", 0), ("Odin_Forcefield_red", 0) })
+                {
+                    var hash = Amberline.Network.Protocol.SpellPackets.BuffNameHash(effect);
+                    var creates = wire.Select(packet => packet.Plaintext.ToArray())
+                        .Where(bytes => bytes.Length == 73 && bytes[0] == 0x8D && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(6)) == hash).ToList();
+                    TestAssert.Equal(expected, creates.Count, $"{team}: {effect}");
+                    TestAssert.True(creates.All(bytes => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(29)) == 0), $"{effect} is on no unit");
+                }
         });
     }
 

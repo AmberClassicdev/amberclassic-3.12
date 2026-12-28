@@ -1,6 +1,6 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Onslaught of Shadows' charge (see HecarimUlt): the move, then the shockwave where it ends. The shockwave adds Flee (BUFF_Flee, new in
--- 1.0.0.150: "causing nearby enemies to flee from Hecarim", game_spell_tooltip_HecarimUlt; Flee.luaobj is the "Terrify" buff with
+-- 1.0.0.150: "[client text]", game_spell_tooltip_HecarimUlt; Flee.luaobj is the "Terrify" buff with
 -- globalterrify.troy), not the wandering Fear: the unit's AI script runs it straight away from Hecarim (OnFleeBegin, MakeFleePoint).
 -- 3.12: the shockwave deals no damage (patch notes V3.8).
 OnBuffActivateBuildingBlocks = {

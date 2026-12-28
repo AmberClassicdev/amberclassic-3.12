@@ -159,10 +159,9 @@ public static class BbShenChecks
         AdvanceToClock(match, castAt + 2.7);
         TestAssert.Near(0.0, Distance(start, match.Hero.Position), 1.0, "still channeling 2.7 s in (the 1.0.0.150 channel is 3 seconds)");
         AdvanceToClock(match, castAt + 3.7);
-        var behind = match.Runtime.Movement.ClientAnchor(new Position2(7950.0, 7000.0));
-        var floor = match.Runtime.Navigation.ClosestSummonPlacement(behind, match.Runtime.Movement.MovementRadius(match.Hero));
+        var floor = match.Runtime.Movement.TeleportLanding(new Position2(7950.0, 7000.0));
         TestAssert.True(Distance(match.Hero.Position, floor) < 3.0,
-            $"Shen arrives on the floor nearest the point 150 behind the ally after the channel ({match.Hero.Position}, floor {floor})");
+            $"Shen arrives where a teleport to the point 150 behind the ally lands, after the channel ({match.Hero.Position}, floor {floor})");
         TestAssert.Near(5.0, Vanishes(match, match.Ally, "ShenStandUnitedShield", 9.0) - shieldSeen, 0.15, "the ally's shield runs 5 seconds (V1.0.0.134)");
     }
 

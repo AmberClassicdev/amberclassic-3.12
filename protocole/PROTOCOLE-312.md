@@ -1,7 +1,7 @@
 # Protocole de jeu 1.0.0.150 → 3.12.0.258
 
 Comparaison des deux `League of Legends.exe` (150 : md5 36cc42353916738937185998666ca3ac ; 3.12 : md5
-dfd1caed6c9ff757f759d2e8a50f756c), contrôlée sur 8 replays Riot 3.12. Depuis, un vrai client 3.12.0.258 a chargé et
+dfd1caed6c9ff757f759d2e8a50f756c), contrôlée sur 20 replays Riot 3.12. Depuis, un vrai client 3.12.0.258 a chargé et
 joué des parties sur le serveur : voir « Essais avec le vrai client ».
 
 Les mêmes tables existent sous forme lisible par un programme dans `table/`. La conversion des numéros, dans les deux
@@ -9,10 +9,10 @@ sens, est dans `outils/correspondance.py`.
 
 ## Sources et niveaux de preuve
 
-- **A** (129 paquets) : vu dans les replays 3.12, chaque paquet lu jusqu'à son dernier octet.
-- **B** (21 paquets) : absent des replays 3.12. Vu dans des replays 3.11 avec le même numéro, et lectures du gestionnaire 3.12
+- **A** (135 paquets) : vu dans les replays 3.12, chaque paquet lu jusqu'à son dernier octet.
+- **B** (17 paquets) : absent des replays 3.12. Vu dans des replays 3.11 avec le même numéro, et lectures du gestionnaire 3.12
   compatibles. SetItem fait exception : jamais vu, taille du 150 et du 4.17, mêmes lectures dans les deux exécutables.
-- **C** (63 paquets) : exécutable seulement. « ? » : taille non établie ; « ≥ n » : dernier octet lu par le gestionnaire.
+- **C** (61 paquets) : exécutable seulement. « ? » : taille non établie ; « ≥ n » : dernier octet lu par le gestionnaire.
   Une taille suivie de « ? » vient du 4.17 seul.
 
 « identique ? » : les deux gestionnaires lisent les mêmes champs, sans trafic des deux côtés pour comparer les tailles.
@@ -21,12 +21,14 @@ sens, est dans `outils/correspondance.py`.
 Les noms viennent des symboles RTTI de l'exécutable 3.12 quand ils y sont (97 paquets), sinon du 4.17 (dépôt RiotZed, MIT), rapprochés
 par numéro et par format. Les noms de champs viennent du 4.17 ; leur position est retenue seulement si la taille 3.12 est la même.
 
-Replays : 3 en 3.12.0.258 et 5 en 3.12.0.251, soit 6 parties distinctes (deux parties ont été enregistrées deux fois). Toutes en
-CLASSIC sur la carte 1, 49 champions sur 116. Les formats ont été établis sur 7 replays. Le huitième, décodé ensuite, n'a montré
-aucun écart, mais c'est l'enregistrement par un joueur d'une partie déjà vue en spectateur : ce n'est pas une partie de plus.
-20 replays 3.11 et un 3.13 ont servi de comparaison. Le 3.13 change déjà MissileReplication, CastSpellAns, SpawnLevelProp,
+Replays : 12 en 3.12.0.258 et 8 en 3.12.0.251, soit 18 parties distinctes (deux parties ont été enregistrées deux fois). Toutes en
+CLASSIC sur la carte 1, 79 champions sur 116. Les formats ont été établis sur 7 replays, puis essayés sur les 13 autres. Aucun
+paquet déjà lu n'a changé de format, à deux compléments près : l'événement 142 (72 octets) et ChangeCharacterVoice, où un octet
+sans usage suit quand @5 vaut 1. Six paquets jamais vus jusque-là sont passés au niveau A avec la taille annoncée.
+28 replays 3.11 (dont un très court) et un 3.13 ont servi de comparaison. Le 3.13 change déjà MissileReplication, CastSpellAns, SpawnLevelProp,
 SynchVersion et les numéros d'événement : il ne peut pas servir de source directe pour ces paquets. Le 3.11 a les mêmes numéros
-de paquet que le 3.12 mais des formats plus courts pour SpawnMinion (170) et SpawnPet (303).
+de paquet que le 3.12 mais des formats plus courts pour SpawnMinion (170) et SpawnPet (303),
+et des numéros d'événement décalés (voir Événements).
 
 ## Numéros
 
@@ -66,7 +68,7 @@ l'exécutable.
 Tables complètes dans `outils/replication312.py`. Ce qui change depuis le 150 : une longueur u8 après les bits de chaque ensemble ;
 les flottants sont codés (FF pour 0, FE devant une valeur brute quand il le faut, sinon 4 octets) et les entiers sont écrits par
 groupes de 7 bits ; mGoldTotal, ManaCost_Ex8 à 15 et mPercentCCReduction sont ajoutés aux héros ; chez les tourelles, mHP et mMaxHP
-passent dans l'ensemble 3 et mMaxMP, mMP ouvrent l'ensemble 1. Toutes les unités des 8 replays se lisent avec une de ces tables.
+passent dans l'ensemble 3 et mMaxMP, mMP ouvrent l'ensemble 1. Toutes les unités des 20 replays se lisent avec une de ces tables.
 
 ## Ce qui reste à établir
 
@@ -129,11 +131,11 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 | 1C | 1C | NPC_BuffUpdateCount | 19 | 19 | identique | A | buffSlot u8 @5, count u8 @6, duration f32 @7, runningTime f32 @B, casterNetID @F |
 | 1E | 1E | NPC_BuffReplaceGroup | 32 à 59 | 32 à 113 | identique | A |  |
 | 1F | 1F | NPC_SetAutocast | 7 | 7 | identique | A | slot @5, critSlot @6 |
-| 21 | 21 | DeathRecap | 514 à 1442 | 166 à 2002 | changé | A | numéros d'événement changés ; tueur @5, u32 taille @E, u32 n @12, entrées @16 : f32 temps, u16, événement u8, source u32, paramètres. Voir formats312.py |
+| 21 | 21 | DeathRecap | 514 à 1442 | 166 à 2074 | changé | A | numéros d'événement changés ; tueur @5, u32 taille @E, u32 n @12, entrées @16 : f32 temps, u16, événement u8, source u32, paramètres. Voir formats312.py |
 | 22 | 22 | UnitAddGold | 17 | 17 | identique | A | targetNetID @5, sourceNetID @9, gold f32 @D |
 | 23 | 23 | AddUnitPerceptionBubble | 33 | 45 | changé | A | type u32 @5, client u32 @9, rayon f32 @D, unité @11, position vec3 @15, durée f32 @21, identifiant @25, drapeaux u32 @29 |
 | 24 | 24 | S2C_MoveCameraToPoint | 34 | 34 | identique | A | bitfield u8 @5, x f32 @6, y f32 @A, z f32 @E, x f32 @12, y f32 @16, z f32 @1A, travelTime f32 @1E |
-| 25 | 25 | S2C_LineMissileHitList | 11 à 27 | 11 à 19 | identique | A |  |
+| 25 | 25 | S2C_LineMissileHitList | 11 à 27 | 11 à 27 | identique | A |  |
 | 26 | 26 | S2C_MuteVolumeCategory |  | ≥ 8 ? | à comparer | C |  |
 | 27 | 27 | ServerTick |  | 9 | identique ? | C | delta f32 @5 |
 | 28 | 28 | S2C_StopAnimation | 7 à 13 | 7 à 24 | identique | A |  |
@@ -174,25 +176,25 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 | 55 | 57 | S2C_RemoveDebugObject |  | ? | identique ? | C |  |
 | 56 | 58 | S2C_CreateUnitHighlight |  | 9 | identique ? | C | unitNetworkID @5 |
 | 57 | 59 | S2C_DestroyClientMissile | 5 | 5 | identique | A |  |
-| 58 | 5A | S2C_SetSpellLevel | 9 | 9 | identique ? | B |  |
+| 58 | 5A | S2C_SetSpellLevel | 9 | 9 | identique ? | A |  |
 | 59 | 5B | S2C_StartGame | 6 | 6 | identique | A | bitfield u8 @5 |
 | 5B | 5D | NPC_Hero_Die | 17 | 23 | changé | A | tueur @5, type de dégâts u8 @9, source @D (@A à @C non lus), durée de mort f32 @11, drapeaux u8 @15, type de mort u8 @16 |
 | 5C | 5E | S2C_FadeOutMainSFX | 9 | 9 | identique | A | fadeTime f32 @5 |
-| 5E | 60 | WaypointGroup | 20 à 614 | 20 à 982 | identique | A | comme 150 |
+| 5E | 60 | WaypointGroup | 20 à 614 | 20 à 1021 | identique | A | comme 150 |
 | 5F | 61 | S2C_StartSpawn | 7 | 7 | identique | A | numbBotsOrder u8 @5, numbBotsChaos u8 @6 |
 | 60 | 62 | S2C_CreateNeutral | 331 | 335 | changé | A | comme 150, plus niveau initial i32 @14A ; animation de découverte absente : 4A |
-| 61 | 63 | WaypointGroupWithSpeed | 53 à 327 | 53 à 356 | identique | A | comme 150 |
+| 61 | 63 | WaypointGroupWithSpeed | 53 à 327 | 53 à 506 | identique | A | comme 150 |
 | 62 | 64 | UnitApplyDamage | 18 | 18 | identique | A | bitfield u8 @5, targetNetID @6, sourceNetID @A, damage f32 @E |
 | 63 | 65 | ModifyShield | 10 | 10 | identique | A | bitfield u8 @5, amount f32 @6 |
 | 64 | 66 | S2C_PopCharacterData | 9 | 9 | identique | A | id u32 @5 |
 | 65 | 67 | NPC_BuffAddGroup | 45 à 144 | 45 à 243 | identique | A |  |
 | 66 | 68 | S2C_AI_TargetSelection |  | ? | identique ? | C |  |
 | 67 | 69 | AI_TargetS2C | 9 | 9 | identique | A | mTargetID @5 |
-| 68 | 6A | S2C_SetAnimStates | 6 à 258 | 6 à 510 | identique | A |  |
+| 68 | 6A | S2C_SetAnimStates | 6 à 258 | 6 à 748 | identique | A | |
 | 69 | 6B | S2C_ChainMissileSync | 29 à 37 | 37 | identique ? | B | missileNetID @1, nombre u32 @5, propriétaire @9, cibles @D : 13 + 4 par cible (6 cibles en 3.11, 1 en 3.13) |
 | 6B | 6D | S2C_ForceCreateMissile |  | 9 | à comparer | A | missileNetID @5 |
 | 6C | 6E | BuyItemAns | 12 | 13 | changé | A | objet u32 @5, emplacement u8 @9, nombre u8 @A, charges u8 @B (nouveau), drapeaux u8 @C |
-| 6D | 6F | S2C_SetSpellData |  | 14 | identique ? | B | mNetObjID @5, mHashedSpellName @9, mSpellSlot u8 @D |
+| 6D | 6F | S2C_SetSpellData |  | 14 | identique ? | A | mNetObjID @5, mHashedSpellName @9, mSpellSlot u8 @D |
 | 6E | 70 | S2C_PauseAnimation |  | 6 | identique ? | A | bitfield u8 @5 |
 | 70 | 72 | S2C_CameraBehavior | 17 | 17 | identique | A | x f32 @5, y f32 @9, z f32 @D |
 | 71 | 73 | S2C_AnimatedBuildingSetCurrentSkin | 10 | 10 | identique | A | team u8 @5, skinID u32 @6 |
@@ -203,12 +205,12 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 | 79 | 7B | NPC_BuffRemove2 | 14 | 14 | identique | A | buffSlot u8 @5, buffNameHash u32 @6, runTimeRemove f32 @A |
 | 7A | 7C | SpawnMinionS2C | 168 | 174 | changé | A | net id @5, propriétaire @9 (nouveau), node @D, position vec3 @E, skin i32 @1A, clone @1E, drapeaux u16 @22, ciblable u32 @24, taille de vision f32 @28, nom char[64] @2C, skin char[64] @6C, niveau u16 @AC |
 | 7C | 7E | S2C_ToggleFoW |  | ? | identique ? | C |  |
-| 7D | 7F | S2C_ToolTipVars | 24 à 313 | 32 à 1682 | changé | A | u16 n @5, puis n x 25 octets : propriétaire u32, emplacement u8, 5 f32 (150 : 3 f32, 17 octets) |
+| 7D | 7F | S2C_ToolTipVars | 24 à 313 | 32 à 2257 | changé | A | u16 n @5, puis n x 25 octets : propriétaire u32, emplacement u8, 5 f32 (150 : 3 f32, 17 octets) |
 | 81 | 83 | WaypointListHeroWithSpeed |  | ≥ 9 ? | identique ? | C |  |
 | 82 | 84 | S2C_SetInputLockFlag | 10 | 10 | identique | A | inputLockFlags u32 @5, bitfield u8 @9 |
 | 83 | 85 | CHAR_SetCooldown | 10 | 10 | identique | A |  |
-| 84 | 86 | CHAR_CancelTargetingReticle |  | 6 | identique ? | C | bitfield u8 @5 |
-| 85 | 87 | FX_Create_Group | 81 à 2025 | 85 à 4096 | changé | A | u8 n groupes @5 ; en-tête de groupe inchangé ; effet de 60 octets : les 56 du 150 puis un f32 (1.0 en trafic, sens non établi) |
+| 84 | 86 | CHAR_CancelTargetingReticle |  | 6 | identique ? | A | bitfield u8 @5 |
+| 85 | 87 | FX_Create_Group | 81 à 2025 | 85 à 9964 | changé | A | u8 n groupes @5 ; en-tête de groupe inchangé ; effet de 60 octets : les 56 du 150 puis un f32 (1.0 en trafic, sens non établi) |
 | 86 | 88 | S2C_QueryStatusAns | 6 | 6 | identique | A | res u8 @5 |
 | 87 | 89 | Building_Die | 9 | 13 | changé | A | attaquant @5, dernier héros @9 (nouveau) |
 | 89 | 8C | S2C_HandleQuestUpdate |  | 396 | identique ? | B |  |
@@ -234,12 +236,12 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 | A7 | AA | S2C_AI_State |  | ? | identique ? | C |  |
 | A8 | AB | S2C_SetFoWStatus |  | 6 | identique ? | C | bitfield u8 @5 |
 | AB | AE | OnEnterLocalVisiblityClient | 7 à 15 | 7 à 15 | identique | A |  |
-| AD | B0 | S2C_PlayAnimation | 17 à 25 | 20 à 35 | changé | A | drapeaux u32 @5 (bits renumérotés, voir plus haut), f32 @9, f32 @D (nouveau, toujours 0 en trafic, sens non établi), nom (chaîne C) @11 ; bits des drapeaux renumérotés |
+| AD | B0 | S2C_PlayAnimation | 17 à 25 | 20 à 38 | changé | A | drapeaux u32 @5 (bits renumérotés, voir plus haut), f32 @9, f32 @D (nouveau, toujours 0 en trafic, sens non établi), nom (chaîne C) @11 ; bits des drapeaux renumérotés |
 | AE | B1 | S2C_RefreshAuxiliaryText |  | ? | identique ? | C |  |
 | AF | B2 | SetFadeOut_Push | 15 | 15 | identique | A | id @5, fadeTime f32 @7, fadeTargetValue f32 @B |
 | B0 | B3 | S2C_OpenTutorialPopup |  | 133 ? | à comparer | C |  |
 | B1 | B4 | S2C_RemoveUnitHighlight |  | 9 | identique ? | C | unitNetworkID @5 |
-| B2 | B5 | NPC_CastSpellAns | 96 à 317 | 108 à 431 | changé | A | début inchangé jusqu'à @9, SpellCastInfo @A : u16 longueur, hash du sort, id de lancement, niveau u8, vitesse d'attaque f32, lanceur, hash du paquet, id du missile, cible vec3, fin de cible vec3, u8 n x 17 octets (net id, vec3, résultat), 5 f32, drapeaux u8, emplacement u8, mana f32, départ vec3, munitions i32, recharge f32 : 98 + 17n octets. Les 12 octets nouveaux sont le hash du paquet, les munitions et la recharge |
+| B2 | B5 | NPC_CastSpellAns | 96 à 317 | 108 à 465 | changé | A | début inchangé jusqu'à @9, SpellCastInfo @A : u16 longueur, hash du sort, id de lancement, niveau u8, vitesse d'attaque f32, lanceur, hash du paquet, id du missile, cible vec3, fin de cible vec3, u8 n x 17 octets (net id, vec3, résultat), 5 f32, drapeaux u8, emplacement u8, mana f32, départ vec3, munitions i32, recharge f32 : 98 + 17n octets. Les 12 octets nouveaux sont le hash du paquet, les munitions et la recharge |
 | B4 | B7 | NPC_BuffAdd2 | 29 | 29 | identique | A | buffSlot u8 @5, buffType u8 @6, count u8 @7, isHidden u8 @8, buffNameHash u32 @9, packageHash u32 @D, runningTime f32 @11, duration f32 @15, casterNetID @19 |
 | B5 | B8 | S2C_OpenAFKWarningMessage |  | ? | identique ? | C |  |
 | B6 | B9 | WaypointList |  | ≥ 9 ? | à comparer | C |  |
@@ -251,7 +253,7 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 | BE | C1 | SynchSimTimeS2C | 9 | 9 | identique | A | synchtime f32 @5 |
 | BF | C2 | SyncMissionStartTimeS2C | 9 | 9 | identique | A | startTime f32 @5 |
 | C0 | C3 | S2C_Neutral_Camp_Empty | 14 | 14 | identique | A |  |
-| C1 | C4 | OnReplication | 23 à 10124 | 21 à 10058 | changé | A | sync u32 @5, u8 unités @9 ; par unité : masque u8, net id ; par ensemble : bits u32, longueur u8 (nouveau), valeurs codées selon le type du champ. Ordre des ensembles 0, 1, 2, 3, 5, 4. Voir replication312.py |
+| C1 | C4 | OnReplication | 23 à 10124 | 21 à 10068 | changé | A | sync u32 @5, u8 unités @9 ; par unité : masque u8, net id ; par ensemble : bits u32, longueur u8 (nouveau), valeurs codées selon le type du champ. Ordre des ensembles 0, 1, 2, 3, 5, 4. Voir replication312.py |
 | C2 | C5 | S2C_EndOfGameEvent |  | 6 | identique ? | C | teamIsOrder u8 @5 |
 | C3 | C6 | S2C_EndGame | 6 | 6 | identique | A | bitfield u8 @5 |
 | C5 | C8 | S2C_PopAllCharacterData |  | 5 | identique ? | A |  |
@@ -288,8 +290,8 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 |  | F1 | S2C_CreateFollowerObject |  | 142 | nouveau | B | netObjID @5, netNodeID u8 @9, skinID i32 @A, internalName @E, charName @4E |
 |  | F2 | S2C_ReattachFollowerObject |  | 9 | nouveau | B | newMasterID @5 |
 |  | F3 | S2C_PlayContextualEmote |  | ? | nouveau | C |  |
-|  | F5 | S2C_SetHoverIndicatorTarget |  | 9 | nouveau | B | mTargetID @5 |
-|  | F6 | S2C_SetHoverIndicatorEnabled |  | 6 | nouveau | B | mEnabled u8 @5 |
+|  | F5 | S2C_SetHoverIndicatorTarget |  | 9 | nouveau | A | mTargetID @5 |
+|  | F6 | S2C_SetHoverIndicatorEnabled |  | 6 | nouveau | A | mEnabled u8 @5 |
 |  | F7 | S2C_SystemMessage |  | ≥ 10 ? | nouveau | C |  |
 |  | F8 | S2C_ChangeEmitterGroup |  | 266 | nouveau | B |  |
 |  | F9 | S2C_UpdateRestrictedChatCount |  | 9 | nouveau | C | chatMsgCount i32 @5 |
@@ -307,7 +309,7 @@ python3 protocole/outils/verifier.py replay.jsonl.gz
 |  | 109 | NPC_BuffUpdateNumCounter |  | 12 | nouveau | A | buffSlot u8 @7, counter @8 |
 |  | 10B | S2C_SetUndoEnabled |  | 8 | nouveau | A | undoStackLength u8 @7 |
 |  | 10C | S2C_SetInventory |  | 95 | nouveau | A | 8 x (objet u32, emplacement u8, nombre u8, charges u8) @7, puis 8 temps de recharge f32 (-1 en trafic) @3F |
-|  | 10D | S2C_ChangeMissileSpeed |  | 15 | nouveau | C | speed f32 @7, delay f32 @B |
+|  | 10D | S2C_ChangeMissileSpeed |  | 15 | nouveau | A | speed f32 @7, delay f32 @B |
 |  | 10E | S2C_SetCanSurrender |  | 8 | nouveau | A | bitfield u8 @7 |
 |  | 10F | S2C_UnitSetLookAt |  | 24 | nouveau | A | type u8 @7, x f32 @8, y f32 @C, z f32 @10, targetID @14 |
 |  | 110 | S2C_DestroyUnit |  | ? | nouveau | C |  |
@@ -374,7 +376,11 @@ Relevé dans les fonctions d'envoi des deux exécutables. Les replays ne contien
 
 Numéros de l'octet @5 de OnEvent (A3), OnEventWorld (44) et DeathRecap (21), lus dans la table du client 3.12 (149 noms). Supprimé depuis le 150 : OnQueuedParticleLimitReached (115).
 
-Tailles des paramètres vues en trafic 3.12 : OnEvent 4, 31, 36 : 60 octets ; 67 : 32 ; 6, 10 à 13, 55, 62 à 64 : 5. OnEventWorld 109, 118 : 4 octets ; 110, 111 : 8 ; 139 à 141 : 72. DeathRecap 16, 17 : 31 ; 45 : 23 ; 46 : 19. Les autres tailles ne sont pas vérifiées.
+Tailles des paramètres vues en trafic 3.12 : OnEvent 4, 31, 36 : 60 octets ; 67 : 32 ; 6, 10 à 13, 55, 62 à 64 : 5. OnEventWorld 109, 118 : 4 octets ; 110, 111 : 8 ; 139 à 142 : 72. DeathRecap 16, 17 : 31 ; 45 : 23 ; 46 : 19. Les autres tailles ne sont pas vérifiées.
+
+En 3.11, les événements 105 à 138 portent le numéro 3.12 moins 4 : mêmes suites de tailles dans le trafic (105 : 4 octets ; 106, 107 : 8 ;
+114 : 4 ; 135 à 138 : 72 ; 115 à 124 : 8 ; 125 à 129 : 4). Un événement de cette plage relevé dans un replay 3.11 doit être
+converti avant usage. Déduit des tailles, pas lu dans un exécutable 3.11 ; 109 à 113 et 130 à 134 n'ont pas été vus, ni le début du décalage avant 105.
 
 | 3.12 | 150 | Nom |
 |---|---|---|

@@ -370,8 +370,11 @@ internal sealed class ProductionServices
         // only a still-owned move; its ordinary completion sends the unlock.
         // The original start packet is routed after this snapshot when both
         // happen in one flush, so never duplicate that start on new sight.
+        // A client that held the unit in fog got the clip when it was played
+        // (ReplicationDelivery.CanRoute): only one that did not needs it here.
         if (entity.Alive && entity.ForcedMove is { Completed: false } move &&
-            !Delivery.IsAnimationPending(entity.NetId))
+            !Delivery.IsAnimationPending(entity.NetId) &&
+            !(observer.View.MoveClips.TryGetValue(entity.NetId, out var shown) && ReferenceEquals(shown, move)))
         {
             // Lee Sin's two dashes are script moves (BlindMonkQTwoDash and BlindMonkWOneDash play a locked, looping clip while the move
             // runs, BBPlayAnimation Lock=true); the move's effect is the script's name. Reconstruction: retail's late-observer clip behaviour is
