@@ -3,13 +3,11 @@ using System.Text;
 namespace Amberline.AirCompanion;
 
 /// <summary>
-/// NOT RETAIL (1.0.0.150 line, owner's ask of 21 December 2026: one language for the texts and another for the voices): the game's own setting for
-/// it. Read in the 1.0.0.150 executable: LoLAudio's load (0x82b6ef) takes the game's language, then <c>[Hacks] OverrideAudioLocalization</c> when it
-/// is set, for <c>LoL_Audio_&lt;locale&gt;.fev</c> and the voice banks; the texts keep Locale.cfg's language. The key is read (0x94cca0) from
-/// <c>DATA/CFG/defaults/Game.cfg</c>, then from the player's Game.cfg.
-/// <para>It is written into the defaults file, which the game always reads by that path. The player's own file is not used: the game takes it from
-/// its Config folder (0x794b10) and copies <c>DATA/CFG/Game.cfg</c> there only while it has none (0x794e40). No shipped file names the key, so without
-/// a language of their own for the voices the defaults file is Riot's, byte for byte.</para>
+/// NOT RETAIL (the 1.0.0.150 line's choice of one language for the texts and another for the voices): the game's own setting for it. Read in the
+/// 3.12.0.258 executable: the voices take the game's language, then <c>[Hacks] OverrideAudioLocalization</c> when it is set (0xa55c2e), for
+/// <c>LoL_Audio_&lt;locale&gt;.fev</c> and the voice banks; when that file is not there the game loads en_US's (0xaaae5c). The texts keep Locale.cfg's language.
+/// <para>It is written into the defaults file (<c>DATA/CFG/defaults/Game.cfg</c>). The shipped file does not name the key, so without a language of
+/// their own for the voices it is Riot's, byte for byte.</para>
 /// </summary>
 internal static class GameVoices
 {
@@ -18,15 +16,18 @@ internal static class GameVoices
     private static string PathOf(string gameDirectory) => Path.Combine(gameDirectory, "DATA", "CFG", "defaults", "Game.cfg");
 
     /// <summary>
-    /// The languages the voices can be in: those whose game project is on the PC, and those the host has a pack for (with its size). AIR needs nothing
-    /// for them. zh_CN is left out: Riot's pack has no LoL_Audio_zh_CN.fev, so the game could not load its voices.
+    /// The languages the voices can be in: those whose game project is on the PC, and those the host has a pack for (with its size). en_AU and en_GB
+    /// are left out: their projects (0.0.0.14 and 0.0.0.150) hold en_US's files, byte for byte.
     /// </summary>
     internal static IReadOnlyList<GameLanguage.Choice> Offered(string gameDirectory) => GameLanguage.All
-        .Where(choice => choice.Locale != "zh_CN")
+        .Where(choice => LanguageOf(choice.Locale) == choice.Locale)
         .Select(choice => choice.Locale == GameLanguage.DefaultLocale || GameLanguagePack.FindNewestRelease(gameDirectory, choice.Locale) is not null ? choice
             : LanguagePacks.Pins.TryGetValue(choice.Locale, out var pin) ? choice with { DownloadBytes = pin.Size } : null)
         .OfType<GameLanguage.Choice>()
         .ToList();
+
+    /// <summary>The language of the voices that go with a text: its own, en_US for the two other Englishes.</summary>
+    internal static string LanguageOf(string text) => text is "en_AU" or "en_GB" ? GameLanguage.DefaultLocale : text;
 
     /// <summary>The voices' own language the game is set to, when it is on the PC; null for the texts' language.</summary>
     internal static GameLanguage.Choice? Current(string gameDirectory, IReadOnlyList<GameLanguage.Choice> offered) =>
@@ -47,17 +48,20 @@ internal static class GameVoices
     }
 
     /// <summary>
-    /// Sets the voices' language (null: the texts' one) before the packs are deployed; a pack that is not on the PC is fetched first, and one that
-    /// cannot be keeps <paramref name="current"/>. Never stops a start.
+    /// Sets the voices' language (<paramref name="picked"/>; null: the one of <paramref name="text"/>) before they are deployed. Voices that are not on
+    /// the PC are fetched first. When the texts' own cannot be, nothing is written: the game falls back to en_US's by itself, the next window still
+    /// opens on "same as the text", and its Play tries again. When a language picked by name cannot be, the start keeps <paramref name="current"/>, else
+    /// the texts' own if they are there, else English, and the next window shows it. Never stops a start.
     /// </summary>
-    internal static void Apply(string gameDirectory, GameLanguage.Choice? picked, GameLanguage.Choice? current, Action<string> write)
+    internal static void Apply(string gameDirectory, GameLanguage.Choice text, GameLanguage.Choice? picked, GameLanguage.Choice? current, Action<string> write)
     {
-        // The texts' pack, fetched just before, can be the same one.
-        if (picked is { DownloadBytes: > 0 } && GameLanguagePack.FindNewestRelease(gameDirectory, picked.Locale) is null &&
-            !(GameLanguage.Fetch is not null && GameLanguage.Fetch(gameDirectory, picked)))
+        var wanted = picked ?? Offered(gameDirectory).FirstOrDefault(choice => choice.Locale == LanguageOf(text.Locale));
+        if (wanted is { DownloadBytes: > 0 })
         {
-            write($"voices: the pack of {picked.Locale} could not be downloaded; the start keeps {current?.Locale ?? "the texts' language"}");
-            picked = current;
+            var fetched = GameLanguage.Fetch is not null && GameLanguage.Fetch(gameDirectory, wanted);
+            // The texts' own voices when they are there: a start that asked for a third language keeps them.
+            if (!fetched && picked is not null) picked = current ?? (GameLanguagePack.FindNewestRelease(gameDirectory, text.Locale) is not null ? null : GameLanguage.All[0]);
+            write($"voices: the pack of {wanted.Locale} {(fetched ? "was downloaded" : $"could not be downloaded; {(picked is null && wanted.Locale == LanguageOf(text.Locale) ? "the game falls back to en_US's, and the next start tries again" : $"the start has the voices of {picked?.Locale ?? "the texts' language"}")}")}");
         }
         try
         {

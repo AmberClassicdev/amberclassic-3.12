@@ -9,10 +9,14 @@ namespace Amberline.Platform;
 public sealed partial class PlatformAccounts
 {
     /// <summary>
-    /// The summoner icons the panel gives: those both 3.12 clients hold (AIR's image packs and the game's profileIcon files). 501 is in AIR only
-    /// and 554 to 569 are in the game only.
+    /// NOT RETAIL (owner's ask, 28 December 2026: every summoner icon for every account): the icons beyond the stock 0 to 42 that both 3.12 clients
+    /// hold, AIR's buddy icon pack and the game's profileIcon files; retail gave them one by one. Left out: 501, AIR's "PLACEHOLDER" picture, which
+    /// the game has no file for.
     /// </summary>
-    public static bool IsShippedIcon(int icon) => icon is >= 0 and <= MaxProfileIconId or >= 502 and <= 553 or >= 570 and <= 574;
+    public static readonly int[] UnlockedIcons = [.. Enumerable.Range(502, 73)];
+
+    /// <summary>The icons every player may choose and the panel gives: the stock ones and <see cref="UnlockedIcons"/>.</summary>
+    public static bool IsShippedIcon(int icon) => icon is >= 0 and <= MaxProfileIconId || UnlockedIcons.Contains(icon);
 
     /// <summary>The season reward rank (the profile's banner, the loading screen's frame); null or UNRANKED: none.</summary>
     public void SetSeasonTier(long accountId, string? tier)
@@ -22,9 +26,20 @@ public sealed partial class PlatformAccounts
         Change(accountId, account => account with { SeasonTier = tier == LoadingCard312.Ranks[0] ? null : tier });
     }
 
+    /// <summary>The ranked solo league place; null: none. With no place left on the server the client's leagues are off again.</summary>
+    public void SetLeague(long accountId, PlatformLeague? league)
+    {
+        league?.Validate();
+        Change(accountId, account => account with { League = league });
+    }
+
+    public bool HasLeagues => ListAccounts().Any(account => account.League is not null);
+
+    internal const string IconRefusal = "Choose an icon the 3.12 clients have: 0 to 42 or 502 to 574.";
+
     public void SetProfileIcon(long accountId, int icon)
     {
-        if (!IsShippedIcon(icon)) throw new ArgumentException("Choose an icon the 3.12 clients have: 0 to 42, 502 to 553 or 570 to 574.");
+        if (!IsShippedIcon(icon)) throw new ArgumentException(IconRefusal);
         Change(accountId, account => account with { ProfileIconId = icon });
     }
 

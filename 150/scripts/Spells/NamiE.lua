@@ -1,7 +1,8 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Tidecaller's Blessing (E), 3.12.0.258: for Effect5 seconds the next Effect4
 -- basic attacks of an allied champion deal Effect1 (+ Coefficient x Nami's ability power) magic damage and slow by Effect2 percent for
 -- Effect3 seconds. The counter over the ally goes down as an attack is launched, the effect comes when it lands (Riot). Attacks on
--- structures count but add nothing (not proven).
+-- structures count but add nothing (not proven). With the skin Koi Nami the effect has its own name, preloaded by the client's stub of this
+-- spell (never seen in a replay: it takes the place of the plain one, as with Riot's other skins).
 TargetExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -21,10 +22,19 @@ TargetExecuteBuildingBlocks = {
       LevelVar = "Level" } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Time", Effect = 5, SpellName = "NamiE", LevelVar = "Level" } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_E_cas.troy", BindObjectVar = "Target", TargetObjectVar = "Nothing",
-      Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-      FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
-      FacesTarget = false } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Koi_E_cas.troy", BindObjectVar = "Target", TargetObjectVar = "Nothing",
+        Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+        FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+        FacesTarget = false } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_E_cas.troy", BindObjectVar = "Target", TargetObjectVar = "Nothing",
+        Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+        FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+        FacesTarget = false } },
+  } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "NamiE",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
       Duration = 0, DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,

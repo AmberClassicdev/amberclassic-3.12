@@ -162,13 +162,22 @@ BuffOnUpdateActionsBuildingBlocks = {
 BuffOnPreAttackBuildingBlocks = {
   { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "FromHere" } },
   { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Target", PointVar = "FromHere", DestVar = "Distance" } },
-  { Function = BBSetSpell, Params = { SlotNumber = 4, SlotType = ExtraSlots, SlotBook = SPELLBOOK_CHAMPION,
-      SpellName = "ThreshBasicAttack1S", TargetVar = "Owner" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Reach", SrcValue = 1 } },
   { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 300, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Reach", SrcValue = 2 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 450, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Reach", SrcValue = 3 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Reach", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSetSpell, Params = { SlotNumber = 4, SlotType = ExtraSlots, SlotBook = SPELLBOOK_CHAMPION,
+        SpellName = "ThreshBasicAttack1S", TargetVar = "Owner" } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Reach", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSetSpell, Params = { SlotNumber = 4, SlotType = ExtraSlots, SlotBook = SPELLBOOK_CHAMPION,
         SpellName = "ThreshBasicAttack1M", TargetVar = "Owner" } },
   } },
-  { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 450, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+  { Function = BBIf, Params = { Src1Var = "Reach", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSetSpell, Params = { SlotNumber = 4, SlotType = ExtraSlots, SlotBook = SPELLBOOK_CHAMPION,
         SpellName = "ThreshBasicAttack1L", TargetVar = "Owner" } },
   } },

@@ -24,7 +24,8 @@ internal static class PlayerUninstall
     /// </summary>
     internal const string AppsKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + FolderMove.HostName;
 
-    internal sealed record Server(string Id, string Name, string Folder, string? Shortcut, string? FolderShortcut, string? SwitchShortcut = null);
+    internal sealed record Server(string Id, string Name, string Folder, string? Shortcut, string? FolderShortcut, string? SwitchShortcut = null,
+        string? MenuShortcut = null);
 
     /// <summary>
     /// What a removal kept (the clients, unless they were asked for), what could not be deleted, and the folders left to delete once
@@ -52,7 +53,8 @@ internal static class PlayerUninstall
                 var json = PlayerInstall.ReadObject(Path.Combine(folder, "server.json"));
                 var id = Path.GetFileName(folder);
                 return new Server(id, PlayerInstall.Text(json, "name") ?? id, folder, PlayerInstall.Text(json, "shortcut"),
-                    PlayerInstall.Text(json, "folderShortcut"), PlayerInstall.Text(json, "switchShortcut"));
+                    PlayerInstall.Text(json, "folderShortcut"), PlayerInstall.Text(json, "switchShortcut"),
+                    PlayerInstall.Text(json, "menuShortcut"));
             })
             .OrderBy(server => server.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -74,6 +76,7 @@ internal static class PlayerUninstall
         }
         if (server.Shortcut is { } shortcut && PlayerInstall.IsOurShortcut(shortcut, server.Id)) File.Delete(shortcut);
         if (server.FolderShortcut is { } copy && PlayerInstall.IsOurShortcut(copy, server.Id)) File.Delete(copy);
+        if (server.MenuShortcut is { } menu && PlayerInstall.IsOurShortcut(menu, server.Id)) File.Delete(menu);
         if (server.SwitchShortcut is { } other && PlayerInstall.IsOurSwitchShortcut(other, server.Id)) File.Delete(other);
         FolderMove.TryDeleteTree(aside);
         PlayerInstall.Log(profile, $"uninstall: removed the server {server.Name}");

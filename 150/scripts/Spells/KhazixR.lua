@@ -12,13 +12,12 @@ SelfExecuteBuildingBlocks = {
   {Function = BBGetSpellEffect, Params = {DestVar = "StealthTime", Effect = 1}},
   {Function = BBIfNotHasBuff, Params = {OwnerVar = "Owner", CasterVar = "Owner", BuffName = "KhazixR"}, SubBlocks = {
     {Function = BBGetSpellEffect, Params = {DestVar = "Window", Effect = 2}},
-    -- The window's buff as Riot's server sent it (151 traffic, 77 adds): type 26 (BUFF_CombatEnchancer, for which the client shows the count
-    -- minus one), count 2, or 3 with Active Camouflage evolved, so the icon reads the casts left. The next cast of a two-cast window is
-    -- followed by the buff's removal in that traffic, as here.
-    {Function = BBSetVarInTable, Params = {DestVar = "Charges", SrcValue = 2}},
+    -- The window's buff as Riot's server sent it (3.11 to 3.13 replays, 20 adds): type 2 (BUFF_CombatEnchancer), a count of 1, or 2 with Active
+    -- Camouflage evolved: the casts left. The next cast of a two-cast window is followed by the buff's removal, as here.
+    {Function = BBSetVarInTable, Params = {DestVar = "Charges", SrcValue = 1}},
     {Function = BBIsSpellEvolved, Params = {TargetVar = "Owner", SpellSlot = 3, DestVar = "Camouflage"}},
     {Function = BBIf, Params = {Src1Var = "Camouflage", Value2 = true, CompareOp = CO_EQUAL}, SubBlocks = {
-      {Function = BBSetVarInTable, Params = {DestVar = "Charges", SrcValue = 3}},
+      {Function = BBSetVarInTable, Params = {DestVar = "Charges", SrcValue = 2}},
     }},
     {Function = BBSpellBuffAdd, Params = {TargetVar = "Owner", AttackerVar = "Owner", BuffName = "KhazixR", BuffAddType = BUFF_STACKS_AND_RENEWS,
       StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 3, NumberOfStacks = 0, NumberOfStacksVar = "Charges", Duration = 0, DurationVar = "Window",

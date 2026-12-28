@@ -1,5 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). The claw: Effect1 (+ Coefficient x ability power) of LissandraE to each enemy
--- it passes; LissandraEDamage, 1.5 s, marks them (Riot).
+-- it passes; LissandraEDamage, 1.5 s, marks them (Riot). With the skin Bloodstone Lissandra the effect has its own name, preloaded by the
+-- client's stub of this spell (never seen in a replay: it takes the place of the plain one, as with Riot's other skins).
 TargetExecuteBuildingBlocks = {
   { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", CasterVar = "Owner", BuffName = "LissandraEDamage" }, SubBlocks = {
     { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
@@ -19,10 +20,19 @@ TargetExecuteBuildingBlocks = {
     { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Target", Damage = 0,
         DamageVar = "Damage", DamageType = MAGIC_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
         SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_tar.troy", BindObjectVar = "Target",
-        TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
-        FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
-        FollowsGroundTilt = false, FacesTarget = false } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+    { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_Deadwood_E_tar.troy", BindObjectVar = "Target",
+          TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+          UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+          SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lissandra_E_tar.troy", BindObjectVar = "Target",
+          TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+          UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+          SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+    } },
   } },
 }
 SpellOnMissileEndBuildingBlocks = {

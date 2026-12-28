@@ -22,7 +22,9 @@ public sealed record PlatformAccount(long Id, long SummonerId, string Username, 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LastSeen = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SignedUp = false,
     // The season reward rank the host gave (PlatformAccounts.SetSeasonTier), one of LoadingCard312.Ranks; null: none.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SeasonTier = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SeasonTier = null,
+    // The ranked solo league place the host gave (PlatformAccounts.SetLeague); null: none.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlatformLeague? League = null);
 /// <summary>
 /// NOT RETAIL (batch 748; retail had no host-side delete): a login the host deleted (<see cref="PlatformAccounts.Delete"/>), with the names it had. History keeps them: past results, reports
 /// and reward codes still name it, while the login itself is gone and its username and summoner name can be taken again.
@@ -72,13 +74,15 @@ public sealed partial class PlatformAccounts : IDisposable
     private readonly string _airRoot;
     private PlatformStoreCatalog? _storeCatalog;
     private static readonly JsonSerializerOptions Json = MatchRoster.JsonOptions;
+    /// <summary>NOT RETAIL: refused for a new password only; a login made before keeps its own.</summary>
+    internal const string NameAsPassword = "Choose a password that is not your username or your summoner name.";
     private const int Iterations = 310_000;
     private const long FirstRunePageId = 1;
     private const long SecondRunePageId = 2;
     private const string DefaultRunePageName = "Default";
     private const string SecondRunePageName = "Page 2";
     private const string ReservedPageNameToken = "@@!PaG3!@@";
-    /// <summary>The last icon every player may choose: AIR 3.12 offers 0 to 42 (BuddyImages.STOCK_ICON_RANGE_END).</summary>
+    /// <summary>The last stock icon: AIR 3.12 offers 0 to 42 by itself (BuddyImages.STOCK_ICON_RANGE_END).</summary>
     public const int MaxProfileIconId = 42;
     public PlatformEconomyRules EconomyRules { get; }
     /// <summary>NOT RETAIL: the host's Skins and RP and Champions switches (<see cref="PlatformControls"/>); a new store starts with all on.</summary>
@@ -142,7 +146,8 @@ public sealed partial class PlatformAccounts : IDisposable
         summoner = summoner.Trim();
         return (username.Length is < 3 or > 24 || username.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_')
                 ? "Username must contain 3–24 ASCII letters, digits or underscores." : null,
-            PasswordRefusal(password),
+            PasswordRefusal(password) ?? (password.Trim().Equals(username, StringComparison.OrdinalIgnoreCase) ||
+                password.Trim().Equals(summoner, StringComparison.OrdinalIgnoreCase) ? NameAsPassword : null),
             summoner.Length is < 1 or > MatchRoster.MaxNameLength || summoner.Any(c => c is < ' ' or > '~')
                 ? "Summoner name must contain 1–27 printable ASCII characters." : null);
     }
@@ -508,9 +513,9 @@ public sealed partial class PlatformAccounts : IDisposable
         {
             var account = _state.Accounts.FirstOrDefault(a => a.Id == accountId)
                 ?? throw new ArgumentException("Account does not exist.", nameof(accountId));
-            // An icon the host gave (SetProfileIcon) is kept while the player keeps it: the client's other flags come through here too.
-            if ((uint)profileIconId > MaxProfileIconId && profileIconId != account.ProfileIconId)
-                throw new ArgumentOutOfRangeException(nameof(profileIconId), $"Profile icon must be one of the shipped AIR icons (0–{MaxProfileIconId}).");
+            // An icon the account already has is kept while the player keeps it: the client's other flags come through here too.
+            if (!IsShippedIcon(profileIconId) && profileIconId != account.ProfileIconId)
+                throw new ArgumentOutOfRangeException(nameof(profileIconId), IconRefusal);
             if (account.SummonerId != summonerId)
                 throw new ArgumentException("Summoner does not belong to this account.", nameof(summonerId));
             Save(_state with { Accounts = _state.Accounts.Select(a => a.Id == accountId
@@ -1058,8 +1063,16 @@ public sealed partial class PlatformAccounts : IDisposable
         _state = state;
     }
 
-    private static byte[] Derive(string password, byte[] salt) =>
-        Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32);
+    // A password check is slow on purpose. At most half the processors run them, so many sign-ins at once cannot slow the games of the same machine.
+    private static readonly SemaphoreSlim Checks = new(Math.Max(1, Environment.ProcessorCount / 2));
+
+    private static byte[] Derive(string password, byte[] salt)
+    {
+        Checks.Wait();
+        try { return Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32); }
+        finally { Checks.Release(); }
+    }
+
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
 
     private PlatformAccount RequireAccount(long accountId) =>

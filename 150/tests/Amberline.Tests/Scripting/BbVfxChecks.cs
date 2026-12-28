@@ -553,7 +553,7 @@ public static class BbVfxChecks
         // Wish.luaobj (132) gates Wish_tar on the healed ally being still hurt (BBGetPAROrHealth GetHealthPercent < 1). Riot's 1.0.0.151 traffic
         // sends Wish_tar on every living allied champion at each cast (5 per cast in three replays), bound to the ally with no target object, so
         // Patches/Wish.lua moves the create out of the gate and drops its target object. The full-health heroes get it too.
-        var gate = Blocks(Script("Wish"), "TargetExecute").First(block => block.Function == "BBIf");
+        var gate = Blocks(Script("Wish"), "TargetExecute").First(block => block.Function == "BBIf" && block.Text("Src1Var") == "Temp1");
         TestAssert.Equal("CO_LESS_THAN", (gate.Param("CompareOp") as BbValue.Reference)?.Name, "the assist marker keeps the 132 gate");
         TestAssert.False(GameData.Default.Spell("Wish", 3).RawFlag("SpellData*HaveHitEffect"), "Wish.inibin HaveHitEffect is 0: the script owns Wish_tar");
         using var match = new Match("Soraka");

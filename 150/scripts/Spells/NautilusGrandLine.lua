@@ -22,9 +22,10 @@ TargetExecuteBuildingBlocks = {
   { Function = BBAddUnitPerceptionBubble, Params = { TeamVar = "TeamID", Radius = 750, TargetVar = "Seeker", Duration = 6, SpecificUnitsClientOnlyVar = "Nothing", RevealSpecificUnitOnlyVar = "Nothing", RevealSteath = false, BubbleIDVar = "Sight312" } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "NextBuffVars", DestVar = "Level", SrcVar = "Level" } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "NextBuffVars", DestVar = "Prey", SrcVar = "Target" } },
+  -- 3.12 replays: the mark is given again for 5.5 s when the charge starts (4 of 4).
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "NautilusGrandLineTarget",
       BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatDehancer, MaxStack = 1, NumberOfStacks = 1,
-      Duration = 5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+      Duration = 5.5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
   { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Seeker", Range = 210, Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit" }, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "Unit", Src2Var = "Target", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
       { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Count", TargetVar = "Unit", CasterVar = "Owner", BuffName = "NautilusGrandLineHit" } },

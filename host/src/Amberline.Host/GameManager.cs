@@ -26,6 +26,7 @@ public sealed class GameManager : IAsyncDisposable
         /// <summary>The server's <c>--game-mode</c> when the request names one (batch 669: Battle Training, map 1 in TUTORIAL); null plays the map's own.</summary>
         public string? Mode;
         public string Directory = directory;
+        /// <summary>The match's secret, for its server process only; a player gets a key of their own (<see cref="Join"/>).</summary>
         public string Key = RandomNumberGenerator.GetString("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 16);
         /// <summary>Batch 848: the spectator stream's chunk key when the platform asked for a recording; null records nothing.</summary>
         public string? SpectatorKey;
@@ -111,7 +112,8 @@ public sealed class GameManager : IAsyncDisposable
     private RemoteGame View(Game game, HostGuest guest) => new(game.Id, game.Owner.Name, game.State, game.Port,
         game.Players.Select((player, index) => new RemoteSeat(index + 1, player,
             game.Claims.ContainsKey(index + 1), game.Claims.GetValueOrDefault(index + 1) == guest.Id,
-            game.Status.Connected.Contains(player.PlayerId ?? index + 1), game.Status.Loaded.Contains(player.PlayerId ?? index + 1))).ToArray(),
+            game.Status.Connected.Contains(player.PlayerId ?? index + 1), game.Status.Loaded.Contains(player.PlayerId ?? index + 1),
+            game.Status.Exited?.Contains(player.PlayerId ?? index + 1) == true)).ToArray(),
         !IsTerminal(game.State) && (guest.Admin || guest.Id == game.Owner.Id), game.Error);
 
     public RemoteGame[] List(HostGuest guest)
@@ -229,7 +231,8 @@ public sealed class GameManager : IAsyncDisposable
             if (!MayClaim(game.Players[seat - 1], local)) throw new RemoteFault(403, "Only the host PC can claim this seat.");
             game.Claims[seat] = guest.Id;
             Save(game);
-            return new JoinGameReply(game.Port, game.Players[seat - 1].PlayerId ?? seat, game.Key);
+            var playerId = game.Players[seat - 1].PlayerId ?? seat;
+            return new JoinGameReply(game.Port, playerId, Amberline.Network.Sessions.MatchKeys.ForPlayer(game.Key, (ulong)playerId));
         }
     }
 

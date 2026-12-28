@@ -27,14 +27,19 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
     /// <summary>The fixed seed this factory was given; null for the shipped server, which draws one per match.</summary>
     public int? RngSeed => _rngSeed;
 
-    private static LegacyBlowfishCipher MatchCipher()
+    /// <summary>The match's secret from the platform; null for a server started by hand, whose clients all use the fixed key.</summary>
+    private static string? MatchSecret()
     {
         var key = Environment.GetEnvironmentVariable("AMBERLINE_MATCH_KEY");
-        if (key is null) return LegacyBlowfish.CreateDefault();
+        if (key is null) return null;
         if (key.Length != 16 || key.Any(c => !char.IsAsciiLetterOrDigit(c)))
             throw new ArgumentException("AMBERLINE_MATCH_KEY must contain exactly 16 ASCII letters or digits.");
-        return new LegacyBlowfishCipher(System.Text.Encoding.ASCII.GetBytes(key));
+        return key;
     }
+
+    private static LegacyBlowfishCipher? MatchCipher() =>
+        MatchSecret() is { } secret ? new LegacyBlowfishCipher(System.Text.Encoding.ASCII.GetBytes(secret)) : null;
+
     /// <summary>Validate the staged production graph without binding a live port.</summary>
     public static void ValidateComposition(ServerOptions options, IServerLogger logger)
     {
@@ -95,6 +100,8 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
             // Batch 222 (item 7): the shipped server's os.time is the wall clock, as retail's. A seeded tool or check match (a seed given
             // to the factory) keeps its seed as the script clock, the labelled test seam of ProductionMatchComposition.Build.
             scriptClock: _rngSeed is null ? () => DateTimeOffset.UtcNow.ToUnixTimeSeconds() : null);
+        // NOT RETAIL: each player's own key, the one GameManager.Join gives them.
+        if (MatchSecret() is { } matchSecret) runtime.Session.UsePlayerKeys(matchSecret);
         // Batch 617: the movement helper starts now, while the players load, not on the first movement frame of the game.
         runtime.Movement.PrewarmEngine();
         MatchFilesAhead.Read(data, runtime.Session.Participants);
@@ -266,6 +273,13 @@ public sealed class ServerRuntimeHost
         return (int)Math.Clamp(Math.Floor(left), 0.0, 16.0);
     }
 
+    /// <summary>What the platform is told of a match: its phase, and the seats connected, loaded and quit.</summary>
+    internal static ManagedMatchStatus StatusOf(Amberline.Network.Sessions.DuelSession session) => new(
+        session.Started, session.Result is not null,
+        session.Participants.Where(p => p.ConnectionId is not null).Select(p => (int)p.PlayerId).ToArray(),
+        session.Participants.Where(p => p.Loaded).Select(p => (int)p.PlayerId).ToArray(),
+        session.ExitedPlayers.Select(id => (int)id).ToArray());
+
     /// <summary>Runs one production host iteration with an injected elapsed interval for checks.</summary>
     internal void RunIteration(double elapsed)
     {
@@ -286,11 +300,7 @@ public sealed class ServerRuntimeHost
         if (due) _health.Pump(Stopwatch.GetElapsedTime(pumpStarted).TotalMilliseconds);
         if (_options.ManagedStatus && Stopwatch.GetTimestamp() >= _nextStatus)
         {
-            var session = _network.Runtime.Session;
-            Console.WriteLine("host.status " + System.Text.Json.JsonSerializer.Serialize(new ManagedMatchStatus(
-                session.Started, session.Result is not null,
-                session.Participants.Where(p => p.ConnectionId is not null).Select(p => (int)p.PlayerId).ToArray(),
-                session.Participants.Where(p => p.Loaded).Select(p => (int)p.PlayerId).ToArray())));
+            Console.WriteLine("host.status " + System.Text.Json.JsonSerializer.Serialize(StatusOf(_network.Runtime.Session)));
             Console.Out.Flush();
             _nextStatus = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
         }

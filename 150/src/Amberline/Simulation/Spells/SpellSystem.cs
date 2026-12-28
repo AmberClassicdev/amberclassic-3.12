@@ -319,6 +319,10 @@ public sealed partial class SpellSystem
         return true;
     }
 
+    /// <summary>Runs the character script's <c>CharOnEmote</c>: a standing hero was given an emote, whose packet leaves next.</summary>
+    public void RunEmote(Entity hero, Amberline.Network.Protocol.ChampionEmote emote) =>
+        (_championDispatcher.FindModule(hero.ChampionName) as Bb.BbChampionModule)?.Router?.RunEmote(hero, (int)emote);
+
     /// <summary>
     /// Patch 150: evolves a champion slot (0-3) as the 150 client asks it (NPC_UpgradeSpellReq with the evolve byte): one evolution point
     /// is spent and the slot's bit set in <see cref="Entity.EvolveFlags"/>. The client sends it only with a point left and the slot not

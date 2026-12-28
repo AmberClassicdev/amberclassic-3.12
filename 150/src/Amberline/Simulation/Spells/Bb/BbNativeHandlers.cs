@@ -568,9 +568,12 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         if (fear is not null && fear.Payload.FxNetId == 0 && Spells.Effects.IsReferenceReady(target))
         {
             var surprise = attacker?.SkinId == 6;
+            // The replays of 3.11 and 3.12 name the champion who frightens: 128 of 128.
+            Spells.Effects.EffectFourthNetId = attacker?.NetId ?? 0;
             fear.Payload.FxNetId = Spells.Effects.CreateEffect(surprise ? "GlobalFear_Surprise.troy" : "loc_fear.troy", target.Position,
                 target.Position, targetNetId: target.NetId, bindNetId: target.NetId, boneName: surprise ? null : "head", persistent: true,
                 flags: 0x0020); // the script-made form (SpellEffectCreate below): 1242 of 1242 Global_Fear in Riot's 1.0.0.150/151 replays
+            Spells.Effects.EffectFourthNetId = 0;
             if (surprise && Spells.Effects.IsReferenceReady(attacker!))
                 fear.Payload.ExtraFxNetId = Spells.Effects.CreateEffect("Party_HornConfetti_Instant.troy", attacker!.Position, attacker.Position,
                     targetNetId: attacker.NetId, bindNetId: attacker.NetId, boneName: "BUFFBONE_CSTM_HORN", flags: 0x0080);
@@ -1270,7 +1273,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             // A script run by a placemarker names the hero behind it (Gragas's barrel, 327 of 327; Gangplank's cannonballs, 346 of 346).
             // SendsCaster is this project's parameter (3.12 scripts): the effects Riot's 3.11 and 3.12 replays send with their caster.
             var author = _host.HasFrame && (Fx150FourthNetId.Names.Contains(effect) || Fx312.HasAuthor(effect) || Flag(call, "SendsCaster", false)) ? (Fx312.OwnerIsAuthor(effect) ? null : _host.Frame.Caster) ?? _host.Frame.Owner ?? bound : null;
-            Spells.Effects.EffectFourthNetId = author is null ? 0 : author.OwnerNetId != 0 && IsPlacemarkerCube(author) ? author.OwnerNetId : author.NetId;
+            // So does a cube that is not hidden yet (the two ends of Lux's Final Spark, 93 of 93).
+            Spells.Effects.EffectFourthNetId = author is null ? 0 : author.OwnerNetId != 0 && (IsPlacemarkerCube(author) ||
+                author.Name.StartsWith("TestCube", StringComparison.Ordinal)) ? author.OwnerNetId : author.NetId;
             // An unbound effect stands at its point's height, as the stock create reads the script's 3D point: a missile's end (MissileEndPosition)
             // is its flight height above the ground, a placemarker spawned there keeps it. Riot's 1.0.0.151 spectator replays (Summoner's
             // Rift, ground from the map's navigation grid): ZiggsW_mis_ground, ZiggsWRing and ZiggsW_tar 100 above the ground (55 of 59),

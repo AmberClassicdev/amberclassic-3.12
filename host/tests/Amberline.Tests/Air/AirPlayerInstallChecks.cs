@@ -198,6 +198,30 @@ public static partial class AirPlayerInstallChecks
         TestAssert.True(output.Contains("--install --connection", StringComparison.Ordinal), output);
     });
 
+    [Check("server.air-player-install-menu-shortcut", TimeoutSeconds = 300)]
+    public static void TheStartMenuHoldsTheShortcutToo() => WithRoot("league-air-install-menu", root =>
+    {
+        var fixture = Fixture.Make(root);
+        var menu = Path.Combine(root, "Programs");
+        var id = PlayerInstall.ServerId(PinA);
+        // An install made without a Start menu shortcut, as the older versions did: the next start makes it.
+        var result = PlayerInstall.Install(fixture.Profile, fixture.Plan(), Connection("one.example.test", PinA), "Alpha", fixture.Tool);
+        var profile = fixture.Profile with { StartMenu = menu };
+        var made = Path.Combine(menu, "Alpha.lnk");
+        PlayerInstall.EnsureMenuShortcut(profile, fixture.Install, id, renew: false);
+        TestAssert.Equal(ShellLink.Read(result.Shortcut), ShellLink.Read(made), "the Start menu's shortcut");
+        // One the player deleted stays away until the next invite, which also follows the server's new name.
+        File.Delete(made);
+        PlayerInstall.EnsureMenuShortcut(profile, fixture.Install, id, renew: false);
+        TestAssert.False(File.Exists(made), "a start made the deleted shortcut again");
+        PlayerInstall.AddServer(profile, result.Record, Connection("one.example.test", PinA), "Alpha");
+        TestAssert.True(File.Exists(made), "the invite made no shortcut");
+        PlayerInstall.AddServer(profile, result.Record, Connection("one.example.test", PinA), "Bravo");
+        TestAssert.Equal(new[] { "Bravo.lnk" }, Directory.GetFiles(menu).Select(Path.GetFileName).ToArray(), "after a new name");
+        PlayerUninstall.RemoveServer(profile, PlayerUninstall.Servers(fixture.Install).Single());
+        TestAssert.Equal(0, Directory.GetFiles(menu).Length, "after the removal");
+    });
+
     [Check("server.air-player-install-update-swap", TimeoutSeconds = 300)]
     public static void TheShortcutStagesANewToolAndSwitchesItIn() => UpdateSwapAsync().GetAwaiter().GetResult();
 

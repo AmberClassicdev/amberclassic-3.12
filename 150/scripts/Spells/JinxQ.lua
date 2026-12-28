@@ -47,6 +47,21 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Taunt", OverrideAnim = "R_Taunt", OwnerVar = "Owner" } },
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Joke", OverrideAnim = "R_Joke", OwnerVar = "Owner" } },
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Laugh", OverrideAnim = "R_Laugh", OwnerVar = "Owner" } },
+  { Function = BBGetStat, Params = { Stat = GetMovementSpeed, TargetVar = "Owner", DestVar = "MS" } },
+  { Function = BBIf, Params = { Src1Var = "MS", Value2 = 381, CompareOp = CO_LESS_THAN }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "RunStep", DestVarTable = "CharVars", SrcValue = 1 } },
+    } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "R_Run", OwnerVar = "Owner" } },
+  } },
+  { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "R_Run_Fast", OwnerVar = "Owner" } },
+  } },
+  { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "R_Run_Haste", OwnerVar = "Owner" } },
+  } },
   { Function = BBSetSlotSpellIcon, Params = { OwnerVar = "Owner", SlotType = SpellSlots, SlotNumber = 0,
       SpellbookType = SPELLBOOK_CHAMPION, IconIndex = 2 } },
   { Function = BBSetVarInTable, Params = { DestVar = "JinxFresh", DestVarTable = "CharVars", SrcValue = 1 } },
@@ -140,6 +155,21 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Taunt", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Joke", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Laugh", OwnerVar = "Owner" } },
+  { Function = BBGetStat, Params = { Stat = GetMovementSpeed, TargetVar = "Owner", DestVar = "MS" } },
+  { Function = BBIf, Params = { Src1Var = "MS", Value2 = 370, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "RunStep", DestVarTable = "CharVars", SrcValue = 2 } },
+    } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+  } },
+  { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Run_Fast", OwnerVar = "Owner" } },
+  } },
+  { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Run_Haste", OwnerVar = "Owner" } },
+  } },
   { Function = BBSetSlotSpellIcon, Params = { OwnerVar = "Owner", SlotType = SpellSlots, SlotNumber = 0,
       SpellbookType = SPELLBOOK_CHAMPION, IconIndex = 1 } },
 }

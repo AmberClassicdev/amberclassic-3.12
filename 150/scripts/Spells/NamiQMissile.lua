@@ -1,15 +1,25 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Aqua Prison lands: enemies within NamiQ's CastRadius take Effect1 (+
 -- Coefficient x ability power) and are held by NamiQDebuff; allied champions there get Surging Tides (the client stub loads
--- NamiPassiveDebuff here). Riot sends it as a cast of its own with 0.5 s (162 of 162).
+-- NamiPassiveDebuff here). Riot sends it as a cast of its own with 0.5 s (162 of 162). With the skin Koi Nami the effect has its own name,
+-- preloaded by the client's stub of this spell (never seen in a replay: it takes the place of the plain one, as with Riot's other skins).
 ChildCastAnswer312 = 1
 TargetExecuteBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "LandPos" } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Radius", DataField = "CastRadius", SpellName = "NamiQ" } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos",
-      TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
-      FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
-      FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Koi_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos",
+        TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+        FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+        FollowsGroundTilt = false, FacesTarget = false } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos",
+        TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+        FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+        FollowsGroundTilt = false, FacesTarget = false } },
+  } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1, SpellName = "NamiQ", LevelVar = "Level" } },
   { Function = BBGetSpellCoefficient, Params = { DestVar = "ScalingRatio", Coefficient = 1, SpellName = "NamiQ" } },
   { Function = BBGetStat, Params = { Stat = GetFlatMagicDamageMod, TargetVar = "Owner", DestVar = "ScalingStat" } },

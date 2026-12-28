@@ -162,9 +162,9 @@ public static class AirRemoteChecks
         var root = Path.Combine(Path.GetTempPath(), "league-air-remote-gate-" + Guid.NewGuid().ToString("N"));
         var issuer = new AirRemoteAccess(root);
         var live = issuer.Issue(1).Token;
-        // One account holds at most four tunnels, so seven more accounts fill the 32 shared slots and a ninth finds them full.
-        var others = Enumerable.Range(10, 7).Select(id => issuer.Issue(id).Token).ToArray();
-        var spare = issuer.Issue(20).Token;
+        // One account holds at most four tunnels, so these accounts fill the shared slots with it and one more finds them full.
+        var others = Enumerable.Range(10, AirRemoteTunnel.MaxConnections / AirRemoteTunnel.MaxConnectionsPerAccount - 1).Select(id => issuer.Issue(id).Token).ToArray();
+        var spare = issuer.Issue(1000).Token;
         var revoked = issuer.Issue(2).Token;
         issuer.Revoke(2);
         // Issued a month ago, so it expired a day before the platform reads the store again.
@@ -208,7 +208,7 @@ public static class AirRemoteChecks
             TestAssert.True((await ConnectAsync(live)).Contains("'503'"), "one account's token holds at most four tunnels");
             foreach (var token in others)
                 for (var i = 0; i < AirRemoteTunnel.MaxConnectionsPerAccount; i++) TestAssert.Equal("connected", await ConnectAsync(token));
-            // All 32 slots are held: the refusal must come from the token gate, not from a full pool.
+            // All the slots are held: the refusal must come from the token gate, not from a full pool.
             TestAssert.True((await ConnectAsync(null)).Contains("'401'"), "a tokenless request is refused before the slot check");
             TestAssert.True((await ConnectAsync(spare)).Contains("'503'"), "a valid token still waits for a free slot");
             // Five more failures bring this address to the throttle limit; a valid token is then refused with 429.

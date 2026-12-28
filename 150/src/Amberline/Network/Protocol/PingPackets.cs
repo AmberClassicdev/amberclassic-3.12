@@ -128,7 +128,7 @@ public static class PingPackets
         var position = ReadPosition(payload[5..]);
         var categoryBits = payload[21];
         if (!TryReadCategory(categoryBits, out var category) ||
-            !IsFinite(position))
+            !IsOnAMap(position))
             return false;
         request = new(
             BinaryPrimitives.ReadUInt32LittleEndian(payload[1..5]),
@@ -184,6 +184,10 @@ public static class PingPackets
 
     private static bool IsFinite(Position3 position) =>
         double.IsFinite(position.X) && double.IsFinite(position.Y) && double.IsFinite(position.Z);
+
+    // NOT RETAIL: X and Z far past any map are refused; a ping is relayed to the sender's whole team. The height is left as sent.
+    private static bool IsOnAMap(Position3 position) =>
+        IsFinite(position) && Math.Abs(position.X) <= 1_000_000.0 && Math.Abs(position.Z) <= 1_000_000.0;
 
     private static bool TryReadCategory(byte bits, out MapPingCategory category)
     {

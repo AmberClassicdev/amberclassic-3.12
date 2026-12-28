@@ -1,6 +1,7 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Arctic Assault (Q), 3.12.0.258: she charges at 1000 (Riot) to the point, 650
 -- away at most, and hits each unit she comes within 175 of once (the shipped 1.0.0.132 distance; Riot's hits were 67 to 206 away, 33 a step
--- included). Effect1 + Coefficient x ability power + Effect3 percent of the unit's maximum health, that part at most Effect4 on monsters.
+-- included), looked for every 0.03 s: the replays' hits come at any moment of the charge, not on a quarter-second pass. Effect1 +
+-- Coefficient x ability power + Effect3 percent of the unit's maximum health, that part at most Effect4 on monsters.
 -- The first champion hit is thrown up and ends the charge; she then attacks it. Minions and monsters: Riot sent neither a buff nor a
 -- movement for them, see SejuaniArcticAssaultMinion.
 CanCastBuildingBlocks = {
@@ -26,7 +27,7 @@ SelfExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "TargetPos", DestVarTable = "NextBuffVars", SrcVar = "TargetPos" } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "SejuaniArcticAssault",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
-      Duration = 2, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
+      Duration = 2, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = true } },
 }
 OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "TargetPos", RequiredVarTable = "InstanceVars" } },
@@ -63,7 +64,11 @@ BuffOnUpdateActionsBuildingBlocks = {
             { Function = BBIf, Params = { Src1Var = "Struck", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
               { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = true } },
               { Function = BBPlayAnimation, Params = { AnimationName = "Spell1_hit", ScaleTime = 0, TargetVar = "Owner", Loop = false,
-                  Blend = true, Lock = false } },
+                  Blend = false, Lock = true } },
+              -- Replays (18 of 18): the clip is locked and let go 0.26 to 0.49 s later.
+              { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "UnlockAnimation",
+                  BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+                  Duration = 0.25, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
             } },
           } },
           { Function = BBIf, Params = { Src1Var = "Go", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {

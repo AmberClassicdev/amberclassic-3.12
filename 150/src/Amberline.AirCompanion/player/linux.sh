@@ -217,6 +217,29 @@ sync_entries() { # one entry per server (in the menu and on the desktop); the en
   update-desktop-database "$APPS" 2> /dev/null || true
 }
 
+servers_state() { # changes with any server.json of the install
+  cat "$SERVERS"/*/server.json 2> /dev/null | cksum
+}
+
+run_player() { # run_player <program> [arguments]: wine_run, with the entries made as soon as a server is added (a link pasted in the
+  # player's window reaches no other step of this script, and wine_run only returns once the game is closed too) and again at the end
+  seen=$(servers_state)
+  wine_run "$@" &
+  player=$!
+  while kill -0 "$player" 2> /dev/null; do
+    sleep 2
+    now=$(servers_state)
+    if [ "$now" != "$seen" ]; then
+      seen=$now
+      sync_entries || true
+    fi
+  done
+  status=0
+  wait "$player" || status=$?
+  sync_entries || true
+  return "$status"
+}
+
 write_handler() { # the invite link's scheme (the browser's Join) starts the player with the link
   printf '%s\n' '[Desktop Entry]' 'Type=Application' "Name=$NAME" 'NoDisplay=true' "MimeType=x-scheme-handler/$SCHEME;" \
     "Exec=sh $KIT_EXEC --invite %u" > "$APPS/$SCHEME_FILE"
@@ -303,7 +326,7 @@ install() {
     # The player's first window (its paste box is the fallback when the browser cannot open the link); it runs beside this script
     # and stays open when the terminal is closed (an ignored hang-up stays ignored in the programs it starts).
     # Nothing of it keeps this script's output open (the AppImage's window closes when the output ends).
-    (trap '' HUP; wine_run "C:\\amberline\\$APP_FILE") < /dev/null > /dev/null 2>&1 &
+    (trap '' HUP; run_player "C:\\amberline\\$APP_FILE") < /dev/null > /dev/null 2>&1 &
   fi
   say "Done. The player's window opens in a few seconds. Go back to your browser and choose Join on the invite page."
   if [ "$GUI" = 1 ]; then sleep 5; fi
@@ -343,15 +366,13 @@ case "${1:-}" in
   --invite)
     if [ -z "${2:-}" ]; then fail "Give the invite link after --invite."; fi
     need_app
-    wine_run "C:\\amberline\\$APP_FILE" --invite "$2"
-    sync_entries
+    run_player "C:\\amberline\\$APP_FILE" --invite "$2"
     ;;
   --shortcut)
     id="${2:-}"
     if ! printf '%s' "$id" | grep -Eq '^[0-9a-f]{16}$'; then fail "Give the server's id after --shortcut."; fi
     need_app
-    wine_run "C:\\users\\steamuser\\AppData\\Local\\Programs\\$INSTALL\\companion\\Amberline.exe" --shortcut "$id"
-    sync_entries
+    run_player "C:\\users\\steamuser\\AppData\\Local\\Programs\\$INSTALL\\companion\\Amberline.exe" --shortcut "$id"
     ;;
   --collect-logs) collect_logs ;;
   --uninstall) uninstall ;;

@@ -58,6 +58,9 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     private readonly Dictionary<long, PeerLossWindow> _peerLoss = new();
     private readonly Dictionary<long, ReplicationObserver> _observers = new();
     private readonly Dictionary<long, long> _authenticationDeadlines = new();
+    /// <summary>How many packets the server may fail on before their connection is closed (<see cref="ContainPacketFault"/>).</summary>
+    internal const int MaximumPacketFaults = 5;
+    private readonly Dictionary<long, int> _packetFaults = new();
     private readonly Dictionary<(string Event, string Reason), int> _authenticationOutcomeCounts = new();
     private readonly Func<long> _monotonicTimestamp;
     private long _lastAuthenticationSummary;
@@ -117,6 +120,22 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             new Position3(unit.Position.X, runtime.Navigation.HeightAt(unit.Position), unit.Position.Z),
             unit.Team switch { Amberline.Core.Team.Order => 100, Amberline.Core.Team.Chaos => 200, _ => 300 },
             unit.OwnerNetId != 0 ? unit.OwnerNetId : unit.WardOwnerNetId, unit.Level, unit.ChampionName, unit.SkinId);
+        // The seconds a charge takes: the record's AmmoRechargeTime of the slot's rank with the caster's cooldown reduction, as Riot's cast answers carry it
+        // (Shadow Dance 28.8 at rank 1 with 4 %, Noxious Trap 33.6, Missile Barrage 11.52). Zyra's Rampant Growth went out with 0.
+        units.AmmoRecharge312 = (casterNetId, spellHash) =>
+        {
+            if (runtime.World.Get(casterNetId) is not { UnitType: Amberline.Core.UnitType.Hero } caster) return 0f;
+            string[] charged = ["AkaliShadowDance", "MissileBarrage", "BantamTrap", "H28GEvolutionTurret", "ViE"];
+            if (Array.Find(charged, name => SpellPackets.BuffNameHash(name) == spellHash) is not { } spell || !runtime.GameData.HasSpell(spell)) return 0f;
+            var slot = spell switch { "H28GEvolutionTurret" => 0, "ViE" => 2, _ => 3 };
+            var raw = runtime.GameData.Spell(spell).Raw;
+            var rank = Math.Max(1, caster.SpellRanks[slot]);
+            if (!raw.TryGetValue(Amberline.Data.InibinReader.KeyHash($"SpellData*AmmoRechargeTime{rank}"), out var value)) return 0f;
+            // Some ranks are text in the record ("30", "10").
+            var seconds = value.IsNumeric ? value.AsDouble() :
+                value.Kind == Amberline.Data.InibinValueKind.String && Amberline.Data.InibinValue.TryAtofPrefix(value.AsString(), out var text) ? text : 0.0;
+            return (float)(seconds * (1 + caster.CooldownMod));
+        };
         var cards = runtime.Session.Participants.ToDictionary(participant => participant.PlayerId, participant => participant.Card);
         units.LoadingCard = playerId => cards.GetValueOrDefault(playerId);
         units.AltarsFirst312 = runtime.Treeline is not null;
@@ -272,116 +291,13 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
                     StartAuthenticationDeadline(peer.ConnectionId, _monotonicTimestamp());
                     break;
                 case LeagueEnetEventType.Receive when @event.Peer is { } receivePeer:
-                    if (!_peers.TryGetValue(receivePeer.ConnectionId, out var activePeer) ||
-                        !ReferenceEquals(activePeer, receivePeer) || !receivePeer.IsUsable)
-                        break;
-                    _lastReceiveAt[receivePeer.ConnectionId] = _monotonicTimestamp();
-
-                    if (_authenticationDeadlines.ContainsKey(receivePeer.ConnectionId))
+                    try
                     {
-                        // Pre-auth input is intentionally opaque: only the
-                        // existing channel-zero key check reaches the cipher
-                        // or session. All other channels are silently dropped.
-                        if (@event.Channel != 0)
-                            break;
-                        // The 150 client's key check is 32 bytes; the checks below read the 132 one (Patch150Wire.KeyCheckFromClient).
-                        var keyCheck = Patch150Wire.KeyCheckFromClient(@event.Payload);
-                        if (!SessionKeyCheck.TryReadPlayerId(
-                                keyCheck, _runtime.Cipher, out _))
-                        {
-                            RejectPendingAuthentication(receivePeer, "invalid");
-                            break;
-                        }
-
-                        RetirePreviousConnection(receivePeer.ConnectionId, keyCheck);
-                        var authOutputs = _runtime.Session.Receive(
-                            receivePeer.ConnectionId, 0, @event.Payload,
-                            _runtime.Dependencies.Gameplay);
-                        if (_runtime.Session.Participant(receivePeer.ConnectionId) is null)
-                        {
-                            RejectPendingAuthentication(receivePeer, "rejected");
-                            break;
-                        }
-
-                        _authenticationDeadlines.Remove(receivePeer.ConnectionId);
-                        _log?.Write("NET", "INFO", "auth.accepted", new Dictionary<string, object?>
-                        {
-                            ["connection_id"] = receivePeer.ConnectionId,
-                            ["n"] = @event.Payload.Length,
-                            ["redacted"] = true,
-                        });
-                        Send(authOutputs);
-                        break;
+                        Receive(receivePeer, @event);
                     }
-
-                    // Channel-zero is never packet-traced. A retry from an
-                    // authenticated generation must still be validated against
-                    // that generation's current seat before the existing
-                    // session boundary sees it. In particular, do not let a
-                    // valid key for another or disconnected seat acquire or
-                    // replace this connection after the match starts.
-                    if (@event.Channel == 0)
+                    catch (Exception error) when (error is not (OutOfMemoryException or ObjectDisposedException))
                     {
-                        var participant = _runtime.Session.Participant(receivePeer.ConnectionId);
-                        if (participant is null ||
-                            !SessionKeyCheck.TryReadPlayerId(
-                                Patch150Wire.KeyCheckFromClient(@event.Payload), _runtime.Cipher, out var playerId) ||
-                            participant.PlayerId != playerId)
-                            break;
-                        Send(_runtime.Session.Receive(
-                            receivePeer.ConnectionId, 0, @event.Payload,
-                            _runtime.Dependencies.Gameplay));
-                        break;
-                    }
-
-                    if (LogIncomingPacket(@event))
-                        LogIncomingOpcode(@event);
-                    var plain = Patch312Wire.FromClient((byte)@event.Channel,
-                        @event.Channel == 1 && @event.Payload.Length >= LegacyBlowfishCipher.BlockSize
-                            ? _runtime.Cipher.Decrypt(@event.Payload) : @event.Payload);
-                    if (@event.Channel == 1 && plain.Length != 0 && plain[0] == ClientReplicationStore.WaypointAccOpcode)
-                        _runtime.Session.Participant(receivePeer.ConnectionId)?.View.Store.ConfirmTeleports(plain);
-                    if (@event.Channel == 1 && plain.Length >= 5 && plain[0] == 0x95 &&
-                        _runtime.Session.Participant(receivePeer.ConnectionId) is not null)
-                    {
-                        // The players hear this leave from the registry removal that Detach sends (DuelSession.Presence.cs); the exit notice is for spectators.
-                        Send(_runtime.Session.BuildExitNotice(receivePeer.ConnectionId));
-                        Detach(receivePeer.ConnectionId, "client-exit");
-                        receivePeer.DisconnectNow();
-                        break;
-                    }
-                    if ((uint)@event.Channel <= byte.MaxValue)
-                    {
-                        // The answer to a click on the ground may leave now (ReplicationDelivery.SendClickRoute, 132 0x76: the hero's order).
-                        var click = @event.Channel == 1 && plain.Length >= 22 && plain[0] == 0x76;
-                        var press = @event.Channel == 1 && plain.Length >= 34 && plain[0] == 0xA3;
-                        var queued = _runtime.Delivery.QueueMark;
-                        var outputs = _runtime.Session.Receive(
-                            receivePeer.ConnectionId,
-                            (byte)@event.Channel,
-                            @event.Payload,
-                            _runtime.Dependencies.Gameplay);
-                        Send(outputs);
-                        // Not in the settle time of the hero's last cast: its client may still be inside the cast by up to one step.
-                        if (click && _observers.TryGetValue(receivePeer.ConnectionId, out var clicker) &&
-                            _runtime.World.Get(clicker.HeroNetId) is { } clicked &&
-                            !Amberline.Simulation.Spells.SpellWindup.IsWindingUp(clicked, settled: true) &&
-                            _runtime.Delivery.SendClickRoute(clicker, queued))
-                            foreach (var route in clicker.View.Store.TakeRoutes()) SendWire(receivePeer, route);
-                        if (press) SendInstantCast(receivePeer.ConnectionId, queued);
-                        if (@event.Channel == 1 && plain.Length == 5 && plain[0] == 0x5A &&
-                            _runtime.Session.BuildClassicHeroStatsRefreshBurst(
-                                receivePeer.ConnectionId, plain) is { Count: > 0 } classicStats)
-                        {
-                            // 0x59 first refreshes the effective 0xCC through
-                            // HeroStatsService. Flush that queued absolute
-                            // combat packet before the owner and public Classic
-                            // 0x4B snapshots so the native HUD observes the same
-                            // state order.
-                            _runtime.Delivery.Flush();
-                            foreach (var classicStat in classicStats)
-                                Send(receivePeer, classicStat);
-                        }
+                        ContainPacketFault(receivePeer, @event, error);
                     }
                     break;
                 case LeagueEnetEventType.Disconnect when @event.Peer is { } disconnectPeer:
@@ -499,6 +415,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         _peerSamples.Remove(connectionId);
         _peerLoss.Remove(connectionId);
         _authenticationDeadlines.Remove(connectionId);
+        _packetFaults.Remove(connectionId);
         Send(DetachSeat(_runtime, connectionId));
         if (_observers.Remove(connectionId, out var observer))
             _runtime.Delivery.RemoveObserver(observer.ObserverId);
@@ -517,6 +434,142 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         foreach (var packet in runtime.Session.DisconnectPackets(connectionId))
             runtime.Delivery.Enqueue(packet);
         return notice;
+    }
+
+    /// <summary>One packet of a client: its key check before it has a seat, then its orders, loading and chat packets.</summary>
+    private void Receive(LeagueEnetPeer receivePeer, LeagueEnetEvent @event)
+    {
+        if (!_peers.TryGetValue(receivePeer.ConnectionId, out var activePeer) ||
+            !ReferenceEquals(activePeer, receivePeer) || !receivePeer.IsUsable)
+            return;
+        _lastReceiveAt[receivePeer.ConnectionId] = _monotonicTimestamp();
+
+        if (_authenticationDeadlines.ContainsKey(receivePeer.ConnectionId))
+        {
+            // Pre-auth input is intentionally opaque: only the
+            // existing channel-zero key check reaches the cipher
+            // or session. All other channels are silently dropped.
+            if (@event.Channel != 0)
+                return;
+            // The 150 client's key check is 32 bytes; the checks below read the 132 one (Patch150Wire.KeyCheckFromClient).
+            var keyCheck = Patch150Wire.KeyCheckFromClient(@event.Payload);
+            if (!_runtime.Session.TryReadKeyCheck(keyCheck, out _))
+            {
+                RejectPendingAuthentication(receivePeer, "invalid");
+                return;
+            }
+
+            RetirePreviousConnection(receivePeer.ConnectionId, keyCheck);
+            var authOutputs = _runtime.Session.Receive(
+                receivePeer.ConnectionId, 0, @event.Payload,
+                _runtime.Dependencies.Gameplay);
+            if (_runtime.Session.Participant(receivePeer.ConnectionId) is null)
+            {
+                RejectPendingAuthentication(receivePeer, "rejected");
+                return;
+            }
+
+            _authenticationDeadlines.Remove(receivePeer.ConnectionId);
+            _log?.Write("NET", "INFO", "auth.accepted", new Dictionary<string, object?>
+            {
+                ["connection_id"] = receivePeer.ConnectionId,
+                ["n"] = @event.Payload.Length,
+                ["redacted"] = true,
+            });
+            Send(authOutputs);
+            return;
+        }
+
+        // Channel-zero is never packet-traced. A retry from an
+        // authenticated generation must still be validated against
+        // that generation's current seat before the existing
+        // session boundary sees it. In particular, do not let a
+        // valid key for another or disconnected seat acquire or
+        // replace this connection after the match starts.
+        if (@event.Channel == 0)
+        {
+            var participant = _runtime.Session.Participant(receivePeer.ConnectionId);
+            if (participant is null ||
+                !_runtime.Session.TryReadKeyCheck(Patch150Wire.KeyCheckFromClient(@event.Payload), out var playerId) ||
+                participant.PlayerId != playerId)
+                return;
+            Send(_runtime.Session.Receive(
+                receivePeer.ConnectionId, 0, @event.Payload,
+                _runtime.Dependencies.Gameplay));
+            return;
+        }
+
+        if (LogIncomingPacket(@event))
+            LogIncomingOpcode(@event);
+        var plain = Patch312Wire.FromClient((byte)@event.Channel,
+            @event.Channel == 1 && @event.Payload.Length >= LegacyBlowfishCipher.BlockSize
+                ? _runtime.Session.CipherOfConnection(receivePeer.ConnectionId).Decrypt(@event.Payload) : @event.Payload);
+        if (@event.Channel == 1 && plain.Length != 0 && plain[0] == ClientReplicationStore.WaypointAccOpcode)
+            _runtime.Session.Participant(receivePeer.ConnectionId)?.View.Store.ConfirmTeleports(plain);
+        if (@event.Channel == 1 && plain.Length >= 5 && plain[0] == 0x95 &&
+            _runtime.Session.Participant(receivePeer.ConnectionId) is not null)
+        {
+            // The players hear this leave from the registry removal that Detach sends (DuelSession.Presence.cs); the exit notice is for spectators.
+            Send(_runtime.Session.BuildExitNotice(receivePeer.ConnectionId));
+            _runtime.Session.RecordExit(receivePeer.ConnectionId);
+            Detach(receivePeer.ConnectionId, "client-exit");
+            receivePeer.DisconnectNow();
+            return;
+        }
+        if ((uint)@event.Channel <= byte.MaxValue)
+        {
+            // The answer to a click on the ground may leave now (ReplicationDelivery.SendClickRoute, 132 0x76: the hero's order).
+            var click = @event.Channel == 1 && plain.Length >= 22 && plain[0] == 0x76;
+            var press = @event.Channel == 1 && plain.Length >= 34 && plain[0] == 0xA3;
+            var queued = _runtime.Delivery.QueueMark;
+            var outputs = _runtime.Session.Receive(
+                receivePeer.ConnectionId,
+                (byte)@event.Channel,
+                @event.Payload,
+                _runtime.Dependencies.Gameplay);
+            Send(outputs);
+            // Not in the settle time of the hero's last cast: its client may still be inside the cast by up to one step.
+            if (click && _observers.TryGetValue(receivePeer.ConnectionId, out var clicker) &&
+                _runtime.World.Get(clicker.HeroNetId) is { } clicked &&
+                !Amberline.Simulation.Spells.SpellWindup.IsWindingUp(clicked, settled: true) &&
+                _runtime.Delivery.SendClickRoute(clicker, queued))
+                foreach (var route in clicker.View.Store.TakeRoutes()) SendWire(receivePeer, route);
+            if (press) SendInstantCast(receivePeer.ConnectionId, queued);
+            if (@event.Channel == 1 && plain.Length == 5 && plain[0] == 0x5A &&
+                _runtime.Session.BuildClassicHeroStatsRefreshBurst(
+                    receivePeer.ConnectionId, plain) is { Count: > 0 } classicStats)
+            {
+                // 0x59 first refreshes the effective 0xCC through
+                // HeroStatsService. Flush that queued absolute
+                // combat packet before the owner and public Classic
+                // 0x4B snapshots so the native HUD observes the same
+                // state order.
+                _runtime.Delivery.Flush();
+                foreach (var classicStat in classicStats)
+                    Send(receivePeer, classicStat);
+            }
+        }
+    }
+
+    /// <summary>
+    /// NOT RETAIL: server machinery. A packet the server fails on is dropped and logged, and the other players' match goes on: before, it ended the
+    /// match for everyone. A connection that keeps sending such packets is closed; the seat stays, and its player can come back.
+    /// </summary>
+    private void ContainPacketFault(LeagueEnetPeer peer, LeagueEnetEvent @event, Exception error)
+    {
+        var faults = _packetFaults[peer.ConnectionId] = _packetFaults.GetValueOrDefault(peer.ConnectionId) + 1;
+        _log?.Write("NET", "ERROR", "packet.fault", new Dictionary<string, object?>
+        {
+            ["connection_id"] = peer.ConnectionId,
+            ["player_id"] = _runtime.Session.Participant(peer.ConnectionId)?.PlayerId,
+            ["ch"] = @event.Channel,
+            ["n"] = @event.Payload.Length,
+            ["faults"] = faults,
+            ["error"] = error.ToString(),
+        });
+        if (faults < MaximumPacketFaults || !_peers.ContainsKey(peer.ConnectionId)) return;
+        Detach(peer.ConnectionId, "packet-faults");
+        if (peer.IsUsable) peer.DisconnectNow();
     }
 
     /// <summary>
@@ -599,7 +652,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     {
         var session = _runtime.Session;
         if (session.Participant(connectionId) is not null ||
-            !SessionKeyCheck.TryReadPlayerId(keyCheck, _runtime.Cipher, out var playerId)) return;
+            !session.TryReadKeyCheck(keyCheck, out var playerId)) return;
         if (!session.CanReplaceConnection(connectionId, playerId)) return;
         var participant = session.Participants.FirstOrDefault(seat => seat.PlayerId == playerId);
         if (participant?.ConnectionId is not long previousId) return;
@@ -720,7 +773,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             var payload = @event.Payload;
             var plaintext = Patch312Wire.FromClient((byte)@event.Channel,
                 @event.Channel is 1 or 5 && payload.Length >= LegacyBlowfishCipher.BlockSize
-                    ? _runtime.Cipher.Decrypt(payload) : payload);
+                    ? CipherOf(@event).Decrypt(payload) : payload);
             var decoded = WirePacketDecoder.Decode(plaintext, checked((byte)@event.Channel));
             var fullTrace = Environment.GetEnvironmentVariable("AMBERLINE_PACKET_TRACE") == "1";
             var previewLength = fullTrace ? payload.Length : Math.Min(payload.Length, 32);
@@ -774,7 +827,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         var payload = @event.Payload;
         var plaintext = Patch312Wire.FromClient((byte)@event.Channel,
             @event.Channel is 1 or 5 && payload.Length >= LegacyBlowfishCipher.BlockSize
-                ? _runtime.Cipher.Decrypt(payload)
+                ? CipherOf(@event).Decrypt(payload)
                 : payload);
         if (plaintext.Length == 0)
             return;
@@ -847,8 +900,10 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
     // Per connection: the peer and its channel-3 packets (150 layout, not yet encrypted) held for the next batch.
     private readonly Dictionary<long, (LeagueEnetPeer Peer, List<byte[]> Packets)> _batches = new();
 
-    private byte[] Encrypted(byte[] plaintext) =>
-        plaintext.Length < LegacyBlowfish.BlockSize ? plaintext : _runtime.Cipher.Encrypt(plaintext);
+    private byte[] Encrypted(long connectionId, byte[] plaintext) => plaintext.Length < LegacyBlowfish.BlockSize
+        ? plaintext : _runtime.Session.CipherOfConnection(connectionId).Encrypt(plaintext);
+
+    private LegacyBlowfishCipher CipherOf(LeagueEnetEvent @event) => _runtime.Session.CipherOfConnection(@event.Peer?.ConnectionId ?? 0);
 
     /// <summary>The held channel-3 packets of one connection, as batches (a packet left alone as it was).</summary>
     private void SendBatch(long connectionId)
@@ -857,7 +912,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         var packets = Patch150Batch.Build(held.Packets);
         held.Packets.Clear();
         foreach (var packet in packets)
-            held.Peer.TrySend(LeagueProtocolConstants.CombatChannel, Encrypted(packet), LeagueEnetPacketFlags.Reliable);
+            held.Peer.TrySend(LeagueProtocolConstants.CombatChannel, Encrypted(connectionId, packet), LeagueEnetPacketFlags.Reliable);
     }
 
     /// <summary>Every connection's held channel-3 packets, before the native flush.</summary>
@@ -908,7 +963,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
                 return;
             }
             SendBatch(peer.ConnectionId);
-            wire = Encrypted(plaintext);
+            wire = Encrypted(peer.ConnectionId, plaintext);
         }
         else
         {
@@ -920,7 +975,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             if (packet.Channel == LeagueProtocolConstants.CombatChannel ||
                 _batches.TryGetValue(peer.ConnectionId, out var before) && Patch150Batch.HeldBeforeRoute(packet, before.Packets))
                 SendBatch(peer.ConnectionId);
-            wire = packet.ToWireBytes(_runtime.Cipher, _units150);
+            wire = packet.ToWireBytes(_runtime.Session.CipherOfConnection(peer.ConnectionId), _units150);
         }
         // Patch 150: a packet the 150 client does not have (Patch150Wire) is not sent.
         if (wire.Length == 0 && packet.Plaintext.Length != 0) return;

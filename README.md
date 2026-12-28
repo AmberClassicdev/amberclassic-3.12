@@ -1,6 +1,6 @@
 # amberclassic-3.12
 
-Serveur pour le client League of Legends 3.12 (jeu 3.12.0.258, AIR 3.12). Projet non officiel, sans lien avec l'éditeur du jeu, en cours : rien n'est encore jouable.
+Serveur pour le client League of Legends 3.12 (jeu 3.12.0.258, AIR 3.12). Projet non officiel, sans lien avec l'éditeur du jeu, en cours.
 
 - `protocole/` : table des paquets et outils du protocole de jeu.
 - `donnees/` : outils d'extraction et de comparaison des données du jeu.

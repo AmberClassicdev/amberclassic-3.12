@@ -1,6 +1,10 @@
 using Amberline.Core;
 using Amberline.Core.Buffs;
+using Amberline.Network.Protocol;
 using Amberline.Simulation;
+using Amberline.Scripting.BuildingBlocks;
+using Amberline.Scripting.BuildingBlocks.Runtime;
+using Amberline.Simulation.Spells.Bb;
 using static Amberline.Tests.BbM3;
 
 namespace Amberline.Tests;
@@ -366,5 +370,224 @@ public static class Fixes312Checks
         match.Advance(0.9);
         TestAssert.Equal(1, HitsOn(match, "Foe").Count(hit => hit.Kind == "Basic" && hit.Raw > 0), "one attack");
         TestAssert.Equal(1, HitsOn(match, "Foe").Count(hit => hit.Kind == "Proc"), "one strike of Muramana");
+    }
+
+    // Warpath raises Hecarim's attack damage between the start and the landing of Devastating Charge's swing: the difference is not taken off the hit.
+    [Check("scripting.fixes-312-devastating-charge-hits-for-its-whole-damage")]
+    public static void DevastatingCharge()
+    {
+        using var match = Arena("Hecarim", "Ezreal", 150);
+        match.Hero.Level = 18;
+        match.Module.Router!.OnLevelChanged(match.Hero);
+        match.Runtime.HeroStats.Refresh(match.Hero, push: false);
+        match.Advance(0.3);
+        var calm = match.Hero.AttackDamage;
+        TestAssert.True(match.Cast(2), "Devastating Charge casts");
+        match.Hero.AttackTarget = match.Foe.NetId;
+        var bonus = 0.0;
+        for (var step = 0; step < 120 && HitsOn(match, "Foe").Count == 0; step++)
+        {
+            bonus = match.Hero.AttackDamage - calm;
+            match.Advance(1.0 / 30.0);
+        }
+        var hit = HitsOn(match, "Foe").First();
+        TestAssert.True(bonus > 0, "Warpath turns the charge's speed into attack damage");
+        TestAssert.True(hit.Raw >= 40 + bonus / 2 - 0.01, $"at least 40 and half of his {bonus:0.0} bonus attack damage, got {hit.Raw:0.0}");
+    }
+
+    // The throws of the 3.12 replays: length, seconds and facing kept (0x61, 1 keeps it).
+    [Check("scripting.fixes-312-throws-go-as-far-and-as-long-as-in-the-replays")]
+    public static void Throws()
+    {
+        foreach (var (champion, buff, length, seconds, keeps) in new[]
+                 {
+                     ("JarvanIV", "JarvanIVDragonStrikePH2", 75.0, 0.75, true), ("Riven", "RivenKnockback", 75.0, 0.5, true), ("Zyra", "ZyraBrambleZoneKnockUp", 60.0, 1.0, true),
+                     ("Nautilus", "NautilusKnockUp", 75.0, 75.0 / 80.0, true), ("Chogath", "RuptureLaunch", 10.0, 1.0, true), ("Blitzcrank", "PowerFistSlow", 80.0, 80.0 / 90.0, true),
+                 })
+        {
+            using var match = Arena(champion, "Ezreal", 200);
+            var from = match.Foe.Position;
+            match.Runtime.Spells.UnitScripts!.Buffs!.Add(new BbBuffRequest(match.Foe, match.Hero, buff, (int)BbBuffAddType.BUFF_REPLACE_EXISTING,
+                (int)Amberline.Core.Buffs.BuffType.Stun, 1, 1.5, 0.0, false, new BbTable()));
+            var move = match.Foe.ForcedMove;
+            TestAssert.True(move is not null, $"{buff} throws the unit");
+            var flown = Math.Sqrt(Math.Pow(move!.Destination.X - from.X, 2) + Math.Pow(move.Destination.Z - from.Z, 2));
+            TestAssert.Near(length, flown, 2.5, $"{buff}: length");
+            TestAssert.Near(seconds, flown / move.Speed, 0.03, $"{buff}: seconds in the air");
+            TestAssert.Equal(keeps, Amberline.Network.Protocol.DashFacing150.Keeps(move), $"{buff}: keeps its facing");
+        }
+    }
+
+    // The marks of passive and ranked spells that Riot's 3.12 server hides from the buff bar (isHidden, every add of the replays).
+    [Check("scripting.fixes-312-the-marks-riot-hides-stay-off-the-buff-bar")]
+    public static void HiddenMarks()
+    {
+        foreach (var (champion, buff) in new[]
+                 {
+                     ("Ashe", "ArchersMark"), ("Darius", "DariusAxeGrabArmorPen"), ("Fiora", "FioraRiposteBuff"), ("Fizz", "FizzPassiveDisplayIcon"),
+                     ("Gangplank", "RaiseMorale"), ("Irelia", "IreliaHitenStyle"), ("Kassadin", "NetherBlade"), ("MissFortune", "MissFortunePassive"),
+                     ("Teemo", "ToxicShot"), ("Tristana", "DetonatingShot"), ("Varus", "VarusW"), ("Vayne", "VayneSilveredBolts"),
+                 })
+        {
+            using var match = Arena(champion, "Ezreal", 1000);
+            for (var slot = 0; slot < 4; slot++) match.Module.OnRankUp(match.Runtime.Spells, match.Hero, slot, 1);
+            match.Advance(0.5);
+            var mark = match.Hero.Buffs.FirstOrDefault(held => string.Equals(held.Name, buff, StringComparison.OrdinalIgnoreCase));
+            TestAssert.True(mark is not null, $"{champion} holds {buff}");
+            TestAssert.Equal((byte)1, mark!.HiddenOnClientByte, $"{buff} is hidden");
+        }
+    }
+
+    // The clips the 3.12 server plays on the caster (0xAD of the replays): name and seconds the clip is scaled to.
+    [Check("scripting.fixes-312-the-clips-of-the-replays-are-played")]
+    public static void Clips()
+    {
+        var akali = Played("Akali", match => { match.Cast(1, match.Hero); match.Advance(1.5); match.Cast(0, match.Foe); match.Advance(1); });
+        TestAssert.True(akali.Any(clip => clip is { Name: "Spell1", Seconds: 0.35 }), "Mark of the Assassin out of the stealth: " + Text(akali));
+        var open = Played("Akali", match => { match.Cast(0, match.Foe); match.Advance(1); });
+        TestAssert.True(open.All(clip => clip.Name != "Spell1"), "Mark of the Assassin in the open: " + Text(open));
+        var viktor = Played("Viktor", match => { match.Cast(3, match.Foe); match.Advance(1); });
+        TestAssert.True(viktor.Any(clip => clip.Name == "Spell4_BotUnder"), "Chaos Storm: " + Text(viktor));
+        var nocturne = Played("Nocturne", match => { match.Cast(3, match.Foe); match.Advance(1); match.Cast(3, match.Foe); match.Advance(1); });
+        TestAssert.True(nocturne.Any(clip => clip.Name == "Spell4"), "Paranoia's dash: " + Text(nocturne));
+        var irelia = Played("Irelia", match => { match.Cast(3, match.Foe); match.Advance(1); });
+        TestAssert.True(irelia.Any(clip => clip is { Name: "Spell4", Seconds: 0.75 }), "Transcendent Blades: " + Text(irelia));
+        var heimerdinger = Played("Heimerdinger", match => { match.Cast(3, match.Hero); match.Advance(1); });
+        TestAssert.True(heimerdinger.Any(clip => clip is { Name: "Spell3", Seconds: 0.75 }), "UPGRADE!!!: " + Text(heimerdinger));
+        var sejuani = Played("Sejuani", match => { match.Cast(1, match.Hero); match.Hero.AttackTarget = match.Foe.NetId; match.Advance(8); });
+        var (flail, blank) = (sejuani.First(clip => clip.Name == "Flail_Loop2").At, sejuani.First(clip => clip.Name == "blank").At);
+        TestAssert.Near(5.3, blank - flail, 0.2, "blank comes a second after the end of the flail: " + Text(sejuani));
+    }
+
+    // Replays: the charge hits at any moment, so no champion on its way is passed through, whatever the distance.
+    [Check("scripting.fixes-312-arctic-assault-never-runs-through-a-champion")]
+    public static void ArcticAssaultHits()
+    {
+        foreach (var gap in new[] { 200.0, 300, 420, 540, 640 })
+        {
+            using var match = Arena("Sejuani", "Garen", gap);
+            var before = match.Foe.Health;
+            match.Cast(0, null, null, match.Foe.Position);
+            match.Advance(1);
+            TestAssert.True(match.Foe.Health < before - 20, $"hit from {gap}: {before} to {match.Foe.Health}");
+        }
+    }
+
+    // The 3.12 client counts a slot's charges itself: it takes one off at each cast and refuses the cast at zero until S2C_AmmoUpdate gives one back. Replays 3.11 to
+    // 3.13: the packet at the rank-up and at each charge regained, never at the cast, and never the buff that counts them on the server.
+    [Check("scripting.fixes-312-the-client-is-told-of-every-charge")]
+    public static void Charges()
+    {
+        var failures = new List<string>();
+        foreach (var (champion, slot, seconds, buff) in new[]
+                 {
+                     ("Akali", 3, 30.0, "AkaliShadowDance"), ("Corki", 3, 12, "MissileBarrage"), ("Teemo", 3, 35, "TeemoMushrooms"), ("Zyra", 1, 17 * 0.96, "ZyraSeedCharge"),
+                     ("Heimerdinger", 0, 25 * 0.9, "HeimerdingerTurretReady"),
+                 })
+        {
+            using var match = new Match(champion, foeChampion: "Garen");
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Hero.Position = new Position2(7000, 7000);
+            match.Foe.Position = new Position2(7300, 7000);
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            match.Advance(0.3);
+            match.Learn(1);
+            for (var index = 0; index < 4; index++) match.Module.Router!.RunLevelUpSpell(match.Hero, index);
+            match.Refill();
+            match.Advance(0.3);
+            List<(double At, int Count, float Left, float Total)> Told() => wire.Packets.Select(entry => (entry.At, Bytes: entry.Packet.Plaintext.ToArray()))
+                .Where(entry => entry.Bytes.Length == 28 && entry.Bytes[0] == SpellPackets.Extended312Opcode && BitConverter.ToUInt16(entry.Bytes, 5) == SpellPackets.AmmoUpdate312 &&
+                    BitConverter.ToInt32(entry.Bytes, 8) == slot)
+                .Select(entry => (entry.At, BitConverter.ToInt32(entry.Bytes, 12), BitConverter.ToSingle(entry.Bytes, 20), BitConverter.ToSingle(entry.Bytes, 24))).ToList();
+            string All() => string.Join(", ", Told().Select(entry => $"{entry.At:0.0} {entry.Count} {entry.Left:0.0}/{entry.Total:0.0}"));
+            if (Told() is not [.., (_, 1, _, _)]) { failures.Add($"{champion}: no charge at the rank ({All()})"); continue; }
+            var known = Told().Count;
+            if (!match.Cast(slot, match.Foe) && !match.Cast(slot, at: match.Foe.Position)) { failures.Add($"{champion}: not cast"); continue; }
+            match.Advance(0.9);
+            if (Told().Skip(known).Any(entry => entry.Count != 0)) failures.Add($"{champion}: told at the cast ({All()})");
+            known = Told().Count;
+            match.Advance(seconds + 1.5);
+            if (Told().Skip(known).All(entry => entry.Count != 1)) failures.Add($"{champion}: the charge is back untold ({All()})");
+            if (Told().Max(entry => entry.Total) is var total && Math.Abs(total - seconds) > 0.1) failures.Add($"{champion}: {total} s a charge ({All()})");
+            if (wire.Packets.Any(entry => SpellPackets.TryReadBuffAdd(entry.Packet.Plaintext.Span, out var add) && add.BuffNameHash == SpellPackets.BuffNameHash(buff)))
+                failures.Add($"{champion}: {buff} told");
+        }
+        TestAssert.True(failures.Count == 0, string.Join(" / ", failures));
+    }
+
+    // Boomerang Blade aims with its missile (TargettingType 5): type 1, a point, 88 of 88 in the 3.11 to 3.13 replays.
+    [Check("scripting.fixes-312-boomerang-blade-tells-where-sivir-aims")]
+    public static void SivirAims()
+    {
+        using var match = new Match("Sivir", foeChampion: "Garen");
+        var wire = Observe(match, Team.Order, match.Hero);
+        match.Hero.Position = new Position2(7000, 7000);
+        match.Foe.Position = new Position2(7700, 7000);
+        match.Advance(0.3);
+        match.Learn(1);
+        match.Refill();
+        var from = wire.Packets.Count;
+        TestAssert.True(match.Cast(0, at: match.Foe.Position), "Q casts");
+        match.Advance(0.1);
+        var aims = wire.Packets.Skip(from).Select(entry => entry.Packet.Plaintext.ToArray()).Where(bytes => bytes.Length == 24 &&
+            bytes[0] == SpellPackets.Extended312Opcode && BitConverter.ToUInt16(bytes, 5) == SpellPackets.UnitSetLookAt312 &&
+            BitConverter.ToUInt32(bytes, 1) == match.Hero.NetId).Select(bytes => bytes[7]).ToList();
+        TestAssert.Equal("1", string.Join(" ", aims), "one aim, at a point");
+    }
+
+    // A counter buff (type 26) goes out with a count of 1 and its number in NPC_BuffUpdateNumCounter: 361 adds in the 3.11 to 3.13 replays.
+    [Check("scripting.fixes-312-counter-buffs-carry-their-number-apart")]
+    public static void Counters()
+    {
+        static List<int> Numbers(WireCapture wire, string buff)
+        {
+            var numbers = new List<int>();
+            var slot = -1;
+            foreach (var entry in wire.Packets)
+            {
+                var bytes = entry.Packet.Plaintext.ToArray();
+                if (SpellPackets.TryReadBuffAdd(bytes, out var add) && add.BuffNameHash == SpellPackets.BuffNameHash(buff))
+                {
+                    TestAssert.Equal(26, (int)add.BuffType, $"{buff}: type");
+                    TestAssert.Equal(1, (int)add.Count, $"{buff}: count");
+                    slot = add.Slot;
+                }
+                else if (bytes.Length == 12 && bytes[0] == SpellPackets.Extended312Opcode && BitConverter.ToUInt16(bytes, 5) == SpellPackets.BuffCounter312 && bytes[7] == slot)
+                    numbers.Add(BitConverter.ToInt32(bytes, 8));
+            }
+            return numbers;
+        }
+
+        using (var match = Arena("Graves", "Garen", 300))
+        {
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Hero.HeroAutoAcquire = true;
+            match.Advance(14);
+            var numbers = Numbers(wire, "GravesPassiveGrit").Distinct().ToList();
+            TestAssert.True(numbers.Count > 2, $"True Grit is told ({string.Join(", ", match.Hero.Buffs.Select(buff => $"{buff.Name} {buff.Type} {buff.Stacks} slot {buff.Slot}"))}; {match.Log.Hits.Count} hits)");
+            TestAssert.True(numbers.SkipWhile(number => number == 0).Take(3).SequenceEqual([1, 2, 3]) && numbers.Max() == 10, $"True Grit counts {string.Join(",", numbers)}");
+        }
+        using (var match = Arena("Udyr", "Garen", 2000))
+        {
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Cast(3);
+            match.Advance(0.5);
+            TestAssert.Equal(3, Numbers(wire, "UdyrPhoenixStance").LastOrDefault(-1), "Phoenix Stance starts at 3");
+        }
+    }
+
+    private static string Text(List<(double At, string Name, double Seconds)> clips) => string.Join(", ", clips.Select(clip => $"{clip.At:0.00} {clip.Name} {clip.Seconds:0.##}"));
+
+    private static List<(double At, string Name, double Seconds)> Played(string champion, Action<Match> play)
+    {
+        using var match = Arena(champion, "Ezreal", 200);
+        match.Foe.MaxHealth = match.Foe.Health = 100000;
+        var wire = Observe(match, Team.Order, match.Hero);
+        play(match);
+        return wire.Packets.Select(entry => (entry.At, Bytes: entry.Packet.Plaintext.ToArray()))
+            .Where(entry => entry.Bytes.Length > 13 && entry.Bytes[0] == 0xB9 && BitConverter.ToUInt32(entry.Bytes, 1) == match.Hero.NetId)
+            .Select(entry => (entry.At, System.Text.Encoding.ASCII.GetString(entry.Bytes, 13, entry.Bytes.Length - 14), Math.Round(BitConverter.ToSingle(entry.Bytes, 9), 3)))
+            .ToList();
     }
 }

@@ -463,6 +463,7 @@ public sealed partial class CombatService : IEndOfGameEngine
 
     private int SelectAttackAnimation(Entity attacker)
     {
+        if (attacker.AttackCycle312.Attacks is > 0 and var cycle) return attacker.NextAttack312 % cycle;
         var probabilities = AttackOdds(attacker, _gameData);
         if (probabilities.Count <= 1) return 0;
         var roll = (float)_random.NextDouble();

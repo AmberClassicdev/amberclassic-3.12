@@ -251,8 +251,14 @@ public static class AirProfileChecks
             TestAssert.Throws<ArgumentException>(() => accounts.SaveSummonerPreferences(first.Id, second.SummonerId, 1));
             TestAssert.Throws<ArgumentException>(() => accounts.SaveSummonerPreferences(999, first.SummonerId, 1));
             TestAssert.Throws<ArgumentOutOfRangeException>(() => accounts.SaveSummonerPreferences(first.Id, first.SummonerId, -1));
-            TestAssert.Throws<ArgumentOutOfRangeException>(() => accounts.SaveSummonerPreferences(first.Id, first.SummonerId, PlatformAccounts.MaxProfileIconId + 1));
+            foreach (var icon in new[] { PlatformAccounts.MaxProfileIconId + 1, 501, 575 })
+                TestAssert.Throws<ArgumentOutOfRangeException>(() => accounts.SaveSummonerPreferences(first.Id, first.SummonerId, icon));
             TestAssert.Equal(0, accounts.Get(first.Id).ProfileIconId);
+            foreach (var icon in PlatformAccounts.UnlockedIcons)
+            {
+                accounts.SaveSummonerPreferences(first.Id, first.SummonerId, icon);
+                TestAssert.Equal(icon, accounts.Get(first.Id).ProfileIconId);
+            }
         }
         finally
         {

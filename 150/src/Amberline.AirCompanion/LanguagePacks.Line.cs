@@ -2,5 +2,25 @@ namespace Amberline.AirCompanion;
 
 internal static partial class LanguagePacks
 {
-    // 3.12 line: no language pack is published (the 1.0.0.150 packs are another game's files), so only the installed languages are offered.
+    /// <summary>
+    /// The voices of the thirteen languages that have their own, on files.amberclassic.dev/312-langues (size, SHA-256, unpacked bytes): the language
+    /// projects of the solution lol_game_client_sln 0.0.0.249, each file checked by MD5 against its release manifest. Built by donnees/outils/voix.py,
+    /// which gives the same bytes on every run.
+    /// </summary>
+    static partial void LinePinsInto(Dictionary<string, Pin> pins)
+    {
+        pins["de_DE"] = new(411975567, "180F88D37A6E2F735D53335EB3DD0B2E781E71798201B0B632DE4C8C08545B13", 411975055);
+        pins["el_GR"] = new(429502716, "B5695AD44E9FD84E8914627BBEF01F55A2A802BBBACDC008E63C84803697D195", 429502208);
+        pins["es_AR"] = new(418432092, "54D79356E022470C49479E860DFE6B4FE381B2C146F98E4862461C65E8306B5A", 418431584);
+        pins["es_ES"] = new(409930846, "F0A715C40B06130C1750F8CC6353AD78E4F7C8811739A807D7C582033C89235B", 409930334);
+        pins["es_MX"] = new(418432092, "BFF4DA9EEE46B040CB5EB408B66D97F882C35F0A18AA8EAC955A47791E162108", 418431584);
+        pins["fr_FR"] = new(414158543, "FAE1C5C52F35B4FDF8FAC753C125FF4823DF7B9F635AA7947E3C5AAB14557091", 414158031);
+        pins["it_IT"] = new(389739516, "A51D53BD7E22B650D5AB05BD575FE8CE8169F8E890851D973AF70E4642BFD821", 389739008);
+        pins["ko_KR"] = new(406690127, "03D75CE0DE8A9A38EEB62F3E7325FBA8C55B086D874AF65B1126F48EED13F813", 406689615);
+        pins["pl_PL"] = new(418699695, "595A0CA4238B1B9AB25242C26030D41F2358E9ADC169AA53B4742DCE0C610E75", 418699183);
+        pins["pt_BR"] = new(443960028, "866BE0ECC6D52A7C564C2562A3D60421914B0DDE61AA9623E572D2DA71331BCB", 443959520);
+        pins["ro_RO"] = new(429275708, "31BC235F7063651AB7ACC89BA6E9E5D6699EC1BC2C44F9B200CAC927B018917B", 429275200);
+        pins["ru_RU"] = new(441446236, "90F8C3B11781BEDF914EE15032BF48B1B9E6450554F2F80C8E3876EB6B1A5B4E", 441445728);
+        pins["tr_TR"] = new(420179516, "1FCA65D04D9009D5E663BBE854806A21204206C09B35C13F2398D4FCF5F7D33E", 420179008);
+    }
 }

@@ -1,12 +1,19 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Lucian, the Purifier, 3.12.0.258: the buffs he always carries and what Riot
 -- sends in the frame of a cast (two games of 3.12, one of 3.11).
 CharOnActivateBuildingBlocks = {
+  { Function = BBSetAttackSlots150, Params = { TargetVar = "Owner", Cycle = 2, CritCycle = 2 } },
   { Function = BBSetVarInTable, Params = { DestVar = "LucianShotAt", DestVarTable = "CharVars", SrcValue = -1 } },
   { Function = BBSetVarInTable, Params = { DestVar = "LucianSoundAt", DestVarTable = "CharVars", SrcValue = -1 } },
   { Function = BBSetVarInTable, Params = { DestVar = "LucianHalf", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LucianPassive",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
       Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LucianRunCycleManager",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.25, CanMitigateDuration = false, IsHiddenOnClient = true } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LucianTauntThresh",
+      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.25, CanMitigateDuration = false, IsHiddenOnClient = true } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "APBonusDamageToTowers",
       BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
       Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },

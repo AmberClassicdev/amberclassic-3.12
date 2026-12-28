@@ -18,6 +18,9 @@ public sealed class AirRemoteAccess
     public static readonly TimeSpan TokenLifetime = TimeSpan.FromDays(30);
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(15);
     private const int MaxFailures = 10;
+    // Per login, over every address it was not signed in from: many addresses together get no more guesses at one password than this.
+    private const int MaxAccountFailures = 50;
+    private const int KnownAddressesPerAccount = 16;
     private const int PruneAbove = 1024;
 
     public sealed record Entry(long AccountId, string TokenHash, DateTimeOffset Expires);
@@ -27,6 +30,8 @@ public sealed class AirRemoteAccess
     private readonly object _gate = new();
     private readonly List<Entry> _entries;
     private readonly Dictionary<IPAddress, (int Count, DateTimeOffset Since)> _failures = new();
+    private readonly Dictionary<string, (int Count, DateTimeOffset Since)> _accountFailures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<IPAddress>> _known = new(StringComparer.Ordinal);
 
     public AirRemoteAccess(string directory, TimeProvider? clock = null)
     {
@@ -98,31 +103,99 @@ public sealed class AirRemoteAccess
     /// <summary>How long the address stays throttled; zero when it is not.</summary>
     public TimeSpan RetryAfter(IPAddress? address)
     {
+        lock (_gate) return Left(_failures, KeyOf(address), MaxFailures);
+    }
+
+    /// <summary>
+    /// How long a sign-in to this login from this address must wait: the address's own limit, then the login's. An address the login has signed
+    /// in from since the start is not held to the login's limit, so someone else's guesses do not keep the player out. A login that does not
+    /// exist answers as one that does.
+    /// </summary>
+    public TimeSpan RetryAfter(IPAddress? address, string? username)
+    {
         lock (_gate)
         {
-            if (!_failures.TryGetValue(KeyOf(address), out var failures) || failures.Count < MaxFailures) return TimeSpan.Zero;
-            var left = FailureWindow - (_clock.GetUtcNow() - failures.Since);
-            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+            var own = RetryAfter(address);
+            return own > TimeSpan.Zero || NameOf(username) is not { } name || Knows(name, address) ? own : Left(_accountFailures, name, MaxAccountFailures);
         }
+    }
+
+    private TimeSpan Left<TKey>(Dictionary<TKey, (int Count, DateTimeOffset Since)> all, TKey key, int most) where TKey : notnull
+    {
+        if (!all.TryGetValue(key, out var failures) || failures.Count < most) return TimeSpan.Zero;
+        var left = FailureWindow - (_clock.GetUtcNow() - failures.Since);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
+    // As PlatformAccounts.Authenticate reads a username; a longer one is no login's.
+    private static string? NameOf(string? username) => username is { Length: > 0 and <= 24 } ? username.Trim().ToLowerInvariant() : null;
+
+    private bool Knows(string name, IPAddress? address) =>
+        address is not null && IPAddress.IsLoopback(KeyOf(address)) || _known.TryGetValue(name, out var known) && known.Contains(KeyOf(address));
+
+    /// <summary>
+    /// Counts one password check as failed before it runs, so attempts sent together cannot pass the limit while the first ones are still being
+    /// checked; <see cref="Succeeded"/> takes a good one back. False, and nothing counted, while the address or the login is throttled.
+    /// </summary>
+    /// <param name="username">The login the password is for; null for a sign-in without one (a stay-signed-in token).</param>
+    public bool TryBegin(IPAddress? address, string? username = null)
+    {
+        lock (_gate)
+        {
+            if (RetryAfter(address, username) > TimeSpan.Zero) return false;
+            Failed(address);
+            if (NameOf(username) is { } name && !Knows(name, address)) Count(_accountFailures, name);
+            return true;
+        }
+    }
+
+    /// <summary>The attempt <see cref="TryBegin"/> counted was a good one.</summary>
+    public void Succeeded(IPAddress? address, string? username = null)
+    {
+        lock (_gate)
+        {
+            TakeBack(_failures, KeyOf(address));
+            if (NameOf(username) is not { } name || Knows(name, address)) return;
+            TakeBack(_accountFailures, name);
+            if (!_known.TryGetValue(name, out var known)) _known[name] = known = [];
+            if (known.Count == KnownAddressesPerAccount) known.RemoveAt(0);
+            known.Add(KeyOf(address));
+        }
+    }
+
+    private static void TakeBack<TKey>(Dictionary<TKey, (int Count, DateTimeOffset Since)> all, TKey key) where TKey : notnull
+    {
+        if (!all.TryGetValue(key, out var current)) return;
+        if (current.Count <= 1) all.Remove(key);
+        else all[key] = (current.Count - 1, current.Since);
     }
 
     /// <summary>Counts one failed sign-in or tunnel attempt from the address.</summary>
     public void Failed(IPAddress? address)
     {
-        lock (_gate)
-        {
-            var now = _clock.GetUtcNow();
-            var key = KeyOf(address);
-            var current = _failures.GetValueOrDefault(key);
-            _failures[key] = now - current.Since >= FailureWindow ? (1, now) : (current.Count + 1, current.Since);
-            if (_failures.Count <= PruneAbove) return;
-            foreach (var stale in _failures.Where(pair => now - pair.Value.Since >= FailureWindow).Select(pair => pair.Key).ToArray())
-                _failures.Remove(stale);
-        }
+        lock (_gate) Count(_failures, KeyOf(address));
     }
 
-    private static IPAddress KeyOf(IPAddress? address) =>
-        address is null ? IPAddress.None : address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+    private void Count<TKey>(Dictionary<TKey, (int Count, DateTimeOffset Since)> all, TKey key) where TKey : notnull
+    {
+        var now = _clock.GetUtcNow();
+        var current = all.GetValueOrDefault(key);
+        all[key] = now - current.Since >= FailureWindow ? (1, now) : (current.Count + 1, current.Since);
+        if (all.Count <= PruneAbove) return;
+        foreach (var stale in all.Where(pair => now - pair.Value.Since >= FailureWindow).Select(pair => pair.Key).ToArray())
+            all.Remove(stale);
+    }
+
+    /// <summary>What counts as one address: an IPv4 address, or an IPv6 /64, which one subscriber holds whole.</summary>
+    internal static IPAddress KeyOf(IPAddress? address)
+    {
+        if (address is null) return IPAddress.None;
+        if (address.IsIPv4MappedToIPv6) return address.MapToIPv4();
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || IPAddress.IsLoopback(address)) return address;
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes);
+    }
 
     // Under _gate: true from a write's start until it succeeds, so a write that threw is retried by the next Revoke.
     private bool _unsaved;

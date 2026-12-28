@@ -484,6 +484,8 @@ internal sealed partial class ProductionGameplayDispatcher
                 }
                 if (_effects.IsReferenceReady(context.Hero))
                 {
+                    // Riot's 3.12: an emote given on the move runs no script, the next one of the standing hero does (Zed's dance, 3 of 3).
+                    _spells.RunEmote(context.Hero, emote);
                     PlayEmote(context.Hero, emote);
                     _emoteHold[context.Hero.NetId] = (context.Hero.Position, _world.Clock.Monotonic());
                 }

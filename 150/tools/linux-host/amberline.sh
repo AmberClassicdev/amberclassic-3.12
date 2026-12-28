@@ -6,7 +6,8 @@
 #   sudo sh amberline.sh rollback <install folder> [--now]
 #   sudo sh amberline.sh page     <install folder>
 # install and update run from the unpacked package. The install folder holds app (the program), app.previous (the version before the last
-# update) and data (settings, accounts, the certificate of the invite links, logs). An update never touches data, the game or the AIR client.
+# update) and data (settings, accounts, the certificate of the invite links, logs). An update never touches the game or the AIR client,
+# and in data it only adds the files of content (store prices, Journal page) that are missing there.
 # To move a Windows server here, copy its data folder to <install folder>/data before install: accounts, certificate and settings are kept, and
 # only the folders and the address in data/platform.json are changed (the file before is kept as platform.json.before-linux).
 # With the service stopped, settings does that last step again, after data was replaced by a newer copy of the Windows one.
@@ -107,6 +108,15 @@ copy_app() {
   chmod -R u+rwX,go+rX,go-w "$INSTALL/app.next"
   [ -z "$SERVICED" ] || chown -R root:root "$INSTALL/app.next"
 }
+# The store's prices and sales and the Journal page, when the package carries them; a file already in data stays.
+copy_content() {
+  [ -d "$HERE/content" ] || return 0
+  (cd "$HERE" && find content -type f) | while read -r file; do
+    [ -e "$INSTALL/data/$file" ] || { mkdir -p "$INSTALL/data/${file%/*}" && cp "$HERE/$file" "$INSTALL/data/$file"; } ||
+      echo "Not copied to the data folder: $file" >&2
+  done
+  [ -z "$SERVICED" ] || chown -R $RUNAS: "$INSTALL/data/content"
+}
 
 # The game and AIR folders, and the name and address players reach, from the command line.
 read_places() {
@@ -165,8 +175,7 @@ install)
   copy_app
   mv "$INSTALL/app.next" "$INSTALL/app"
   write_places
-  # The store's prices and sales, when the package carries them; a file already in data stays.
-  [ ! -d "$HERE/content" ] || cp -Rn "$HERE/content" "$INSTALL/data/"
+  copy_content
   # The Platform finds its data folder by this file.
   printf '%s\n' '{ "about": "This folder is an Amberline install; Amberline finds its data folder through this file." }' > "$INSTALL/$MARKER"
   if [ -z "$SERVICED" ]; then echo "Laid out in $INSTALL. No service was made."; exit 0; fi
@@ -205,6 +214,7 @@ update)
   rm -rf "$INSTALL/app.previous"
   mv "$INSTALL/app" "$INSTALL/app.previous"
   mv "$INSTALL/app.next" "$INSTALL/app"
+  copy_content
   [ -n "$SERVICED" ] || { echo "Updated the files."; exit 0; }
   unit "$INSTALL/app/amberline-312.service"
   systemctl enable --quiet $SERVICE

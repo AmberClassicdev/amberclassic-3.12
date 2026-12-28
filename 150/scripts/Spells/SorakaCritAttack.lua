@@ -5,10 +5,19 @@
 -- The engine has already dealt the swing's damage (BbHookRouter.RunBasicAttackScript); the script only draws the burst on the unit hit, bound
 -- to it and seen by the attacker's team through fog the way AnnieBasicAttack's (1.0.0.132) is.
 -- 1.0.0.151 replays (same protocol; 151 changes only Infuse's tooltip) show Riot's server sending SorakaBasicAttack_tar on every unit hit,
--- turrets included, bound to and aimed at it (0b6d5e5d, 2027a60c). soraka_cleric_basicattack_tar.troy, also preloaded by the stub, is not in the 1.0.0.150 client's files: no skin uses it.
+-- turrets included, bound to and aimed at it (0b6d5e5d, 2027a60c). The 3.12 client has soraka_cleric_basicattack_tar.troy, also
+-- preloaded by the stub: Celestine Soraka (skin 3, mesh Soraka_cleric) gets it in place of the base one.
 TargetExecuteBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-  { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "SorakaBasicAttack_tar.troy", Flags = 0, EffectIDVar = "HitFx",
-      TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-      FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "SorakaSkin" } },
+  { Function = BBIf, Params = { Src1Var = "SorakaSkin", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "soraka_cleric_basicattack_tar.troy", Flags = 0, EffectIDVar = "HitFx",
+        TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+        FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "SorakaBasicAttack_tar.troy", Flags = 0, EffectIDVar = "HitFx",
+        TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+        FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  } },
 }

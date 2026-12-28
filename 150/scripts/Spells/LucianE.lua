@@ -4,7 +4,12 @@ SelfExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Done", SrcValue = 1 } },
 }
 OnBuffActivateBuildingBlocks = {
-  { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell3", OwnerVar = "Owner" } },
+  { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Owner", BuffName = "LucianR" }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell3_ult", OwnerVar = "Owner" } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell3", OwnerVar = "Owner" } },
+  } },
 }
 BuffOnMoveEndBuildingBlocks = {
   { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
@@ -14,6 +19,14 @@ OnBuffDeactivateBuildingBlocks = {
     { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell4", OwnerVar = "Owner" } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
-    { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+    { Function = BBIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+    } },
+    { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Run_Fast", OwnerVar = "Owner" } },
+    } },
+    { Function = BBElseIf, Params = { Src1Var = "RunStep", Src1VarTable = "CharVars", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Run_Haste", OwnerVar = "Owner" } },
+    } },
   } },
 }

@@ -361,14 +361,14 @@ public static class BbNativeCatalog
         ["BBReplaceItem312"] = BbNativeOwner.Spells, ["BBConsumeItem312"] = BbNativeOwner.Spells,
         ["BBIsCountedCopy312"] = BbNativeOwner.Spells, ["BBIsNearShop312"] = BbNativeOwner.Units,
         ["BBKeepNewestWards312"] = BbNativeOwner.Units,
-        ["BBSetSpellAmmo312"] = BbNativeOwner.Effects, ["BBSpellOffsetUnit312"] = BbNativeOwner.Spells,
+        ["BBSetSpellAmmo312"] = BbNativeOwner.Effects, ["BBSetBuffCounter312"] = BbNativeOwner.Effects, ["BBSpellOffsetUnit312"] = BbNativeOwner.Spells,
     };
 
     /// <summary>NOT RETAIL: the natives of <see cref="Names"/> no shipped script calls, only the scripts written for Amberline (150/scripts).</summary>
     public static IReadOnlyCollection<string> AuthoredOnly { get; } = [
         "BBSetItemCooldown312", "BBGetItemCooldown312", "BBGetItemCharges312", "BBSetItemCharges312", "BBReplaceItem312", "BBConsumeItem312",
         "BBIsCountedCopy312", "BBIsNearShop312", "BBKeepNewestWards312",
-        "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBGetAttacksPerSecond312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBAddEvolvePoints", "BBIsSpellEvolved", "BBSetAttackSlots150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150", "BBSetSpellAmmo312", "BBSpellOffsetUnit312"];
+        "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBGetAttacksPerSecond312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBAddEvolvePoints", "BBIsSpellEvolved", "BBSetAttackSlots150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150", "BBSetSpellAmmo312", "BBSetBuffCounter312", "BBSpellOffsetUnit312"];
 
     /// <summary>The owner of a native block function, or null when the name is not a native (or base) function of the shipped corpus.</summary>
     public static BbNativeOwner? OwnerOf(string function) => Owners.TryGetValue(function, out var owner) ? owner : null;

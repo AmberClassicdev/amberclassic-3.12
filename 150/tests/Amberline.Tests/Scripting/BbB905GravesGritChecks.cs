@@ -60,6 +60,8 @@ public static class BbB905GravesGritChecks
         var gritHash = SpellPackets.BuffNameHash("GravesPassiveGrit");
         var slot = -1;
         var held = 0;
+        // 3.12: the packets of the buff keep a count of 1, the number goes in NPC_BuffUpdateNumCounter (1 at the first hit, 10 at most).
+        var number = 0;
         foreach (var (at, packet) in wire.Packets)
         {
             var bytes = packet.Plaintext.Span;
@@ -70,6 +72,8 @@ public static class BbB905GravesGritChecks
                 held = bytes[7];
                 continue;
             }
+            if (bytes.Length == 12 && bytes[0] == SpellPackets.Extended312Opcode && BinaryPrimitives.ReadUInt16LittleEndian(bytes[5..]) == SpellPackets.BuffCounter312 && bytes[7] == slot)
+                number = BinaryPrimitives.ReadInt32LittleEndian(bytes[8..]);
             if (bytes[0] != SpellPackets.BuffUpdateCountOpcode || bytes[5] != slot) continue;
             var count = bytes[6];
             var riseStep = rises.Any(rise => Math.Abs(rise.At - at) < 1e-6);
@@ -78,6 +82,7 @@ public static class BbB905GravesGritChecks
             held = count;
         }
         TestAssert.True(slot >= 0, "Grit reached Graves' client");
-        TestAssert.Equal(rises[^1].Count, held, "the client ends on the server's count");
+        TestAssert.Equal(1, held, "the buff's own count stays at 1");
+        TestAssert.Equal(rises[^1].Count - 1, number, "the client ends on the server's count");
     }
 }

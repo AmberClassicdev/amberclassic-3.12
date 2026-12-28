@@ -8,6 +8,7 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetIgnoreCallForHelp } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetNoRender } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetForceRenderParticles } },
   { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "Skin" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "olaf_axe_trigger.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner",
       Flags = 0, EffectIDVar = "Trigger", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",

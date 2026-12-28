@@ -112,6 +112,8 @@ internal sealed partial class BbNativeHandlers
             (_host.OwnerChampion is null || !string.Equals(unit.ChampionName, _host.OwnerChampion, StringComparison.OrdinalIgnoreCase)))
             restores.TryAdd((unit, slot), unit.ActiveSpellNames[slot]);
         unit.ActiveSpellNames[slot] = name;
+        // The attack that a script chose for this slot goes by the slot's new spell (Thresh's attack by distance).
+        if (unit.ScriptAttackOverride is { } attack && attack.Slot == slot) unit.ScriptAttackOverride = attack with { SpellName = name };
         if (unit.UnitType == UnitType.Hero && slot < unit.SpellCooldowns.Count) unit.SpellCooldowns[slot] = startCooldown;
         if (Spells.Effects.IsReferenceReady(unit)) Spells.Effects.SendSpellData(unit, name, slot);
     }

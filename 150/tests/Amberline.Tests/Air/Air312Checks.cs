@@ -144,6 +144,57 @@ public static class Air312Checks
         finally { DeleteDirectory(root); }
     }
 
+    /// <summary>
+    /// The league places the operator gives: the client's leagues go on with the first one, and each answer has the shape and the values AIR 3.12 reads
+    /// (LeagueDataProvider.createDataProviders, ChallengerTierProvider, LeagueCache).
+    /// </summary>
+    [Check("server.air312-league-places")]
+    public static void LeaguePlaces() => LeaguesAsync().GetAwaiter().GetResult();
+
+    private static async Task LeaguesAsync()
+    {
+        var root = TemporaryDirectory("league-air312-places");
+        try
+        {
+            await using var rig = new AirPartyQueueChecks.Rig(root);
+            var top = rig.SignIn("league312a");
+            var gold = rig.SignIn("league312b");
+            var none = rig.SignIn("league312c");
+            object? Ask(PlatformAccount who, string operation, params object[] args) => rig.Rpc.Route(who.Username, "leaguesServiceProxy", operation, args);
+            static AsObject[] Rows(object? dto, string list) => ((ArrayCollection)((AsObject)dto!)[list]).Cast<AsObject>().ToArray();
+            bool On() => Air170WireChecks.SystemStates(AirDtos.LoginData(none, leagues: rig.Accounts.HasLeagues)).GetProperty("leagueServiceEnabled").GetBoolean();
+            TestAssert.True(!On(), "off while nobody has a place");
+            TestAssert.True(Ask(top, "getChallengerLeague", "RANKED_SOLO_5x5") is null, "nobody in Challenger");
+
+            rig.Accounts.SetLeague(top.Id, new("CHALLENGER", "I", 250));
+            rig.Accounts.SetLeague(gold.Id, new("GOLD", "II", 40));
+            TestAssert.True(On(), "on once somebody has a place");
+            var mine = Rows(Ask(top, "getMyLeaguePositions"), "summonerLeagues").Single();
+            Air170WireChecks.RequireClientShapes(mine, "SummonerLeagueItemDTO");
+            TestAssert.Equal(("CHALLENGER", "I", 250, "RANKED_SOLO_5x5"), ((string)mine["tier"], (string)mine["rank"], (int)mine["leaguePoints"], (string)mine["queueType"]));
+            var own = Rows(Ask(top, "getAllMyLeagues"), "summonerLeagues").Single();
+            Air170WireChecks.RequireClientShapes(own, "LeagueListDTO");
+            TestAssert.Equal(("CHALLENGER", top.Summoner), ((string)own["tier"], (string)own["requestorsName"]));
+            // Another player opens the profile.
+            var seen = Rows(Ask(none, "getAllLeaguesForPlayer", (double)gold.SummonerId), "summonerLeagues").Single();
+            TestAssert.Equal(("GOLD", "II", gold.Summoner), ((string)seen["tier"], (string)seen["requestorsRank"], (string)seen["requestorsName"]));
+            var entry = Rows(seen, "entries").Single();
+            Air170WireChecks.RequireClientShapes(entry, "LeagueItemDTO");
+            TestAssert.Equal((gold.Summoner, 40), ((string)entry["playerOrTeamName"], (int)entry["leaguePoints"]));
+            TestAssert.Equal(0, Rows(Ask(none, "getAllMyLeagues"), "summonerLeagues").Length, "no place, no league");
+            var ladder = Rows(Ask(none, "getChallengerLeague", "RANKED_SOLO_5x5"), "entries");
+            TestAssert.Equal(top.Summoner, (string)ladder.Single()["playerOrTeamName"], "everybody sees Challenger");
+            TestAssert.True(Ask(none, "getChallengerLeague", "RANKED_TEAM_5x5") is null, "no team has a place");
+            TestAssert.Equal(0, Rows(Ask(none, "getLeaguesForTeam", "TEAM-1"), "summonerLeagues").Length);
+            // The rows' icons, by summoner id; an unknown summoner is left out.
+            rig.Accounts.SetProfileIcon(top.Id, 547);
+            TestAssert.Equal($$"""{"{{top.SummonerId}}":547}""",
+                (string)rig.Rpc.Route(none.Username, "summonerService", "getSummonerIcons", [new object[] { (double)top.SummonerId, (double)top.SummonerId, 999999d }])!);
+            TestAssert.Equal("{}", (string)rig.Rpc.Route(none.Username, "summonerService", "getSummonerIcons", [Array.Empty<object>()])!);
+        }
+        finally { DeleteDirectory(root); }
+    }
+
     /// <summary>The fields AIR 3.12 reads without a test, or whose absence opens a question: the accept window's length, the reward warnings.</summary>
     [Check("server.air312-new-game-fields")]
     public static void NewGameFields() => FieldsAsync().GetAwaiter().GetResult();
@@ -215,6 +266,35 @@ public static class Air312Checks
             var pages = PlatformAccounts.RunePagesFor(account);
             TestAssert.True(pages.Count() > 1 && pages.All(page => page.Slots.Count == 0), "every page is empty");
             TestAssert.False(File.Exists(Path.Combine(root, "rune-presets.json")));
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>NOT RETAIL (owner's ask, 28 December 2026): every account owns the icons both clients hold, and keeps the one it had, also after a restart.</summary>
+    [Check("server.air312-every-summoner-icon-is-unlocked")]
+    public static void EverySummonerIconIsUnlocked()
+    {
+        var root = TemporaryDirectory("league-air312-icons");
+        try
+        {
+            var directory = Path.Combine(root, "accounts");
+            long id;
+            using (var accounts = new PlatformAccounts(directory))
+            {
+                var account = accounts.RegisterPublic("icons312", "testing-password", "Icons 312", maxed: false);
+                id = account.Id;
+                accounts.SaveSummonerPreferences(id, account.SummonerId, 7);
+                var sessions = new PlatformSessions(accounts);
+                var session = sessions.Login("c", account.Username, sessions.IssueTicket(account), AirLine.ClientVersion);
+                TestAssert.True(sessions.AuthenticateChannel("c", account.Username, session.Token));
+                var rpc = new PlatformServices(accounts, sessions, new PlatformGames(accounts, NonLaunchingManager(root), "127.0.0.1"));
+                var inventory = (AsObject)rpc.Route("c", "summonerIconService", "getSummonerIconInventory", [(double)account.SummonerId])!;
+                TestAssert.Equal(string.Join(",", Enumerable.Range(502, 73)),
+                    string.Join(",", ((System.Collections.IList)inventory["summonerIcons"]).Cast<AsObject>().Select(icon => icon["iconId"])));
+                TestAssert.Equal(7, accounts.Get(id).ProfileIconId, "asking for the list changes nothing");
+                rpc.Route("c", "summonerService", "updateProfileIconId", [574]);
+            }
+            using (var accounts = new PlatformAccounts(directory)) TestAssert.Equal(574, accounts.Get(id).ProfileIconId);
         }
         finally { DeleteDirectory(root); }
     }

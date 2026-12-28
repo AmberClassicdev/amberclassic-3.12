@@ -43,7 +43,8 @@ internal sealed partial class BbNativeHandlers
     /// NOT RETAIL <c>BBSetAttackSlots150</c>: Target (<c>TargetVar</c>) swings in attack slots <c>Slot1</c> and <c>Slot2</c> (server numbering,
     /// <see cref="Entity.AttackSlots150"/>) and crits in <c>CritSlot</c>; <c>MissileSpellName</c>, when given, is the attack spell whose missile
     /// speed the swings fly at (its CastType 1-3, as BBOverrideAutoAttack reads it), else the character's own. <c>Clear</c> true goes back to
-    /// the character's own slots.
+    /// the character's own slots. Patch 3.12: <c>Cycle</c> and <c>CritCycle</c> are how many attacks and critical attacks the character plays in turn
+    /// (<see cref="Entity.AttackCycle312"/>).
     /// </summary>
     private void SetAttackSlots150(BbCall call)
     {
@@ -52,6 +53,11 @@ internal sealed partial class BbNativeHandlers
         {
             unit.AttackSlots150 = null;
             unit.MissileSpeed = AttackMissileSpeed(unit);
+            return;
+        }
+        if (call.Has("Cycle"))
+        {
+            unit.AttackCycle312 = ((int)Sum(call, "Cycle"), (int)Sum(call, "CritCycle"));
             return;
         }
         var first = (int)Sum(call, "Slot1");

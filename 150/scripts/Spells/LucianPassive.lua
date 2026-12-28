@@ -3,9 +3,30 @@
 -- it is gone, at the nearest one, and if there is none LucianPassiveShotDummy flies to where the first one stood (Riot, 18 times). That the
 -- nearest one is looked for within 650 is not proven. Lucian_P_sound_only is drawn 4.5 s after the last arming if he still holds it (Riot:
 -- 47 of the 67 creates come 4.45 to 4.96 s after a cast or the end of the buff; the other 20 were not explained). The numbers of his
--- tooltips are kept here too: half of his attack damage and all of it on this buff, both rounded down (Riot).
+-- tooltips are kept here too: half of his attack damage and all of it on this buff, both rounded down (Riot). His attacks take the clips
+-- _Fast from 1.3 attacks per second (Riot, 3.12: always with 2.06 times his base speed, 1.31, and never below 2.02, 1.29, but for the first
+-- moments; the exact number is not known).
 PersistsThroughDeath = true
 BuffOnUpdateActionsBuildingBlocks = {
+  { Function = BBGetAttacksPerSecond312, Params = { TargetVar = "Owner", DestVar = "Pace" } },
+  { Function = BBIf, Params = { Src1Var = "Pace", Value2 = 1.3, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "LucianQuick", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "LucianQuick", DestVarTable = "CharVars", SrcValue = 1 } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Attack1", OverrideAnim = "Attack1_Fast", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Attack2", OverrideAnim = "Attack2_Fast", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Crit", OverrideAnim = "Crit1_Fast", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Crit2", OverrideAnim = "Crit2_Fast", OwnerVar = "Owner" } },
+    } },
+  } },
+  { Function = BBElse, Params = {}, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "LucianQuick", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "LucianQuick", DestVarTable = "CharVars", SrcValue = 0 } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Attack1", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Attack2", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Crit", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Crit2", OwnerVar = "Owner" } },
+    } },
+  } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
   { Function = BBIf, Params = { Src1Var = "LucianSoundAt", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "LucianSoundAt", Src2VarTable = "CharVars",

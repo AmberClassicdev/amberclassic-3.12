@@ -2,7 +2,9 @@
 -- malphite_glacial_unstoppableforce_stun, and Riot's server sent it in place of UnstoppableForce_stun for that skin (1.0.0.151 replay
 -- 707c7a20: 7 Malphite_Glacial_UnstoppableForce_stun, 6 UnstoppableForce_stun from the other Malphite; 1.0.0.152 replay 4a5e7a61, skin 5 only:
 -- no UnstoppableForce_stun). Same shape (bound to the stunned unit).
+-- 3.12 replays, 35 units: the unit keeps its facing in the air.
 Patches = {
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBMove", Count = 1, Set = { MovementOrdersFacing = KEEP_CURRENT_FACING } },
   { Global = "OnBuffActivateBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "UnstoppableForce_stun.troy" }, Count = 1, Blocks = {
       { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "MalphiteSkin150" } },
       { Function = BBIf, Params = { Src1Var = "MalphiteSkin150", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = {

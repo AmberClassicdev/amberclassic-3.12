@@ -87,6 +87,14 @@ public static class AirProfileDtos
             }))));
     }
 
+    /// <summary>The wins and losses of ranked solo games, as the RankedSolo5x5 summary counts them.</summary>
+    public static (int Wins, int Losses) SoloRecord(PlatformAccount account, IEnumerable<PlatformResult> receipts)
+    {
+        var stats = new StatsAccumulator();
+        foreach (var record in NormalRecords(account, receipts, "RankedSolo5x5")) stats.Add(record.Result, record.Player);
+        return (stats.Wins, stats.Losses);
+    }
+
     /// <summary>
     /// What <c>playerStatsService.retrievePlayerStatsByAccountId</c> answers: SummonerProfileController casts the result
     /// to PlayerLifetimeStats and reads <c>playerStatSummaries</c> from it, so the bare summaries object it received

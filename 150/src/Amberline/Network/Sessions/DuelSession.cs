@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using Amberline.Core;
 using Amberline.Data;
 using Amberline.Network.Protocol;
@@ -31,6 +32,7 @@ public sealed partial class DuelSession
     private readonly SessionParticipant[] _participants;
     private readonly SessionSpawnService _spawn;
     private readonly LegacyBlowfishCipher _cipher;
+    private Dictionary<ulong, LegacyBlowfishCipher>? _playerCiphers;
     private readonly int _mapId;
     /// <summary>The SynchVersion and result mode (<see cref="SessionDependencies.Mode"/>, batch 669).</summary>
     private readonly string _mode;
@@ -63,6 +65,7 @@ public sealed partial class DuelSession
     private readonly HashSet<ulong> _mapReadySent = new();
     private readonly HashSet<ulong> _afkCancelPending = new();
     private readonly List<long> _afkKicks = new();
+    private readonly HashSet<ulong> _exited = new();
     // Seats the start barrier no longer waits for after the loading limit (ExpireLoadingTimeout).
     private readonly HashSet<ulong> _loadingTimedOut = new();
     private readonly List<LoadingExpiry> _loadingExpiries = new();
@@ -330,7 +333,7 @@ public sealed partial class DuelSession
     {
         if (connectionId <= 0)
             return null;
-        if (!SessionKeyCheck.TryReadPlayerId(keyCheck, _cipher, out var playerId))
+        if (!TryReadKeyCheck(keyCheck, out var playerId))
             return null;
 
         var participant = _participants.FirstOrDefault(item => item.PlayerId == playerId);
@@ -344,6 +347,7 @@ public sealed partial class DuelSession
         if (_participants.Any(item => item.ConnectionId == connectionId))
             return null;
         participant.ConnectionId = connectionId;
+        _exited.Remove(participant.PlayerId);
         _firstHumanConnectionAt ??= World.Clock.Monotonic();
         participant.Spawned = false;
         participant.Ready = false;
@@ -381,7 +385,7 @@ public sealed partial class DuelSession
         ReadOnlySpan<byte> keyCheck)
     {
         if (connectionId <= 0 || !Started ||
-            !SessionKeyCheck.TryReadPlayerId(keyCheck, _cipher, out var playerId))
+            !TryReadKeyCheck(keyCheck, out var playerId))
             return null;
 
         var participant = _participants.FirstOrDefault(item => item.PlayerId == playerId);
@@ -391,6 +395,7 @@ public sealed partial class DuelSession
             return null;
 
         participant.ConnectionId = connectionId;
+        _exited.Remove(participant.PlayerId);
         // A restarted stock client must consume the normal loading/spawn
         // sequence before it can receive world replication.  The hero stays
         // authoritative, but this transport generation starts gated.
@@ -673,10 +678,31 @@ public sealed partial class DuelSession
             return false;
 
         LastGameplayAccepted = handler(new SessionGameplayContext(
-            participant, hero, channel, payload.ToArray(), targetId, target, actor));
+            participant, hero, channel, WithBoundedPositions(payload), targetId, target, actor));
         if (LastGameplayAccepted)
             MarkActivity(participant);
         return LastGameplayAccepted;
+    }
+
+    // NOT RETAIL: far past any map, and small enough for the navigation grid's whole numbers.
+    private const float MaximumCoordinate = 1_000_000f;
+
+    /// <summary>
+    /// A copy of an order, a cast or a charge whose coordinates are brought back inside ±<see cref="MaximumCoordinate"/>. A stock client's are
+    /// inside already, so its packets are unchanged. One that is not a number is left for the handler, which refuses the packet.
+    /// </summary>
+    internal static byte[] WithBoundedPositions(ReadOnlySpan<byte> payload)
+    {
+        var bounded = payload.ToArray();
+        // The coordinates start at 6: the order's x, y, z, the cast's two points, the charge's x, y, z.
+        var count = payload[0] switch { 0x76 or ChargePackets.ClientOpcode => 3, 0xA3 => 6, _ => 0 };
+        for (var at = 6; count > 0 && at + sizeof(float) <= bounded.Length; at += sizeof(float), count--)
+        {
+            var value = BinaryPrimitives.ReadSingleLittleEndian(bounded.AsSpan(at));
+            if (float.IsFinite(value) && Math.Abs(value) > MaximumCoordinate)
+                BinaryPrimitives.WriteSingleLittleEndian(bounded.AsSpan(at), MathF.CopySign(MaximumCoordinate, value));
+        }
+        return bounded;
     }
 
     /// <summary>Result of the most recent gameplay dispatch on this session.</summary>
@@ -786,6 +812,18 @@ public sealed partial class DuelSession
         relay.Length >= 13 && line.Length >= relay.Length && BinaryPrimitives.ReadUInt32LittleEndian(relay[4..]) == 0 &&
         relay[8..].SequenceEqual(line[8..relay.Length]);
 
+    /// <summary>
+    /// The seats whose player quit the game (C2S_Exit) and has not come back. A crashed client or a lost connection sends no Exit, so its
+    /// seat is not listed.
+    /// </summary>
+    public IReadOnlyCollection<ulong> ExitedPlayers => _exited;
+
+    /// <summary>Records the C2S_Exit of a seat, before its detach. A new connection of the same seat clears it.</summary>
+    public void RecordExit(long connectionId)
+    {
+        if (Participant(connectionId) is { } participant) _exited.Add(participant.PlayerId);
+    }
+
     /// <summary>Detach a peer while preserving its authoritative hero.</summary>
     public bool Disconnect(long connectionId)
     {
@@ -876,7 +914,7 @@ public sealed partial class DuelSession
         // The client Blowfish-encrypts channels 1 and 5 and its channel-2 clock reply (49 bytes: whole blocks, then the tail clear).
         var encrypted = channel is 1 or 2 or 5 && wire.Length >= LegacyBlowfishCipher.BlockSize;
         // Patch 150: the rest of the session reads the 132 numbering and layouts (Patch150Wire), for the packets of a real client.
-        var decrypted = encrypted ? _cipher.Decrypt(wire) : wire;
+        var decrypted = encrypted ? CipherOfConnection(connectionId).Decrypt(wire) : wire;
         var plaintext = ClientWire150 ? Patch312Wire.FromClient(channel, decrypted) : decrypted;
         var input = new SessionInput(connectionId, channel, wire, plaintext, encrypted);
         var output = new List<SessionOutboundPacket>();
@@ -1745,7 +1783,27 @@ public sealed partial class DuelSession
             yield return new SessionOutboundPacket(connectionId, packet);
     }
 
-    public byte[] BuildKeyCheck(ulong playerId) => SessionKeyCheck.Build(playerId, _cipher);
+    public byte[] BuildKeyCheck(ulong playerId) => SessionKeyCheck.Build(playerId, CipherOfPlayer(playerId));
+
+    /// <summary>NOT RETAIL: gives every human seat its own key (<see cref="MatchKeys"/>). Called once, before any client connects.</summary>
+    public void UsePlayerKeys(string matchSecret) => _playerCiphers = _participants.Where(participant => !participant.IsBot).ToDictionary(
+        participant => participant.PlayerId,
+        participant => new LegacyBlowfishCipher(Encoding.ASCII.GetBytes(MatchKeys.ForPlayer(matchSecret, participant.PlayerId))));
+
+    /// <summary>The cipher of a seat: its own once <see cref="UsePlayerKeys"/> ran, else (and for an id of no human seat) the session's.</summary>
+    internal LegacyBlowfishCipher CipherOfPlayer(ulong playerId) => _playerCiphers?.GetValueOrDefault(playerId) ?? _cipher;
+
+    /// <summary>The cipher of the seat a connection holds; the session's before it has one.</summary>
+    internal LegacyBlowfishCipher CipherOfConnection(long connectionId) =>
+        _playerCiphers is not null && Participant(connectionId) is { } participant ? CipherOfPlayer(participant.PlayerId) : _cipher;
+
+    /// <summary>Reads a key check against the key of the very player it names.</summary>
+    internal bool TryReadKeyCheck(ReadOnlySpan<byte> keyCheck, out ulong playerId)
+    {
+        playerId = 0;
+        return keyCheck.Length == SessionKeyCheck.Length && SessionKeyCheck.TryReadPlayerId(
+            keyCheck, CipherOfPlayer(BinaryPrimitives.ReadUInt64LittleEndian(keyCheck[sizeof(ulong)..])), out playerId);
+    }
 
     private SessionParticipant RequireParticipant(long connectionId) =>
         Participant(connectionId) ?? throw new InvalidOperationException("Connection is not authenticated.");

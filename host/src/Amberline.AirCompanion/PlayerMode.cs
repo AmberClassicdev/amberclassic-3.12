@@ -180,6 +180,7 @@ internal static class PlayerMode
     /// </summary>
     internal static async Task<int> StartAsync(string install, string id, bool checkUpdate, ShortcutUi ui, PlayerProfile? profile = null)
     {
+        if (profile is not null) PlayerInstall.EnsureMenuShortcut(profile, install, id, renew: false);
         if (profile is not null) PlayerInvite.Register(profile, Path.Combine(install, PlayerInstall.ToolFolder, PlayerInstall.WindowlessName), keepWorking: true);
         var server = Path.Combine(install, "servers", id);
         var connection = Path.Combine(server, "server.json");

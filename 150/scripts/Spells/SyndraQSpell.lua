@@ -67,6 +67,9 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "TeamID", RequiredVarTable = "InstanceVars" } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetGhosted } },
+  -- Riot's spheres hold NoRender and ForceRenderParticles from their first state word on (0x419000, replays of 3.11).
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetNoRender } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetForceRenderParticles } },
   { Function = BBSetVarInTable, Params = { DestVar = "Warned", DestVarTable = "InstanceVars", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcValue = 1 } },
   { Function = BBIf, Params = { Src1Var = "QLevel", Src1VarTable = "InstanceVars", Value2 = 5, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {

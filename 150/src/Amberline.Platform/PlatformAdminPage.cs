@@ -96,13 +96,21 @@ public sealed class PlatformAdminPage(PlatformAccounts accounts, PlatformSession
             // Checked before the first save, so a refused form changes nothing.
             if (!LoadingCard312.Ranks.Contains(tier)) throw new ArgumentException("Choose a rank.");
             if (icon != account.ProfileIconId && !PlatformAccounts.IsShippedIcon((int)Math.Min(icon, int.MaxValue)))
-                throw new ArgumentException("Choose an icon the 3.12 clients have: 0 to 42, 502 to 553 or 570 to 574.");
+                throw new ArgumentException(PlatformAccounts.IconRefusal);
             var crests = form["crest"].Select(name => PlatformKudos.BadgeBits.GetValueOrDefault(name ?? "")).Aggregate(0, (all, bit) => all | bit);
             accounts.SetSeasonTier(account.Id, tier);
             if (icon != account.ProfileIconId) accounts.SetProfileIcon(account.Id, (int)icon);
             kudos.SetBadges(account.Summoner, crests);
             games.AccountChanged(account.Id);
             return Done(account, "profile");
+        });
+        OnAccount("league", (account, form) =>
+        {
+            var name = form["league"].ToString();
+            var points = (int)Math.Min(Whole(form, "points", "League points are a whole number."), int.MaxValue);
+            accounts.SetLeague(account.Id, name.Length == 0 ? null
+                : new(name, name == PlatformLeague.Challenger ? PlatformLeague.Divisions[0] : form["division"].ToString(), points));
+            return Done(account, "league");
         });
         OnAccount("honor", (account, form) =>
         {
@@ -274,6 +282,7 @@ public sealed class PlatformAdminPage(PlatformAccounts accounts, PlatformSession
         var done = context.Request.Query["done"].ToString() switch
         {
             "profile" => "The profile is saved. The rank and the icon show after the player's next login, and in the next game that starts.",
+            "league" => "The league is saved. It shows after the player's next login.",
             "honor" => "The honor counts are saved.",
             "balance" => "The balances are saved.",
             "level" => "The level is saved, and the player was logged out.",
@@ -293,12 +302,21 @@ public sealed class PlatformAdminPage(PlatformAccounts accounts, PlatformSession
             <h2>Profile</h2>
             {Form("profile", "<label>Season reward rank<select name=tier>" + string.Concat(LoadingCard312.Ranks.Select(rank =>
                 $"<option value={rank}{(rank == tier ? " selected" : "")}>{RankName(rank)}{Draws(rank)}</option>")) + "</select></label>" +
-                "<p class=tip>The 3.12 client has no Challenger banner or frame.</p>" +
+                "<p class=tip>The 3.12 client has no Challenger banner or frame. Challenger is a league, below.</p>" +
                 $"<label>Summoner icon<input type=number name=icon min=0 max=574 value={account.ProfileIconId} required></label>" +
-                "<p class=tip>0 to 42, 502 to 553 or 570 to 574. Players can choose 0 to 42 themselves.</p>" +
+                "<p class=tip>0 to 42 or 502 to 574. Players can choose any of them themselves.</p>" +
                 "<fieldset><legend>Honor badges</legend>" + Crest("GreatLeader", "Great Leader") + Crest("GreatMentor", "Great Mentor") +
                 Crest("GreatTeammate", "Great Teammate") + Crest("HonorableOpponent", "Honorable Opponent") +
                 "<p class=tip>Teammates see the first ticked of Leader, Mentor and Teammate, or else Honorable Opponent. Opponents see Honorable Opponent only.</p></fieldset>", "Save profile")}
+            <h2>Ranked solo league</h2>
+            <p class=tip>The medal and the league page of the profile, the ranking, and what friends read in the chat list. It is not earned here: ranked games do not change it.
+            While at least one account has a league, no profile shows a rating.</p>
+            {Form("league", "<div class=pair><label>League<select name=league><option value=\"\">None</option>" + string.Concat(PlatformLeague.Tiers.Reverse().Select(name =>
+                $"<option value={name}{(name == account.League?.Tier ? " selected" : "")}>{RankName(name)}</option>")) + "</select></label>" +
+                "<label>Division<select name=division>" + string.Concat(PlatformLeague.Divisions.Select(name =>
+                    $"<option{(name == account.League?.Division ? " selected" : "")}>{name}</option>")) + "</select></label>" +
+                Number("League points", "points", account.League?.Points ?? 0, 0, PlatformLeague.MaximumChallengerPoints) + "</div>" +
+                "<p class=tip>Challenger has no division. The other leagues go up to 100 points.</p>", "Save league")}
             <h2>Honor received</h2><p class=tip>The counts on the player's profile.</p>
             {Form("honor", "<div class=pair>" + Number("Friendly", "friendly", totals[PlatformKudos.Friendly], 0, PlatformKudos.MaximumTotal) +
                 Number("Helpful", "helpful", totals[PlatformKudos.Helpful], 0, PlatformKudos.MaximumTotal) +

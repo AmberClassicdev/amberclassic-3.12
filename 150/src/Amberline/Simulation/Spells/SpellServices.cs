@@ -168,6 +168,9 @@ public interface ISpellEffectSink
     /// Patch 3.12: the charges a champion slot holds, and the seconds left and in total before the next one (0 and 0 when it is full). The packet
     /// is the 3.12 protocol's; a sink without it sends nothing.
     /// </summary>
+    /// <summary>Patch 3.12: tells the clients the number a counter buff shows (<c>BBSetBuffCounter312</c>).</summary>
+    void SendBuffCounter(Entity unit, BuffState buff) { }
+
     void SendSpellAmmo(Entity caster, int slot, int ammo, double remaining, double total) { }
     /// <summary>
     /// Patch 3.12: the state of a unit's resource bar, which picks its colour (Aatrox's Blood Well: 0 ready, 1 spent). The packet (SetPARState) is the 3.12

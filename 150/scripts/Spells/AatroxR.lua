@@ -40,6 +40,7 @@ SelfExecuteBuildingBlocks = {
       IsHiddenOnClient = false } },
 }
 OnBuffActivateBuildingBlocks = {
+  { Function = BBSetAttackSlots150, Params = { TargetVar = "Owner", Slot1 = 3, Slot2 = 10, CritSlot = 14 } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", DestVarTable = "InstanceVars", SpellSlotValue = 3,
       SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -111,6 +112,7 @@ BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 175 } },
 }
 OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSetAttackSlots150, Params = { TargetVar = "Owner", Clear = true } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx", EffectIDVarTable = "InstanceVars" } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "AatroxBlade", EffectIDVarTable = "CharVars" } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
@@ -165,6 +167,7 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Spell2", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "RunStep", DestVarTable = "CharVars", SrcValue = 1 } },
   { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {
     { Function = BBPlayAnimation, Params = { AnimationName = "Spell4End", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true,
         Lock = false, Riot312Bit16 = true } },

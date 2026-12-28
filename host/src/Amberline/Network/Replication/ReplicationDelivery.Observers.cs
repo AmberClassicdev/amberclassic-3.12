@@ -381,7 +381,8 @@ public sealed partial class ReplicationDelivery
             // Batch 462: a point turret (Entity.ReplicatedAsMinion) is a minion on the client and takes the minion block; its sight follows the
             // capture trees' IncPermanentPercentBubbleRadiusMod. The scene turrets keep their own layout.
             // Batch 847: the spectator's fog field draws both teams' bubbles, so it holds both teams' modifiers.
-            if (!observer.Allied(entity.Team) || !entity.Alive || entity.Placemarker || !view.Known.Contains(entity.NetId) ||
+            // 3.12: a placemarker unit takes it as well (Riot's replays: -1 on every soul of Thresh, spawned with VisibilitySize 10).
+            if (!observer.Allied(entity.Team) || !entity.Alive || !view.Known.Contains(entity.NetId) ||
                 entity.IsSceneTurret || entity.UnitType is UnitType.Structure or UnitType.Missile) continue;
             var (flat, percent) = VisibilityRules.BubbleRadiusMods(entity);
             var wanted = ((float)flat, (float)percent);

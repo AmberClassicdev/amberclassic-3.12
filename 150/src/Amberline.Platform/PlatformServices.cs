@@ -181,7 +181,7 @@ public sealed class PlatformServices
                     // NOT RETAIL: before the client reads its rune and mastery books, which it keeps for the session.
                     account = rolePresets?.Give(accounts, masteryBooks, account) ?? account;
                     var loginData = AirDtos.LoginData(account, games.Reconnect(account.Id), accounts.EconomyRules, accounts.Controls.PaidContentOff,
-                        accounts.Controls.DisabledChampions);
+                        accounts.Controls.DisabledChampions, accounts.HasLeagues);
                     loginData["playerStatSummaries"] = AirProfileDtos.PlayerStatSummaries(account, accounts.ResultsFor(account.Id));
                     // Honor received since the last login (PlatformKudos): shown once in the login's context alert, then cleared.
                     loginData["pendingKudosDTO"] = kudos.PendingForLogin(account.SummonerId);
@@ -310,6 +310,10 @@ public sealed class PlatformServices
                 case ("summonerService", "getSummonerNames"):
                     // NOT RETAIL (batch 748; retail had no host-side delete): a match history's fellow player whom the host deleted keeps the name they had.
                     return List(Items(A(0)).Select(x => accounts.FindSummoner(Integer(x))?.Summoner ?? accounts.FindDeletedSummoner(Integer(x))?.Summoner ?? ""));
+                // 3.12 line: the icons of a league page's rows, a JSON object by summoner id (SummonerIconBulkRetrievalCommand.onSuccess; icon 14 when absent).
+                case ("summonerService", "getSummonerIcons"):
+                    return System.Text.Json.JsonSerializer.Serialize(Items(A(0)).Select(x => accounts.FindSummoner(Integer(x))).OfType<PlatformAccount>()
+                        .DistinctBy(found => found.SummonerId).ToDictionary(found => found.SummonerId, found => found.ProfileIconId));
                 case ("summonerService", "getPublicSummonersByAccountIds"):
                     return List(Items(A(0)).Select(x => AirDtos.PublicSummoner(ByAccount(Integer(x)))));
                 case ("summonerService", "changeTalentRankings"):
@@ -505,9 +509,10 @@ public sealed class PlatformServices
                     games.SaveMasteries(account.Id, chosen.Talents);
                     return PlatformMasteryBooks.PageDto(account.SummonerId, chosen);
                 // 1.0.0.150 line: AIR 1.70's profile icon list adds the icons this inventory names to the stock ones
-                // (ChooseSummonerIconController.handleSummonerIconsObtained, BuddyImages.buildUserIconList). This platform sells no icon.
+                // (ChooseSummonerIconController.handleSummonerIconsObtained, BuddyImages.buildUserIconList, which reads iconId alone). NOT RETAIL: every account has them all.
                 case ("summonerIconService", "getSummonerIconInventory"):
-                    return Object(AirProtocolNames.SummonerIconInventoryDTO, ("summonerIcons", List([])));
+                    return Object(AirProtocolNames.SummonerIconInventoryDTO, ("summonerIcons", List(PlatformAccounts.UnlockedIcons
+                        .Select(icon => (object)new AsObject { ["iconId"] = icon }).ToArray())));
                 case ("loginService", "isLoggedIn"):
                     return S(0) == account.Summoner || S(0) == AirGameDtos.InternalName(account);
                 case ("summonerService", "saveSeenHelpFlag"):
@@ -530,9 +535,16 @@ public sealed class PlatformServices
                     return kudos.Call(account, S(0), KudosTeams);
                 // 3.12 line: AIR 3.12 asks its own league places after every game and every Ranked Teams change, leagues on or off
                 // (EndOfGameStatsController.setEndOfGameStats, PlayerProxy.updateChatPresenceData); a refusal would open an error window.
-                // This server has no leagues, so no place.
                 case ("leaguesServiceProxy", "getMyLeaguePositions"):
-                    return Object(AirProtocolNames.SummonerLeagueItemsDTO, ("summonerLeagues", List([])));
+                    return AirLeagueDtos.Positions(accounts, account);
+                case ("leaguesServiceProxy", "getAllMyLeagues"):
+                    return AirLeagueDtos.Leagues(accounts, account);
+                case ("leaguesServiceProxy", "getAllLeaguesForPlayer"):
+                    return AirLeagueDtos.Leagues(accounts, BySummoner(N(0)));
+                case ("leaguesServiceProxy", "getLeaguesForTeam"):
+                    return AirLeagueDtos.Leagues(accounts, null);
+                case ("leaguesServiceProxy", "getChallengerLeague"):
+                    return AirLeagueDtos.Challenger(accounts, S(0));
                 // 3.12 line: the profile asks the ARAM rerolls (AirFault.RerollUnavailable).
                 case ("lcdsRerollService", "getPointsBalance"):
                 case ("lcdsRerollService", "roll"):

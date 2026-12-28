@@ -62,7 +62,7 @@ UpdateSelfBuffActionsBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 1, DestVar = "RiposteRank" } },
   { Function = BBIf, Params = { Src1Var = "RiposteRank", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
     { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "FioraRiposteBuff" }, SubBlocks = {
-      { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "FioraRiposteBuff", BuffAddType = BUFF_RENEW_EXISTING, BuffType = BUFF_Aura, Duration = 25000, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
+      { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "FioraRiposteBuff", BuffAddType = BUFF_RENEW_EXISTING, BuffType = BUFF_Aura, Duration = 25000, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, IsHiddenOnClient = true, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
     } },
   } },
 }

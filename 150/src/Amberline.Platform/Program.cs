@@ -252,10 +252,14 @@ public static class Program
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.Limits.MaxRequestBodySize = 16 * 1024;
-            o.Limits.MaxConcurrentConnections = 64;
+            o.Limits.MaxConcurrentConnections = 512;
             o.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
             o.Listen(IPAddress.Loopback, settings.HttpPort);
-            o.Listen(IPAddress.Parse(settings.BindAddress), settings.RemotePort, listen => listen.UseHttps(tls));
+            o.Listen(IPAddress.Parse(settings.BindAddress), settings.RemotePort, listen =>
+            {
+                listen.Use(new ConnectionsPerAddress().Limit);
+                listen.UseHttps(tls);
+            });
         });
         builder.Services.AddAntiforgery(o =>
         {
@@ -469,10 +473,12 @@ public static class Program
         var payload = context.Request.HasFormContentType
             ? (await context.Request.ReadFormAsync(context.RequestAborted))["payload"].ToString() : "";
         var split = payload.IndexOf(",password=", StringComparison.Ordinal);
-        var account = payload.StartsWith("user=", StringComparison.Ordinal) && split >= 5
-            ? accounts.Authenticate(payload[5..split], payload[(split + 10)..])
+        var username = payload.StartsWith("user=", StringComparison.Ordinal) && split >= 5 ? payload[5..split] : null;
+        if (remote?.TryBegin(address, username) == false) return AttemptRateTooFast(remote.RetryAfter(address, username));
+        var account = username is not null
+            ? accounts.Authenticate(username, payload[(split + 10)..])
             : stay is not null && StaySignedIn.TokenOf(payload) is { } kept ? stay.AccountFor(kept, accounts.Stored) : null;
-        if (account is null) remote?.Failed(address);
+        if (account is not null) remote?.Succeeded(address, account.Username);
         // LoginView handles credential failures through HTTP 403. A successful
         // HTTP response with FAILED never opens the alert that re-enables input.
         return account is null

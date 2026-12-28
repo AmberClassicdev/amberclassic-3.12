@@ -870,6 +870,19 @@ public static class SpellPackets
         return Packet(stream, LeaguePacketReliability.Reliable, Target(unitNetId));
     }
 
+    /// <summary>NPC_BuffUpdateNumCounter, 3.12 opcode 0x109.</summary>
+    public const ushort BuffCounter312 = 0x109;
+
+    /// <summary>The number a counter buff shows on its icon: every buff of type 26 of the 3.11 to 3.13 replays goes out with a count of 1 and its number here.</summary>
+    public static PlaintextPacket BuffCounter(uint unitNetId, byte slot, int counter)
+    {
+        using var writer = Extended312(12, unitNetId, BuffCounter312, out var stream);
+        writer.Write(slot);
+        writer.Write(counter);
+        writer.Flush();
+        return Packet(stream, LeaguePacketReliability.Reliable, Target(unitNetId));
+    }
+
     /// <summary>A missile in flight changes its speed by <paramref name="change"/> after <paramref name="delay"/> seconds.</summary>
     public static PlaintextPacket ChangeMissileSpeed(uint missileNetId, float change, float delay)
     {

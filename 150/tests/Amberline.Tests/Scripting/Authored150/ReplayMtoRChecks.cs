@@ -6,7 +6,7 @@ namespace Amberline.Tests;
 public static partial class ChampionLiveRegressionChecks
 {
     // Riot never draws a spell record's hit effect on its own caster unless the record affects friends (Landslide 0 of 450 casts with
-    // globalhit_orange_tar on Malphite; AspectOfTheCougar draws nidalee_transform on Nidalee twice per cast).
+    // globalhit_orange_tar on Malphite; AspectOfTheCougar draws nidalee_transform on Nidalee twice per cast; once in the 3.11 records, 471 of 472 changes).
     [Check("authored150.replays-self-casts-draw-the-record-hit-effect-on-the-caster-only-when-it-affects-friends")]
     public static void SelfCastHitEffectOnTheCasterOnlyWithAffectFriends()
     {
@@ -25,7 +25,7 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.True(Cast150(match, nidalee, 3, nidalee.Position, nidalee), "Aspect of the Cougar cast");
             var lines = new List<string>();
             for (var t = 0.0; t < 0.5; t += 1.0 / 30.0) { match.Runtime.Tick(1.0 / 30.0); match.Runtime.Delivery.Flush(); lines.AddRange(Trace150(match)); }
-            TestAssert.True(lines.Count(l => l.Contains("nidalee_transform.troy")) >= 2, "the script's and the record's transform: " + string.Join(" | ", lines));
+            TestAssert.Equal(1, lines.Count(l => l.Contains("nidalee_transform.troy")), "the script's transform only: " + string.Join(" | ", lines));
         }
     }
 

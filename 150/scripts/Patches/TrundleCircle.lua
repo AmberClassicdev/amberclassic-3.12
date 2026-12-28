@@ -5,7 +5,9 @@
 -- 3.12 effects: the names are those the 3.12 file preloads; the only effects the 3.12 file preloads for these creates. Not seen in a replay (no 3.12 replay of the champion with this spell).
 -- Patch notes V3.5: the push no longer stops a movement that nothing can stop. Those carry UnstoppableForceMarker (Malphite's and Nocturne's ultimates).
 -- trundle_e_plagueblock on the pillar, beside the ring (15 of 15).
+-- The pillar's model is drawn: its first state word is 0x412000, without the 132 script's NoRender (26 of 26 pillars, one game of 3.11).
 Patches = {
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBSetStatus", Where = { Status = SetNoRender }, Count = 1, Set = { SrcValue = false } },
   { Global = "OnBuffActivateBuildingBlocks", Function = "BBApplyDamage", Where = { AttackerVar = "Attacker" }, Count = 1, Before = {
     { Function = BBStopChanneling, Params = { CasterVar = "Unit", StopCondition = ChannelingStopCondition_Cancel, StopSource = ChannelingStopSource_StunnedOrSilencedOrTaunted } },
   } },

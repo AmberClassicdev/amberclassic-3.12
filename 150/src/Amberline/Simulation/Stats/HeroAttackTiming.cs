@@ -106,7 +106,7 @@ public static class HeroAttackTimings
     /// </summary>
     private static readonly string[] AttackSlotNames =
         ["BaseAttack", "ExtraAttack1", "ExtraAttack2", "ExtraAttack3", "CritAttack", "MissAttack", "DodgeAttack",
-            "ExtraCritAttack1", "ExtraCritAttack2", "ExtraCritAttack3"];
+            "ExtraCritAttack1", "ExtraCritAttack2", "ExtraCritAttack3", "ExtraAttack4", "ExtraAttack5", "ExtraCritAttack4", "ExtraCritAttack5"];
 
     /// <summary>
     /// The period and wind-up of one swing of <paramref name="hero"/> in attack <paramref name="slot"/>. Batch 803: the 126 character loader

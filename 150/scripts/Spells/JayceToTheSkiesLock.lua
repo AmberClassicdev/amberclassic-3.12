@@ -7,6 +7,7 @@
 -- The record's own CastRadiusSecondary, 225, is the client's targeting circle.
 -- The landing effect is drawn where Jayce lands, on no unit, as Riot's 1.0.0.151 server sent it (replays of 151 games; Jayce has no change in 151).
 -- Full Metal Jayce (skin 1) gets the _skn1 twin of an effect where the 150 files have one (the 150 file of the spell preloads both).
+-- 3.12: Debonair Jayce (skin 2) gets its _skn2 twin the same way (the 3.12 file of the spell preloads it).
 BuffOnMoveEndBuildingBlocks = {
   -- Two stops at the landing, flags 2 then 3: Riot's 150/151 servers send both (63 of the 65 flat leaps of the replays).
   {Function = BBUnlockAnimation, Params = {OwnerVar = "Owner", Blend = false}},
@@ -26,6 +27,11 @@ BuffOnMoveEndBuildingBlocks = {
   {Function = BBGetSkinID, Params = {UnitVar = "Owner", SkinIDVar = "JayceSkin"}},
   {Function = BBIf, Params = {Src1Var = "JayceSkin", Value2 = 1, CompareOp = CO_EQUAL}, SubBlocks = {
     {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "Owner", EffectName = "jayce_jump_land_skn1.troy", Flags = 0, FollowsGroundTilt = true, EffectIDVar = "Land",
+      TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+      FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
+  }},
+  {Function = BBElseIf, Params = {Src1Var = "JayceSkin", Value2 = 2, CompareOp = CO_EQUAL}, SubBlocks = {
+    {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "Owner", EffectName = "jayce_jump_land_skn2.troy", Flags = 0, FollowsGroundTilt = true, EffectIDVar = "Land",
       TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
       FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
   }},

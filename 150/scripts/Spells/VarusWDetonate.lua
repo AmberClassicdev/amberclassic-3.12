@@ -2,6 +2,7 @@
 -- (150/scripts/README.md). The 1.0.0.150 stubs of VarusQMissile, VarusEMissile and VarusRMissile all name this script, and its own stub
 -- preloads VarusWDetonate1, 2 and 3: one effect per number of stacks. Effect2 + Coefficient2 * AP percent of the unit's maximum health
 -- per stack as magic damage, at most 360 against monsters (1.0.0.150 tooltip). The buff does its work as it is added and then runs out.
+-- 3.12: the stub also preloads varus_varusascended_wdetonate1 to 3, the twins of Arclight Varus (skin 2, mesh Varus_ascended).
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Blight", TargetVar = "Owner", CasterVar = "Attacker", BuffName = "VarusWDebuff" } },
   { Function = BBIf, Params = { Src1Var = "Blight", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
@@ -21,20 +22,42 @@ OnBuffActivateBuildingBlocks = {
       { Function = BBMath, Params = { Src1Var = "BlightDamage", Src1Value = 0, Src2Value = 360, DestVar = "BlightDamage", MathOp = MO_MIN } },
     } },
     { Function = BBGetTeamID, Params = { TargetVar = "Attacker", DestVar = "TeamID" } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "VarusSkin" } },
     { Function = BBIf, Params = { Src1Var = "Blight", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate1.troy", Flags = 0, EffectIDVar = "Fx",
-          TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-            FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBIf, Params = { Src1Var = "VarusSkin", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "varus_varusascended_wdetonate1.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
+      { Function = BBElse, Params = {}, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate1.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
     } },
     { Function = BBIf, Params = { Src1Var = "Blight", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate2.troy", Flags = 0, EffectIDVar = "Fx",
-          TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-            FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBIf, Params = { Src1Var = "VarusSkin", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "varus_varusascended_wdetonate2.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
+      { Function = BBElse, Params = {}, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate2.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
     } },
     { Function = BBIf, Params = { Src1Var = "Blight", Value2 = 3, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-      { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate3.troy", Flags = 0, EffectIDVar = "Fx",
-          TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-            FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      { Function = BBIf, Params = { Src1Var = "VarusSkin", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "varus_varusascended_wdetonate3.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
+      { Function = BBElse, Params = {}, SubBlocks = {
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "VarusWDetonate3.troy", Flags = 0, EffectIDVar = "Fx",
+            TargetObjectVar = "Owner", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+              FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
     } },
     { Function = BBSpellBuffRemoveStacks, Params = { TargetVar = "Owner", AttackerVar = "Attacker", BuffName = "VarusWDebuff", NumStacks = 10 } },
     { Function = BBApplyDamage, Params = { AttackerVar = "Attacker", CallForHelpAttackerVar = "Attacker", TargetVar = "Owner", Damage = 0,

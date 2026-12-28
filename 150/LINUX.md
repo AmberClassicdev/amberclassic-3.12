@@ -110,6 +110,7 @@ projects/lol_game_client/releases/0.0.0.68  the server scripts
 serveur/server, serveur/platform, serveur/play   the published projects
 donnees/                                    written by the launcher
 donnees/plateforme/content/store/            optional: prices.json and sales.json (donnees/outils/boutique.py); without them the store has neutral prices
+donnees/plateforme/content/home/             optional: story.html and its pictures (donnees/outils/journal.py); without them the Journal page is empty
 ```
 
 Publish the three projects self-contained for `linux-x64`, add `libamberline_enet.so` (built from `native/enet`) to `serveur/server`, then:

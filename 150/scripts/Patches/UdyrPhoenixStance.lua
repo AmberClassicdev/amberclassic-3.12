@@ -3,8 +3,7 @@
 -- replay that has Udyr, 1.0.0.152 93c230fb; no replay of 1.0.0.150 or 151 has him, and the notes of 151 and 152 list no change for him).
 -- The 132 script pushes and never pops. The 150 server's own blocks are not in the client: the id kept in CharVars is a choice.
 -- Phoenix Stance in 3.12 (patch notes V3.5): the first attack breathes fire, then every third one. 3.12 replay: Riot counts it on the stance's buff
--- (type 26, a counter: 3 at the cast, 1 after the breath); this server has no such buff, the count stays in CharVars. See UdyrPhoenixAttack.
--- 3.12: the stance buff is of the counter type, as the client shows its three charges (4 adds).
+-- (type 26, a counter: 3 at the cast, 1 after the breath, then one more per attack). The count stays in CharVars, the counter shows it. See UdyrPhoenixAttack.
 -- 3.12 effects of Spirit Guard Udyr (skin 3), from a replay of 3.11 (37f85301): four wings replace the pelt, the activation replaces PhoenixStance.
 -- 3.11 (37f85301): Spirit Guard Udyr swings UdyrSpiritPhoenixAttack (extra 6) when the attack will breathe, UdyrPhoenixAttack otherwise.
 Patches = {
@@ -20,6 +19,7 @@ Patches = {
     { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "udyr_spirit_phoenix_wings.troy", Flags = 0, EffectIDVar = "Wing3120", EffectIDVarTable = "InstanceVars", BoneName = "L_ForeArm", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } }, { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "udyr_spirit_phoenix_wings.troy", Flags = 0, EffectIDVar = "Wing3121", EffectIDVarTable = "InstanceVars", BoneName = "R_ForeArm", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } }, { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "udyr_spirit_phoenix_wings.troy", Flags = 0, EffectIDVar = "Wing3122", EffectIDVarTable = "InstanceVars", BoneName = "R_BUFFBONE_GLB_HAND_LOC", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } }, { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "udyr_spirit_phoenix_wings.troy", Flags = 0, EffectIDVar = "Wing3123", EffectIDVarTable = "InstanceVars", BoneName = "L_BUFFBONE_GLB_HAND_LOC", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
     { Function = BBElse, Params = {}, SubBlocks = { { Function = "Matched" } } },
   } },
+  { Global = "OnBuffActivateBuildingBlocks", Append = { { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "UdyrPhoenixStance", Counter = 0, CounterVar = "Count", CounterVarTable = "CharVars" } } } },
   { Global = "OnBuffDeactivateBuildingBlocks", Append = {
     { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Wing3120", EffectIDVarTable = "InstanceVars" } },
     { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Wing3121", EffectIDVarTable = "InstanceVars" } },

@@ -6,6 +6,7 @@
 -- Jayce plays Ranged_Passive when the charge starts and ends, the hit shows jayce_charged_hit_ranged.troy (preloaded by this buff's 150 file)
 -- and a structure takes neither.
 -- Full Metal Jayce (skin 1) gets the _skn1 twin of an effect where the 150 files have one (the 150 file of the spell preloads both).
+-- 3.12: Debonair Jayce (skin 2) gets its _skn2 twin the same way (the 3.12 file of the spell preloads it).
 -- The start plays the clip looped, the end once (Riot's 1.0.0.151 server: PlayAnimation flags 0x81 at the start, 0x80 at the end; replays of
 -- 151 games, Jayce has no change in 151).
 OnBuffActivateBuildingBlocks = {
@@ -35,6 +36,11 @@ BuffOnHitUnitBuildingBlocks = {
       {Function = BBGetSkinID, Params = {UnitVar = "Owner", SkinIDVar = "JayceSkin"}},
       {Function = BBIf, Params = {Src1Var = "JayceSkin", Value2 = 1, CompareOp = CO_EQUAL}, SubBlocks = {
         {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Target", EffectName = "jayce_charged_hit_ranged_skn1.troy", Flags = 0, EffectIDVar = "Hit",
+          TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
+      }},
+      {Function = BBElseIf, Params = {Src1Var = "JayceSkin", Value2 = 2, CompareOp = CO_EQUAL}, SubBlocks = {
+        {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Target", EffectName = "jayce_charged_hit_ranged_skn2.troy", Flags = 0, EffectIDVar = "Hit",
           TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
           FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
       }},

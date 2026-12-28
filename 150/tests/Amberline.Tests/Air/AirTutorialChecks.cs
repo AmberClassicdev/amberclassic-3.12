@@ -179,38 +179,45 @@ public static class AirTutorialChecks
         TestAssert.False(Left(left, LeaverRemote("Waiting for players", connected: true)), "connected while loading");
         TestAssert.True(Left(left, LeaverRemote("Waiting for players", connected: false)), "and gone before the start");
 
-        // Batch 686b: restated to two humans; a custom game with one human: server.air312-solo-custom-game-goes-on-when-its-player-leaves.
+        // Batch 686b: restated to two humans; custom games: server.air312-custom-game-ends-when-its-last-human-quits.
         var custom = LeaverGame(GameMaps.Normal, humans: 2);
         TestAssert.False(Left(custom, LeaverRemote("Playing", connected: true, other: true)));
         TestAssert.False(Left(custom, LeaverRemote("Playing", connected: false, other: true)), "a custom game with others waits for a reconnect");
     }
 
     /// <summary>
-    /// 3.12 line: a custom game whose only human (bots do not count) was connected and has left goes on, as retail's did, for its player
-    /// to reconnect to. The other lines end it at once (owner, 4 November 2026). Several humans and matchmade games play on too.
+    /// 3.12 line (owner, 28 December 2026): a custom game ends once every human in it (bots do not count) has quit. A crash or a lost
+    /// connection keeps it for a reconnect, and a matchmade game plays on either way.
     /// </summary>
-    [Check("server.air312-solo-custom-game-goes-on-when-its-player-leaves")]
-    public static void SoloCustomGameGoesOnWhenItsPlayerLeaves()
+    [Check("server.air312-custom-game-ends-when-its-last-human-quits")]
+    public static void CustomGameEndsWhenItsLastHumanQuits()
     {
         foreach (var map in new[] { GameMaps.Normal, GameMaps.TwistedTreeline, GameMaps.CrystalScar })
         {
             var solo = LeaverGame(map);
             TestAssert.False(Left(solo, LeaverRemote("Waiting for players", connected: false)), "still loading");
             TestAssert.False(Left(solo, LeaverRemote("Playing", connected: true)), "being played");
-            TestAssert.False(Left(solo, LeaverRemote("Playing", connected: false), TimeSpan.FromSeconds(1)), "one human with bots: goes on");
+            TestAssert.False(Left(solo, LeaverRemote("Playing", connected: false), TimeSpan.FromSeconds(1)), "connection lost: goes on");
             TestAssert.False(Left(solo, LeaverRemote("Playing", connected: false), TimeSpan.FromHours(1)), "past the join limit too");
+            TestAssert.True(Left(solo, Quit(LeaverRemote("Playing", connected: false), 1)), "one human with bots, who quit: ends");
+            TestAssert.True(Left(LeaverGame(map), Quit(LeaverRemote("Waiting for players", connected: false), 1)), "quit while loading: ends");
+            TestAssert.False(Left(solo, Quit(LeaverRemote("Finished", connected: false), 1)), "quit after the end: keeps its result");
             TestAssert.False(Left(solo, LeaverRemote("Finished", connected: false)), "a finished game has its result");
         }
         var pair = LeaverGame(GameMaps.Normal, humans: 2);
         TestAssert.False(Left(pair, LeaverRemote("Playing", connected: true, other: true)));
         TestAssert.False(Left(pair, LeaverRemote("Playing", connected: false, other: true)), "two humans, one leaves: stays");
-        TestAssert.False(Left(pair, LeaverRemote("Playing", connected: false, other: false)), "and keeps today's rule after both");
+        TestAssert.False(Left(pair, LeaverRemote("Playing", connected: false, other: false)), "both connections lost: stays");
+        TestAssert.False(Left(pair, Quit(LeaverRemote("Playing", connected: false, other: true), 1)), "one quits, the other plays on");
+        TestAssert.False(Left(pair, Quit(LeaverRemote("Playing", connected: false, other: false), 2)), "one quits, the other can reconnect");
+        TestAssert.True(Left(pair, Quit(LeaverRemote("Playing", connected: false, other: false), 1, 2)), "both quit: ends");
 
         var coop = LeaverGame(GameMaps.Normal);
         coop.QueueId = PlatformGames.Queues.First(queue => queue.Type == "BOT").Id;
         TestAssert.True(coop.IsMatchmade);
         TestAssert.False(Left(coop, LeaverRemote("Playing", connected: true)));
         TestAssert.False(Left(coop, LeaverRemote("Playing", connected: false)), "a matchmade game is untouched");
+        TestAssert.False(Left(coop, Quit(LeaverRemote("Playing", connected: false), 1)), "even when its player quits");
     }
 
     /// <summary>
@@ -317,6 +324,9 @@ public static class AirTutorialChecks
 
     private static bool Left(PlatformGames.Lobby game, RemoteGame remote, TimeSpan sinceLaunch = default) =>
         PlatformGames.PlayerLeftGame(game, remote, LeaverLaunch + sinceLaunch);
+
+    private static RemoteGame Quit(RemoteGame remote, params int[] seats) =>
+        remote with { Seats = remote.Seats.Select(seat => seat with { Exited = seats.Contains(seat.Id) }).ToArray() };
 
     private static readonly PlatformAccount Partner =
         new(8, 80, "tutorialpartner", "Tutorial Partner", "", "", new MatchPlayer("Tutorial Partner", "Annie", Team.Chaos));

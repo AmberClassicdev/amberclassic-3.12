@@ -12,10 +12,14 @@ Patches = {
     } },
     { Function = BBElse, Params = {}, SubBlocks = { { Function = "Matched", Set = { TargetBoneName = "C_BUFFBONE_GLB_CHEST_LOC" } } } },
   } },
+  -- The 3.12 stub preloads three bursts, soulshackle_tar_explode, morgana_blackthorn_soulshackle_tar_explode and skin 5's (the 1.0.0.150 stub none): the
+  -- other skins get theirs at the same moment. Read from the client; the replays of 3.11 and 3.12 hold only skin 5.
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBApplyStun", Count = 1, Blocks = {
     { Function = "Matched" },
     { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "MorganaSkin150" } },
     { Function = BBIf, Params = { Src1Var = "MorganaSkin150", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "morgana_skin06_r_tar_explode.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+    { Function = BBElseIf, Params = { Src1Var = "MorganaSkin150", Value2 = 4, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "morgana_blackthorn_soulshackle_tar_explode.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+    { Function = BBElse, Params = {}, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "soulshackle_tar_explode.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
   } },
   { Global = "AutoBuffActivateEffect", Value = "" },
   { Global = "AutoBuffActivateEffect2", Value = "" },

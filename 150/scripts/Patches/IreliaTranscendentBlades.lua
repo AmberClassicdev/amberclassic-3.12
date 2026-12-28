@@ -13,7 +13,9 @@
 -- TTYPE_Location and its OnBuffDeactivate TTYPE_SelfAOE, so from the second ult of a game the first press carried no aim and its blade left along
 -- no chosen direction. Riot's server never sent a targeting change for her (0x17 type 0: none in one 1.0.0.150 and three 1.0.0.151 games), and
 -- all 149 blades of those games, 38 of them the first of an ult, leave toward the cast's point.
+-- Spell4 plays over 0.75 s (3.11 replays, 15 of 15; no 3.12 replay has her), not 1.5.
 Patches = {
+  { Global = "SelfExecuteBuildingBlocks", Function = "BBPlayAnimation", Where = { AnimationName = "Spell4" }, Count = 1, Set = { ScaleTime = 0.75 } },
   { Global = "OnBuffActivateBuildingBlocks", Function = "BBSetTargetingType", Blocks = {} },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSetTargetingType", Blocks = {} },
   { Global = "SelfExecuteBuildingBlocks", Function = "BBSetVarInTable", Where = { DestVar = "NewCd" }, Block = {

@@ -403,6 +403,14 @@ internal sealed class ProductionServices
         // marked late, so a completed channel (whose script removes nothing) could not end it.
         foreach (var buff in entity.Buffs)
         {
+            // Patch 3.12: a buff that counts a slot's charges never reaches a client; its owner gets the slot's count (SpellCharges312).
+            if (SpellCharges312.Of(buff.Name) is { } charged)
+            {
+                var (remaining, total) = SpellCharges312.Recharge(entity, buff, charged);
+                if (observer.HeroNetId == entity.NetId)
+                    packets.Add(SpellPackets.AmmoUpdate(entity.NetId, charged.Slot, Math.Max(0, buff.Stacks - charged.Hidden), Float(remaining), Float(total)));
+                continue;
+            }
             // A server-only marker is a buff the client must never hold (BuffPayload.ServerOnlyMarker: a name whose
             // shipped script carries another spell's buff template would draw that spell's troy here too), so a first
             // sight or a reconnect sends nothing for it, as the live wire does (ProtocolSpellEffectSink.ReachesClient).
@@ -411,7 +419,9 @@ internal sealed class ProductionServices
             {
                 var slot = checked((byte)buff.Slot);
                 var hash = SpellPackets.BuffNameHash(_data.ClientBuffName(buff.Name));
-                var count = checked((byte)Math.Clamp(buff.Stacks > 0 ? buff.Stacks : 1, 1, byte.MaxValue));
+                // Patch 3.12: a counter buff goes out with a count of 1, its number in a packet of its own (SpellPackets.BuffCounter).
+                var counter = buff.Type == Amberline.Core.Buffs.BuffType.AmmoStack;
+                var count = counter ? (byte)1 : checked((byte)Math.Clamp(buff.Stacks > 0 ? buff.Stacks : 1, 1, byte.MaxValue));
                 // The time left as the live packets carry it (ProtocolSpellEffectSink.WireDuration): the script's own, as Riot's 150 server sent.
                 var duration = Float(Math.Max(0.0, buff.ExpiresAt));
                 // A fog re-entry sends nothing for a buff this client still
@@ -434,6 +444,7 @@ internal sealed class ProductionServices
                     packets.Add(SpellPackets.AddBuff(new BuffAdd(
                         entity.NetId, slot, buff.Payload.WireBuffType ?? (byte)buff.Type, hash, duration, buff.CasterNetId, count,
                         IsHidden: buff.HiddenOnClientByte, RunningTime: Float(Math.Max(0.0, buff.TimerSpan - buff.ExpiresAt)))));
+                if (counter) packets.Add(SpellPackets.BuffCounter(entity.NetId, slot, ProtocolSpellEffectSink.CounterOf(buff, buff.Stacks)));
                 if (buff.Slot is >= 0 and < SpellPackets.MaxBuffTooltipSlots &&
                     BuffEffectService.TryGetBuffTooltipValues(buff,
                         out var value0, out var value1, out var value2))

@@ -123,11 +123,11 @@ public static class BbDrMundoChecks
         TestAssert.True(max > 400.0, "the probe's health is below the maximum, where a heal is not clamped");
     }
 
-    /// <summary>The cleaver deals the larger of its base and a share of the target's current health, capped at its maximum (magic damage).</summary>
+    /// <summary>The cleaver deals the larger of its base and a share of the target's current health (magic damage); the maximum is for minions and monsters only (Patches/InfectedCleaverMissile.lua).</summary>
     [Check("scripting.bb-drmundo-infected-cleaver-deals-the-larger-of-its-base-and-a-share-of-current-health")]
     public static void CleaverDamageFollowsTheScript()
     {
-        foreach (var (foeHealth, expected) in new[] { (200.0, 80.0), (600.0, 90.0), (3000.0, 300.0) })
+        foreach (var (foeHealth, expected) in new[] { (200.0, 80.0), (600.0, 90.0), (3000.0, 450.0) })
         {
             using var match = Ready(1, 400.0);
             match.Foe.Health = foeHealth;

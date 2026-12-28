@@ -5,6 +5,7 @@
 -- angle past the map's edge. Choice without source (which players Riot's server sent it to is not in a spectator replay): the point's sight
 -- radius is half the beam, 1650, so a team that sees a point within 1650 of the middle (the whole beam) gets it.
 -- 3.12: Lux's team sees the beam for 1.5 s from the cast: 400 around the point 145 ahead of her and around ten points 330 apart (19 of 19 casts in the replays).
+-- 3.12: Steel Legion Lux (skin 5) has her own beam middle, preloaded by the 3.12 stub beside the base one; read from the client, this skin is in no replay.
 Patches = {
   { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "LuxMaliceCannon_beammiddle.troy" },
     Set = { FOWVisibilityRadius = 1650 } },
@@ -31,5 +32,10 @@ Patches = {
     { Function = BBAddPosPerceptionBubble, Params = { TeamVar = "teamID", Radius = 400, PosVar = "SightPos", Duration = 1.5, SpecificUnitsClientOnlyVar = "Nothing", RevealSteath = false, BubbleIDVar = "Sight312" } },
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 3300, OffsetAngle = 0, PositionVar = "SightPos" } },
     { Function = BBAddPosPerceptionBubble, Params = { TeamVar = "teamID", Radius = 400, PosVar = "SightPos", Duration = 1.5, SpecificUnitsClientOnlyVar = "Nothing", RevealSteath = false, BubbleIDVar = "Sight312" } },
+  } },
+  { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "LuxMaliceCannon_beammiddle.troy" }, Count = 1, Blocks = {
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = "Matched", Set = { EffectName = "luxmalicecannon_steellegion_beammiddle.troy" } } } },
+    { Function = BBElse, Params = {}, SubBlocks = { { Function = "Matched" } } },
   } },
 }

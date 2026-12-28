@@ -661,6 +661,9 @@ internal sealed partial class BbHookRouter : IBbHookSink
         // Swain's Metamorphism: swain_metamorph.troy in the script's form only (1.0.0.151: 6 of 6 over 3 transformations, one as the form starts
         // and one as it ends); the pass added one on root at each press.
         "SwainMetamorphism",
+        // Nidalee's Aspect of the Cougar: nidalee_transform.troy in the script's form only (3.11: 473 of 473 flags 0x20, no fourth net id, one
+        // a change; no 3.12 record has her); the pass added a second one.
+        "AspectOfTheCougar",
     };
 
     /// <param name="world">The hit effect, drawn at the spell's hit bone; false for the after effect, which stands on
@@ -1225,7 +1228,7 @@ internal sealed partial class BbHookRouter : IBbHookSink
         _liveRuns.Remove(attacker.NetId, out _);
         _hitAttacks.Remove(attacker.NetId);
         // The swing's spell is the one it left with (TakeLaunchedAttack), even when the override ended in flight; a plain swing takes its entry too.
-        var launched = TakeLaunchedAttack(attacker, target);
+        var launched = TakeLaunchedAttack(attacker, target, out var startDamage);
         _landingSlots[attacker.NetId] = TakeLaunchedSlot(attacker, target);
         var fired = attackOverride && Owns(attacker) ? launched ?? attacker.ScriptAttackOverride : null;
         if (fired is not null) _hitAttacks[attacker.NetId] = fired;
@@ -1244,7 +1247,8 @@ internal sealed partial class BbHookRouter : IBbHookSink
         }
         if (!attackOverride) return damage;
         _ignoreIncreaseMods = probe.IgnoreIncreaseMods;
-        var extra = primary - attacker.AttackDamage;
+        // The engine's amount was computed when the swing started; the script's hit reads the attack damage now.
+        var extra = primary - (startDamage ?? attacker.AttackDamage);
         if (Math.Abs(extra) < 1e-6) return damage;
         // A critical swing: the script divides its ratio by the multiplier (GetFlatCritDamageMod + 2) and the engine multiplies the whole hit.
         return Math.Max(0.0, damage + extra * (critical ? multiplier : 1.0));
@@ -1476,7 +1480,7 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// swing stopped in its windup leaves nothing; every landing, dodge or miss of a swing at that target takes its entry, and one whose missile
     /// is lost in flight is pruned after the lifetime of a chain plan.
     /// </summary>
-    private readonly Dictionary<uint, List<(uint Target, double At, ScriptAttackOverride Attack)>> _launchedAttacks = new();
+    private readonly Dictionary<uint, List<(uint Target, double At, ScriptAttackOverride Attack, double? StartDamage)>> _launchedAttacks = new();
 
     /// <summary>
     /// Batch 884 ("Volibear's Q sometimes plays its fling without flinging"): the override each swing started with, by the swing's missile id. An
@@ -1488,25 +1492,31 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// played the fling. Reconstruction: the retail server's attack routine is not shipped; the cast packet names the spell at the start.
     /// A swing stopped in its windup never launches, so its entry is only pruned (after the chain-plan lifetime).
     /// </summary>
-    private readonly Dictionary<uint, (double At, ScriptAttackOverride Attack)> _startedAttacks = new();
+    /// <remarks>
+    /// <c>AttackDamage</c> is the attacker's total attack damage when the swing started, the one the engine's own amount was computed from:
+    /// <see cref="OnAttackOverrideDamage"/> replaces it with the script's hit, which reads the attack damage at the landing. Hecarim's Devastating
+    /// Charge raises his attack damage (Warpath) between the two, and the difference was taken off the hit.
+    /// </remarks>
+    private readonly Dictionary<uint, (double At, ScriptAttackOverride Attack, double AttackDamage)> _startedAttacks = new();
 
     private void RecordStartedAttack(Entity attacker, uint missileNetId)
     {
         if (missileNetId == 0 || attacker.ScriptAttackOverride is not { } attack || !Owns(attacker)) return;
         var now = _host.Spells.CurrentTime;
         foreach (var (stale, _) in _startedAttacks.Where(item => now - item.Value.At > ChainPlanLifetime).ToArray()) _startedAttacks.Remove(stale);
-        _startedAttacks[missileNetId] = (now, attack);
+        _startedAttacks[missileNetId] = (now, attack, attacker.AttackDamage);
     }
 
     private void RecordLaunchedAttack(Entity attacker, Entity target, uint missileNetId)
     {
-        var started = _startedAttacks.Remove(missileNetId, out var swing) ? swing.Attack : null;
+        var begun = _startedAttacks.Remove(missileNetId, out var swing);
+        var started = begun ? swing.Attack : null;
         RecordLaunchedSlot(attacker, target);
         if ((started ?? attacker.ScriptAttackOverride) is not { } attack || !Owns(attacker)) return;
         var now = _host.Spells.CurrentTime;
         if (!_launchedAttacks.TryGetValue(attacker.NetId, out var launched)) _launchedAttacks[attacker.NetId] = launched = new();
         launched.RemoveAll(item => now - item.At > ChainPlanLifetime);
-        launched.Add((target.NetId, now, attack));
+        launched.Add((target.NetId, now, attack, begun ? swing.AttackDamage : null));
     }
 
     // Patch 150: the attack slot (Entity.SwingSlot150) of each plain swing in flight, and of the one that is landing.
@@ -1532,11 +1542,15 @@ internal sealed partial class BbHookRouter : IBbHookSink
     }
 
     /// <summary>The override the swing reaching <paramref name="target"/> left with (the earliest one still flying there), taken once.</summary>
-    private ScriptAttackOverride? TakeLaunchedAttack(Entity attacker, Entity target)
+    private ScriptAttackOverride? TakeLaunchedAttack(Entity attacker, Entity target) => TakeLaunchedAttack(attacker, target, out _);
+
+    private ScriptAttackOverride? TakeLaunchedAttack(Entity attacker, Entity target, out double? startDamage)
     {
+        startDamage = null;
         if (!_launchedAttacks.TryGetValue(attacker.NetId, out var launched) ||
             launched.FindIndex(item => item.Target == target.NetId) is not (>= 0 and var index)) return null;
         var attack = launched[index].Attack;
+        startDamage = launched[index].StartDamage;
         launched.RemoveAt(index);
         return attack;
     }
@@ -1911,6 +1925,18 @@ internal sealed partial class BbHookRouter : IBbHookSink
         {
             Caster = hero, SpellSlot = slot, SpellRank = rank,
         });
+    }
+
+    /// <summary>
+    /// <c>CharOnEmote</c>: the hero was given an emote while standing; <c>EmoteId</c> is the wire's number (0 dance, 1 taunt, 2 laugh, 3 joke).
+    /// NOT RETAIL: the name is ours. Riot's 3.12 server runs script at that moment: Zed's shadow and clip leave just before the emote's packet.
+    /// </summary>
+    public void RunEmote(Entity hero, int emote)
+    {
+        if (_scripts.Character is not { } script || script.Event("CharOnEmote") is null) return;
+        var scope = NewScope(hero, hero, hero, hero, null, CharInstanceVars(hero));
+        scope.Vars["EmoteId"] = (double)emote;
+        Run(script, "CharOnEmote", scope, new BbHookFrame("CharOnEmote", script.Name, hero) { Caster = hero });
     }
 
     // ------------------------------------------------------------------------------------------------------------

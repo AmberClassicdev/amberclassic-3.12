@@ -80,7 +80,7 @@ public static class Authored150DravenChecks
         TestAssert.Near(0, match.Hero.SpellCooldowns[1], 1e-6, "the catch resets Blood Rush");
         match.Advance(4.0);
         TestAssert.True(HitsOn(match, "Foe").All(hit => hit.Kind == "Basic"), "no bleed any more (V3.9)");
-        TestAssert.Equal(1, match.Hero.Buffs.Where(buff => buff.Name == "DravenPassiveStacks").Sum(buff => buff.Stacks), "the axe caught gives one stack of Adoration");
+        TestAssert.Equal(1, match.Hero.Buffs.Single(buff => buff.Name == "DravenPassiveStacks").Payload.Counter312 ?? 0, "the axe caught gives one stack of Adoration");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
 

@@ -11,6 +11,7 @@
 -- The explosion gives Jayce's team sight around it: 250 for 1.25 s, sent just before the effect (Riot's replays of 1.0.0.146 to 152, 447 of 449
 -- explosions through a gate; none of 150 has this spell). No stealth reveal: the packet does not say.
 -- Full Metal Jayce (skin 1) gets the _skn1 twin of an effect where the 150 files have one (the 150 file of the spell preloads both).
+-- 3.12: Debonair Jayce (skin 2) gets its _skn2 twin the same way (the 3.12 file of the spell preloads it).
 TargetExecuteBuildingBlocks = {
   {Function = BBIf, Params = {Src1Var = "Target", Src2Var = "Owner", CompareOp = CO_DIFFERENT_TEAM}, SubBlocks = {
     {Function = BBGetMissilePosFromID, Params = {TargetID = 0, TargetIDVar = "MissileNetworkID", ResultVar = "BlastPos"}},
@@ -39,6 +40,11 @@ TargetExecuteBuildingBlocks = {
     {Function = BBGetSkinID, Params = {UnitVar = "Owner", SkinIDVar = "JayceSkin"}},
     {Function = BBIf, Params = {Src1Var = "JayceSkin", Value2 = 1, CompareOp = CO_EQUAL}, SubBlocks = {
       {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "BlastPos", EffectName = "jayce_range_q_xp_gate_skn1.troy", Flags = 0,
+        EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+        FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
+    }},
+    {Function = BBElseIf, Params = {Src1Var = "JayceSkin", Value2 = 2, CompareOp = CO_EQUAL}, SubBlocks = {
+      {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "BlastPos", EffectName = "jayce_range_q_xp_gate_skn2.troy", Flags = 0,
         EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
     }},
@@ -81,6 +87,11 @@ SpellOnMissileEndBuildingBlocks = {
     {Function = BBGetSkinID, Params = {UnitVar = "Owner", SkinIDVar = "JayceSkin"}},
     {Function = BBIf, Params = {Src1Var = "JayceSkin", Value2 = 1, CompareOp = CO_EQUAL}, SubBlocks = {
       {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "MissileEndPosition", EffectName = "jayce_range_q_xp_gate_skn1.troy", Flags = 0,
+        EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+        FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
+    }},
+    {Function = BBElseIf, Params = {Src1Var = "JayceSkin", Value2 = 2, CompareOp = CO_EQUAL}, SubBlocks = {
+      {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "MissileEndPosition", EffectName = "jayce_range_q_xp_gate_skn2.troy", Flags = 0,
         EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
     }},

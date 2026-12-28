@@ -148,5 +148,9 @@ public static class AirProtocolNames
     public const string ReplaySystemStates = "com.riotgames.platform.systemstate.ReplaySystemStates";
     public const string ChampionTradeMessage = "com.riotgames.platform.game.message.ChampionTradeMessage";
     public const string SummonerLeagueItemsDTO = "com.riotgames.platform.leagues.client.dto.SummonerLeagueItemsDTO";
+    public const string SummonerLeagueItemDTO = "com.riotgames.platform.leagues.client.dto.SummonerLeagueItemDTO";
+    public const string SummonerLeaguesDTO = "com.riotgames.platform.leagues.client.dto.SummonerLeaguesDTO";
+    public const string LeagueListDTO = "com.riotgames.leagues.pojo.LeagueListDTO";
+    public const string LeagueItemDTO = "com.riotgames.leagues.pojo.LeagueItemDTO";
     public const string RerollNotAvailableException = "com.riotgames.platform.reroll.logic.exception.ServiceNotAvailableException";
 }

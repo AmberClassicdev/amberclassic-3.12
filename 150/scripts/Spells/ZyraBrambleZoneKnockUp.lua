@@ -1,10 +1,11 @@
--- Zyra, Stranglethorns: airborne (see ZyraBrambleZone.lua), after the shipped Pulverize: a hop in place, no move, attack or cast.
+-- Zyra, Stranglethorns: airborne (see ZyraBrambleZone.lua), a short throw in a random direction, no move, attack or cast.
+-- 3.12 replays, 71 units: about 60 units at 60, gravity 22, the facing kept (1 s in the air).
 -- Global_Stun over the head for as long, as Riot's server sends it. NOT RETAIL: written for Amberline.
 OnBuffActivateBuildingBlocks = {
-  { Function = BBGetRandomPointInAreaUnit, Params = { TargetVar = "Owner", Radius = 10, InnerRadius = 10, ResultVar = "BouncePos" } },
-  { Function = BBMove, Params = { UnitVar = "Owner", TargetVar = "BouncePos", Speed = 10, Gravity = 20, MoveBackBy = 0,
-      MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION,
-      IdealDistance = 10 } },
+  { Function = BBGetRandomPointInAreaUnit, Params = { TargetVar = "Owner", Radius = 60, InnerRadius = 60, ResultVar = "BouncePos" } },
+  { Function = BBMove, Params = { UnitVar = "Owner", TargetVar = "BouncePos", Speed = 60, Gravity = 22, MoveBackBy = 0,
+      MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = KEEP_CURRENT_FACING,
+      IdealDistance = 60 } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanCast } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanMove } },

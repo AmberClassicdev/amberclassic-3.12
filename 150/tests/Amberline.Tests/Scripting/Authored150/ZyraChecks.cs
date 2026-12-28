@@ -17,8 +17,8 @@ public static partial class ChampionLiveRegressionChecks
         using var match = new Match("Zyra", Team.Order, enemyChampion: "Annie");
         var zyra = match.Hero(0);
         match.Runtime.Tick(0.5);
-        TestAssert.Near(6 * zyra.Level + 8, zyra.ScriptSpellTooltips[0][2], 1e-3, "Deadly Bloom @f3@ = 6 x level + 8 (Riot's replay)");
-        TestAssert.Near(6 * zyra.Level + 8, zyra.ScriptSpellTooltips[2][2], 1e-3, "Grasping Roots @f3@ = 6 x level + 8");
+        TestAssert.Near(zyra.Level == 1 ? 30 : 6 * zyra.Level + 26, zyra.ScriptSpellTooltips[0][2], 1e-3, "Deadly Bloom @f3@ = 6 x level + 26, 30 at level 1 (3.12 replays)");
+        TestAssert.Near(zyra.Level == 1 ? 30 : 6 * zyra.Level + 26, zyra.ScriptSpellTooltips[2][2], 1e-3, "Grasping Roots @f3@ = 6 x level + 26, 30 at level 1");
         TestAssert.True(zyra.ScriptSpellTooltips[1][0] > 0, $"Rampant Growth @f1@ is the seed time ({zyra.ScriptSpellTooltips[1][0]:0.00})");
     }
 
@@ -49,7 +49,7 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.True(born.Any(l => l.Contains("PlayAnimation") && l.Contains("[ZyraThornPlant]") && l.Contains("'Attack1'")) &&
                         !PlantCameUp150(born, "ZyraThornPlant"), "born with Annie in reach, it shoots at once (Attack1, not up):\n" + string.Join("\n", born));
         var shots = Drops150(match, annie, 3.0);
-        var shot = Mitigated150((8.0 + 6.0 * zyra.Level) + zyra.AbilityPower * GameData.Default.Spell("ZyraQFissure").Coefficient2,
+        var shot = Mitigated150((26.0 + 6.0 * zyra.Level) + zyra.AbilityPower * GameData.Default.Spell("ZyraQFissure").Coefficient2,
             annie.SpellBlock);
         TestAssert.True(shots.Count(d => Math.Abs(d.Damage - shot) < 1.0) >= 2, $"it shoots Annie ({shot:0.0}): " + string.Join(", ", shots));
         Drops150(match, annie, 8.0);

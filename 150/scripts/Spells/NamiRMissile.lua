@@ -1,7 +1,8 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Tidal Wave touches a unit. Enemies take Effect1 (+ Coefficient x ability
 -- power) of NamiR, hop for 0.5 s (NamiRWaveStun) and are slowed by Effect4 percent. The slow lasts the distance the wave has run divided by
 -- 500, between 2 and 4 s (fitted on 150 touches of Riot's replays; the wiki gives the two bounds). Allied champions, Nami first, get
--- Surging Tides.
+-- Surging Tides. With the skin Koi Nami the effect has its own name, preloaded by the client's stub of this spell (never seen in a replay:
+-- it takes the place of the plain one, as with Riot's other skins).
 TargetExecuteBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBIf, Params = { Src1Var = "Target", Src2Var = "Owner", CompareOp = CO_SAME_TEAM }, SubBlocks = {
@@ -26,11 +27,21 @@ TargetExecuteBuildingBlocks = {
     { Function = BBMath, Params = { Src1Var = "SlowTime", Src1Value = 0, Src2Value = 2, DestVar = "SlowTime", MathOp = MO_MAX } },
     { Function = BBMath, Params = { Src1Var = "SlowTime", Src1Value = 0, Src2Value = 4, DestVar = "SlowTime", MathOp = MO_MIN } },
     { Function = BBBreakSpellShields, Params = { TargetVar = "Target" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_R_tar.troy", BindObjectVar = "Target",
-        BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Nothing", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0,
-        SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
-        FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
-        FacesTarget = false, TargetPosVar = "Owner" } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+    { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_R_Koi_tar.troy", BindObjectVar = "Target",
+          BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Nothing", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0,
+          SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+          FacesTarget = false, TargetPosVar = "Owner" } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_R_tar.troy", BindObjectVar = "Target",
+          BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Nothing", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0,
+          SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+          FacesTarget = false, TargetPosVar = "Owner" } },
+    } },
     { Function = BBMath, Params = { Src1Var = "SlowPercent", Src1Value = 0, Src2Value = -0.01, DestVar = "MoveSpeedMod",
         DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "NamiRWaveSlow",

@@ -42,16 +42,25 @@ public static class AdminPanelChecks
         TestAssert.Equal("DIAMOND", AirDtos.Summoner(account)["seasonTwoTier"]);
         TestAssert.Equal("DIAMOND", ((AsObject)AirDtos.PublicSummonerData(account)["summoner"])["seasonTwoTier"]);
         TestAssert.Equal(12, panel.Kudos.PendingBadges(account), "the next login congratulates");
-        // The client's own saves keep a given icon, and cannot take another one of that kind.
+        // The client's own saves keep a given icon, and take any the clients hold but no other.
         panel.Games.SaveProfileIcon(account.Id, 547, help: true);
         panel.Games.SaveProfileIcon(account.Id, 42);
-        TestAssert.Throws<ArgumentOutOfRangeException>(() => panel.Games.SaveProfileIcon(account.Id, 547));
+        TestAssert.Throws<ArgumentOutOfRangeException>(() => panel.Games.SaveProfileIcon(account.Id, 501));
         await Refused("profile", "Choose a rank.", ("tier", "CHALLENGER"), ("icon", "1"));
         await Refused("profile", "Choose an icon", ("tier", "GOLD"), ("icon", "501"));
         TestAssert.Equal(("DIAMOND", 42), (panel.Accounts.Get(account.Id).SeasonTier, panel.Accounts.Get(account.Id).ProfileIconId), "a refused form changes nothing");
         await Saved("profile", ("tier", "UNRANKED"), ("icon", "42"));
         TestAssert.Equal(0, panel.Kudos.Badges(account));
         TestAssert.Equal("UNRANKED", AirDtos.Summoner(panel.Accounts.Get(account.Id))["seasonTwoTier"]);
+
+        // The league: Challenger has no division, and None takes it away.
+        await Refused("league", "Choose a division", ("league", "GOLD"), ("division", "VI"), ("points", "1"));
+        await Refused("league", "from 0 to 100", ("league", "GOLD"), ("division", "II"), ("points", "101"));
+        await Refused("league", "Choose one of these leagues", ("league", "MASTER"), ("division", "I"), ("points", "1"));
+        await Saved("league", ("league", "CHALLENGER"), ("division", "IV"), ("points", "250"));
+        TestAssert.Equal(new PlatformLeague("CHALLENGER", "I", 250), panel.Accounts.Get(account.Id).League);
+        await Saved("league", ("league", ""), ("division", "I"), ("points", "0"));
+        TestAssert.True(panel.Accounts.Get(account.Id).League is null && !panel.Accounts.HasLeagues, "no league left");
 
         await Saved("honor", ("friendly", "3"), ("helpful", "4"), ("teamwork", "5"), ("honorable", "6"));
         TestAssert.True(panel.Kudos.Totals(account.SummonerId).SequenceEqual([0, 3, 4, 5, 6]));

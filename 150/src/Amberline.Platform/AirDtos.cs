@@ -61,8 +61,9 @@ public static partial class AirDtos
 
     /// <param name="rpOff">Batch 751: the host's "Offer skins and RP" switch is off (PlatformControls.PaidContentOff), so the RP balance is sent as 0.</param>
     /// <param name="disabled">Batch 751: the champions the host turned off (<see cref="PlatformControls.DisabledChampions"/>).</param>
+    /// <param name="leagues">Some account has a league place (<see cref="PlatformAccounts.HasLeagues"/>).</param>
     public static AsObject LoginData(PlatformAccount account, object? reconnect = null, PlatformEconomyRules? rules = null, bool rpOff = false,
-        IReadOnlySet<int>? disabled = null)
+        IReadOnlySet<int>? disabled = null, bool leagues = false)
     {
         ArgumentNullException.ThrowIfNull(account);
         return WithLineFields(account, AirWire.Object(LoginDataAlias,
@@ -74,7 +75,7 @@ public static partial class AirDtos
             ("platformId", "NA1"),
             ("gameTypeConfigs", GameTypes()),
             ("ipBalance", (double)PlatformEconomy.For(account).Ip),
-            ("clientSystemStates", ClientSystemStates(rules, disabled)),
+            ("clientSystemStates", ClientSystemStates(rules, disabled, leagues)),
             ("summonerCatalog", SummonerCatalog()),
             // The typo is present in the AIR class and is therefore wire ABI.
             ("langauges", AirWire.List(new object[] { "en_US" })),

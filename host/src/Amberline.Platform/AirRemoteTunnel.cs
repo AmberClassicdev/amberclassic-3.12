@@ -53,9 +53,10 @@ public static class AirRemoteTunnel
     public const string StayForgetPath = "/air/stay-signed-in/forget";
     /// <summary>NOT RETAIL (batch 853): the friends' spectator requests, <c>/air/spectate/observer-mode/rest/consumer/...</c> (<see cref="MapSpectate"/>).</summary>
     public const string SpectatePath = "/air/spectate";
-    private const int MaxConnections = 32;
+    // Two per player (RTMP and chat), up to what the loopback RTMP and chat hosts take (64 each).
+    internal const int MaxConnections = 128;
     // NOT RETAIL: security addition (retail has no tunnel). A companion holds one RTMP and one XMPP tunnel; four per account
-    // leave room for a reconnect that overlaps the old pair, so one token cannot take all 32 shared slots.
+    // leave room for a reconnect that overlaps the old pair, so one token cannot take all the shared slots.
     public const int MaxConnectionsPerAccount = 4;
     private const int MaxMessageBytes = 256 * 1024;
 
@@ -150,14 +151,12 @@ public static class AirRemoteTunnel
             SignInRequest? request;
             try { request = await context.Request.ReadFromJsonAsync<SignInRequest>(context.RequestAborted); }
             catch (JsonException) { return Results.BadRequest(); }
+            if (!access.TryBegin(address, request?.Username)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var account = request is { Username: { Length: > 0 and <= 64 } user, Password: { Length: > 0 and <= 256 } secret }
                 ? accounts.Authenticate(user, secret)
                 : stay is not null && request?.StayToken is { } kept ? stay.AccountFor(kept, accounts.Stored) : null;
-            if (account is null)
-            {
-                access.Failed(address);
-                return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status403Forbidden);
-            }
+            if (account is null) return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status403Forbidden);
+            access.Succeeded(address, account.Username);
             var (token, expires) = access.Issue(account.Id);
             return Results.Json(new { token, expires });
         });
@@ -170,13 +169,11 @@ public static class AirRemoteTunnel
             SignInRequest? request;
             try { request = await context.Request.ReadFromJsonAsync<SignInRequest>(context.RequestAborted); }
             catch (JsonException) { return Results.BadRequest(); }
+            if (!access.TryBegin(address, request?.Username)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var account = request is { Username: { Length: > 0 and <= 64 } user, Password: { Length: > 0 and <= 256 } secret }
                 ? accounts.Authenticate(user, secret) : null;
-            if (account is null)
-            {
-                access.Failed(address);
-                return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status403Forbidden);
-            }
+            if (account is null) return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status403Forbidden);
+            access.Succeeded(address, account.Username);
             return Results.Json(new { token = stay.Issue(account), user = account.Username });
         });
         app.MapPost(StayForgetPath, async (HttpContext context) =>

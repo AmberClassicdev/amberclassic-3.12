@@ -42,7 +42,7 @@ public static partial class PlatformStore
         {
             // NOT RETAIL: retail sold both; this server has no such products (their October 2013 list and prices are only partly known).
             "WARD_SKIN" => "Ward skins are not available on this server.",
-            "SUMMONER_ICON" => "Summoner icons are not available on this server.",
+            "SUMMONER_ICON" => "Every summoner icon is already unlocked on this server.",
             _ => "No products match these filters.",
         }) + "</p>";
         return Page($$"""

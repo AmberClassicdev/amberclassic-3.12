@@ -14,6 +14,9 @@ public sealed partial class Patch150Units
     /// <summary>The gold a hero has earned since the start, its starting gold included (mGoldTotal).</summary>
     public Func<uint, float?>? GoldTotal312 { get; set; }
 
+    /// <summary>The seconds a charge of a spell takes for a caster (net id, spell name hash), 0 for a spell without charges (MatchRuntimeNetwork).</summary>
+    public Func<uint, uint, float>? AmmoRecharge312 { get; set; }
+
     /// <summary>The match's first minions are Twisted Treeline's altars, whose record orders the client's minion table (Patch312Wire).</summary>
     public bool AltarsFirst312 { get; set; }
 

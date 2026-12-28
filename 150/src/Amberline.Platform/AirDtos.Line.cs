@@ -39,7 +39,7 @@ public static partial class AirDtos
     // Batch 794 (AIR 1.52): the notification is IExternalizable, a JSON string (ClientSystemStatesNotification.as:13, 77-86), and assignProps
     // copies every key the class declares (as:88-123): an absent key is undefined coerced (false, 0, null, an empty list), not the class
     // default, so every key is sent. 1.45's freeToPlayRewardChampionIdList is no 1.52 field (assignProps never read it) and is gone.
-    private static AsObject ClientSystemStates(PlatformEconomyRules? rules = null, IReadOnlySet<int>? disabled = null) => Json(ClientStatesAlias,
+    private static AsObject ClientSystemStates(PlatformEconomyRules? rules = null, IReadOnlySet<int>? disabled = null, bool leagues = false) => Json(ClientStatesAlias,
         ("practiceGameEnabled", true),
         ("observerModeEnabled", true),
         // Batch 669: Battle Training runs (PlatformGames.CreateBattleTraining), so the client's own default, true (ClientSystemStatesNotification,
@@ -113,12 +113,13 @@ public static partial class AirDtos
         ("replayServiceAddress", ""),
         ("riotDataServiceDataSendProbability", 0),
         ("tournamentSendStatsEnabled", false),
-        // 3.12 line: the keys AIR 3.12's assignProps adds (lib/ClientLibDomain). Off because this server has none of them: leagues (3.12 had
-        // them; air/AIR-312.md lists what they need), their decay messages, the survey after spectating, and replays (the client reads
+        // 3.12 line: the keys AIR 3.12's assignProps adds (lib/ClientLibDomain). Leagues, which 3.12 had, are on once the operator has
+        // given an account a place (AirLeagueDtos): with them on, the profile shows league places in the ranked page and no rating any more. Off because
+        // this server has none of them: the leagues' decay messages, the survey after spectating, and replays (the client reads
         // replaySystemStates.replayServiceAddress without a test, so the object is always sent). knownGeographicGameServerRegions fills the
         // custom game window's region list; Reconstruction: one empty name, no choice to make. itemSetServiceEnabled is a field of the class
         // but assignProps never copies it, so it is not sent.
-        ("leagueServiceEnabled", false),
+        ("leagueServiceEnabled", leagues),
         ("leaguesDecayMessagingEnabled", false),
         ("sendFeedbackEventsEnabled", false),
         ("knownGeographicGameServerRegions", AirWire.List(new object[] { "" })),

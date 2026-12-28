@@ -18,5 +18,6 @@ TargetExecuteBuildingBlocks = {
         SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false,
         ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
     { Function = BBSetVarInTable, Params = { DestVar = "Count", DestVarTable = "CharVars", SrcValue = 1 } },
+    { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "UdyrPhoenixStance", Counter = 0, CounterVar = "Count", CounterVarTable = "CharVars" } },
   } },
 }

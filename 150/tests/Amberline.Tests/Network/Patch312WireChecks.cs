@@ -169,6 +169,9 @@ public static class Patch312WireChecks
         TestAssert.True(wire.AsSpan(10 + 23, 86 - 19).SequenceEqual(cast.AsSpan(10 + 19)), "the rest moved by four");
         TestAssert.Equal(1u, U32(wire, wire.Length - 8), "one ammo");
         TestAssert.Equal(0u, U32(wire, wire.Length - 4), "no recharge");
+        BinaryPrimitives.WriteUInt32LittleEndian(cast.AsSpan(10 + 2), 77);
+        units.AmmoRecharge312 = (caster, spell) => caster == Hero && spell == 77 ? 28.8f : 0f;
+        TestAssert.Equal(28.8f, BitConverter.ToSingle(Patch312Wire.From150(3, cast, units)!.AsSpan()[^4..]), "the seconds a charge takes");
         cast[^17] = 0x33;
         TestAssert.Equal((byte)0x3B, Patch312Wire.From150(3, cast, units)![^25], "the use slot is the last of a longer spellbook");
         cast[^17] = 42;

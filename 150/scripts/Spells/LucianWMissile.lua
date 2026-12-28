@@ -1,7 +1,8 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Ardent Blaze bursts on the first enemy or at its end, once, in a cross along
 -- its flight: Effect1 (+ Coefficient x ability power + Coefficient2 x bonus attack damage), and LucianWDebuff for 6 s. The arms, measured
 -- on Riot's 57 hits and 5 enemies beside it that were not hit (3.11 and 3.12): LineWidth of LucianW to each side of the axis, 350 ahead and
--- 235 to the sides, unit size added. No hit shows how far it reaches behind the burst: 235 here, not proven.
+-- 235 to the sides, unit size added. No hit shows how far it reaches behind the burst: 235 here, not proven. With the skin Hired Gun Lucian
+-- the burst is Lucian_Skin01_W_blowup alone (3.15 replays, 105 times; the 3.12 client preloads the name).
 TargetExecuteBuildingBlocks = {
   { Function = BBGetMissilePosFromID, Params = { TargetID = 0, TargetIDVar = "MissileNetworkID", ResultVar = "Here" } },
   { Function = BBDestroyMissile, Params = { MissileIDVar = "MissileNetworkID" } },
@@ -14,10 +15,19 @@ TargetExecuteBuildingBlocks = {
         SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
     { Function = BBOffsetPosition312, Params = { PosVar = "Here", FromVar = "LucianWFrom", FromVarTable = "CharVars", ToVar = "LucianWTo",
         ToVarTable = "CharVars", Along = 100, Side = 0, ResultVar = "Front" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_W_blowup.troy", BindObjectVar = "Nothing", PosVar = "Here",
-        TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0, SpecificUnitOnlyVar = "Nothing",
-        SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
-        FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = true } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+    { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_Skin01_W_blowup.troy", BindObjectVar = "Nothing", PosVar = "Here",
+          TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+          SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+          FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = true } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_W_blowup.troy", BindObjectVar = "Nothing", PosVar = "Here",
+          TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+          SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+          FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = true } },
+    } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Width", DataField = "LineWidth", SpellName = "LucianW" } },
     { Function = BBOffsetPosition312, Params = { PosVar = "Here", FromVar = "LucianWFrom", FromVarTable = "CharVars", ToVar = "LucianWTo",
         ToVarTable = "CharVars", Along = 57.5, Side = 0, ResultVar = "Long" } },
@@ -86,10 +96,21 @@ SpellOnMissileEndBuildingBlocks = {
         SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
     { Function = BBOffsetPosition312, Params = { PosVar = "MissileEndPosition", FromVar = "LucianWFrom", FromVarTable = "CharVars",
         ToVar = "LucianWTo", ToVarTable = "CharVars", Along = 100, Side = 0, ResultVar = "Front" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_W_blowup.troy", BindObjectVar = "Nothing",
-        PosVar = "MissileEndPosition", TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0, SpecificUnitOnlyVar = "Nothing",
-        SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
-        FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = true } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+    { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_Skin01_W_blowup.troy", BindObjectVar = "Nothing",
+          PosVar = "MissileEndPosition", TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0,
+          SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+          FacesTarget = true } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_W_blowup.troy", BindObjectVar = "Nothing",
+          PosVar = "MissileEndPosition", TargetObjectVar = "Nothing", OrientTowardsVar = "Front", Flags = 0,
+          SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
+          FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
+          FacesTarget = true } },
+    } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Width", DataField = "LineWidth", SpellName = "LucianW" } },
     { Function = BBOffsetPosition312, Params = { PosVar = "MissileEndPosition", FromVar = "LucianWFrom", FromVarTable = "CharVars",
         ToVar = "LucianWTo", ToVarTable = "CharVars", Along = 57.5, Side = 0, ResultVar = "Long" } },

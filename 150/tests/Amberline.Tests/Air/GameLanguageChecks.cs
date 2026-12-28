@@ -4,58 +4,63 @@ namespace Amberline.Tests;
 
 public static class GameLanguageChecks
 {
+    private static void Texts(string game, string air, params string[] locales)
+    {
+        Directory.CreateDirectory(Path.Combine(game, "DATA", "Menu"));
+        foreach (var name in locales)
+        {
+            File.WriteAllText(Path.Combine(game, "DATA", "Menu", $"fontconfig_{name}.txt"), name);
+            foreach (var part in new[] { "App", "Game" })
+                File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(air, "assets", "locale", part)).FullName, $"resources-{name}.swf"), name);
+        }
+    }
+
+    private static void Voices(string projects, string name, string file)
+    {
+        var sounds = Directory.CreateDirectory(Path.Combine(projects, "lol_game_client_" + name.ToLowerInvariant(), "releases", "0.0.0.9", "DATA", "Sounds", "FMOD"));
+        File.WriteAllText(Path.Combine(sounds.FullName, $"LoL_Audio_{file}.fev"), file);
+    }
+
     /// <summary>
-    /// 1.0.0.150 line (owner, 21 December 2026): a player with English only is offered the languages the host has a pack for (with the pack's size),
-    /// picking one calls the fetch, a failed fetch keeps the current language, and a pack's zip unpacks whole into the projects folder.
+    /// 3.12 line: the packs are the voices of the thirteen languages that have their own, at the releases of the game's solution; each is about 0.4 GB, and
+    /// its two files are stored in the zip as they are.
     /// </summary>
-    [Check("air.game-language-pack-on-demand")]
-    public static void APackTheHostHasIsOfferedFetchedAndUnpacked()
+    [Check("air.game-voice-packs-312-pinned")]
+    public static void TheLinePinsTheVoicesOfItsOwnSolution()
+    {
+        TestAssert.Equal("de_DE, el_GR, es_AR, es_ES, es_MX, fr_FR, it_IT, ko_KR, pl_PL, pt_BR, ro_RO, ru_RU, tr_TR",
+            string.Join(", ", LanguagePacks.Pins.Keys.Order(StringComparer.Ordinal)));
+        TestAssert.Equal(16, GameLanguage.All.Count, "the solution's sixteen languages");
+        TestAssert.Equal("en_AU, en_GB, en_US", string.Join(", ", GameLanguage.All.Select(choice => choice.Locale).Where(locale => !LanguagePacks.Pins.ContainsKey(locale)).Order(StringComparer.Ordinal)),
+            "the Englishes share the voices of every install");
+        foreach (var (locale, pin) in LanguagePacks.Pins)
+        {
+            TestAssert.True(pin.Sha256.Length == 64 && pin.Sha256.All(char.IsAsciiHexDigit), locale);
+            TestAssert.True(pin.Size > pin.Unpacked && pin.Size - pin.Unpacked < 1024, locale + ": two stored files");
+        }
+        TestAssert.Equal("https://files.amberclassic.dev/312-langues/langue-fr_FR-312.zip", LanguagePacks.AddressOf("fr_FR").AbsoluteUri);
+    }
+
+    /// <summary>A pack's zip unpacks whole into the projects folder, beside the English voices; a path that leaves the folder is refused.</summary>
+    [Check("air.game-language-pack-unpacked")]
+    public static void APackUnpacksWholeBesideTheOtherProjects()
     {
         var temp = Path.Combine(Path.GetTempPath(), "language-pack-" + Guid.NewGuid().ToString("N"));
         var projects = Path.Combine(temp, "game", "projects");
         var game = Path.Combine(projects, "lol_game_client", "releases", "0.0.0.51");
-        var air = Path.Combine(temp, "air");
-        var before = LanguagePacks.Pins;
         try
         {
-            Directory.CreateDirectory(Path.Combine(game, "DATA", "CFG"));
-            Directory.CreateDirectory(Path.Combine(air, "assets", "locale"));
-            Directory.CreateDirectory(Path.Combine(projects, "lol_game_client_en_us", "releases", "0.0.0.112", "DATA", "Menu"));
-            File.WriteAllText(Path.Combine(projects, "lol_game_client_en_us", "releases", "0.0.0.112", "DATA", "Menu", "fontconfig_en_US.txt"), "en");
-            foreach (var name in new[] { "en_US", "fr_FR", "tr_TR" }) File.WriteAllText(Path.Combine(air, "assets", "locale", $"resources-{name}.swf"), name);
-            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin>();
-            TestAssert.Equal("en_US", string.Join(", ", GameLanguage.Offered(game, air).Select(choice => choice.Locale)), "no pack on the host: English only");
-
-            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin> { ["fr_FR"] = new(150_000_000, "00", 300_000_000) };
-            var offered = GameLanguage.Offered(game, air);
-            TestAssert.Equal("en_US, fr_FR", string.Join(", ", offered.Select(choice => choice.Locale)), "tr_TR has no pack, fr_FR has");
-            TestAssert.True(offered.Single(choice => choice.Locale == "fr_FR").Label.Contains("download"), "the window says it downloads");
-
-            GameLanguage.Fetch = (_, _) => false;
-            try
-            {
-                TestAssert.Equal("en_US", GameLanguage.Apply(game, air, (list, _, _) => new(list.Single(choice => choice.Locale == "fr_FR"), null), _ => { }), "a failed fetch keeps English");
-                var fetched = new List<string>();
-                GameLanguage.Fetch = (folder, choice) =>
-                {
-                    fetched.Add(choice.Locale);
-                    Directory.CreateDirectory(Path.Combine(projects, "lol_game_client_fr_fr", "releases", "0.0.0.99", "DATA", "Menu"));
-                    File.WriteAllText(Path.Combine(projects, "lol_game_client_fr_fr", "releases", "0.0.0.99", "DATA", "Menu", "fontconfig_fr_FR.txt"), "fr");
-                    return true;
-                };
-                TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, (list, _, _) => new(list.Single(choice => choice.Locale == "fr_FR"), null), _ => { }));
-                TestAssert.Equal("fr_FR", string.Join(",", fetched));
-            }
-            finally { GameLanguage.Fetch = null; }
-
+            Directory.CreateDirectory(game);
+            Voices(projects, "en_US", "en_US");
             TestAssert.Equal(projects, LanguagePacks.ProjectsFolder(game), "the pack goes beside the other language projects");
+            const string fev = "lol_game_client_de_de/releases/0.0.0.149/DATA/Sounds/FMOD/LoL_Audio_de_DE.fev";
             var zip = Path.Combine(temp, "pack.zip");
             using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
             {
-                using (var entry = archive.CreateEntry("projects/lol_game_client_de_de/releases/0.0.0.95/DATA/Menu/fontconfig_de_DE.txt").Open()) entry.WriteByte(100);
+                using (var entry = archive.CreateEntry("projects/" + fev).Open()) entry.WriteByte(100);
             }
             LanguagePacks.Unpack(zip, projects, CancellationToken.None);
-            TestAssert.True(File.Exists(Path.Combine(projects, "lol_game_client_de_de", "releases", "0.0.0.95", "DATA", "Menu", "fontconfig_de_DE.txt")), "unpacked");
+            TestAssert.True(File.Exists(Path.Combine(projects, fev)), "unpacked");
             TestAssert.True(!Directory.Exists(Path.Combine(projects, ".language-staging")), "no staging left");
             var evil = Path.Combine(temp, "evil.zip");
             using (var archive = System.IO.Compression.ZipFile.Open(evil, System.IO.Compression.ZipArchiveMode.Create))
@@ -65,71 +70,13 @@ public static class GameLanguageChecks
             TestAssert.True(refused, "a path that leaves the folder is refused");
             TestAssert.True(!File.Exists(Path.Combine(temp, "escape.txt")));
         }
-        finally
-        {
-            LanguagePacks.Pins = before;
-            if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
-        }
+        finally { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); }
     }
 
     /// <summary>
-    /// 1.0.0.150 line (owner, 21 December 2026: both Chinese languages). The AIR 1.70 client has no Chinese files: the pack brings them in its
-    /// project's air folder. It is offered without the AIR bundle, its zip unpacks whole, the start places the AIR files that are missing (again in a
-    /// new AIR copy) and never writes one that is there; a pack without its AIR files is not taken for installed.
-    /// </summary>
-    [Check("air.game-language-chinese-pack")]
-    public static void AChinesePackBringsItsAirFiles()
-    {
-        var temp = Path.Combine(Path.GetTempPath(), "chinese-pack-" + Guid.NewGuid().ToString("N"));
-        var projects = Path.Combine(temp, "game", "projects");
-        var game = Path.Combine(projects, "lol_game_client", "releases", "0.0.0.51");
-        var air = Path.Combine(temp, "air");
-        var before = LanguagePacks.Pins;
-        try
-        {
-            Directory.CreateDirectory(Path.Combine(game, "DATA", "CFG"));
-            Directory.CreateDirectory(Path.Combine(projects, "lol_game_client_en_us", "releases", "0.0.0.112", "DATA"));
-            Directory.CreateDirectory(Path.Combine(air, "css"));
-            File.WriteAllText(Path.Combine(air, "locale.properties"), "locale=en_US\r\n");
-            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin> { ["zh_CN"] = new(132_000_000, "00", 142_000_000), ["fr_FR"] = new(1, "00", 1) };
-            TestAssert.Equal("en_US, zh_CN", string.Join(", ", GameLanguage.Offered(game, air).Select(choice => choice.Locale)),
-                "zh_CN brings its AIR files; fr_FR needs AIR's own");
-
-            Directory.CreateDirectory(Path.Combine(projects, "lol_game_client_zh_cn", "releases", "0.0.0.14", "DATA"));
-            TestAssert.True(GameLanguage.Offered(game, air).Single(choice => choice.Locale == "zh_CN").DownloadBytes > 0, "a project without its AIR files is fetched again");
-
-            var zip = Path.Combine(temp, "pack.zip");
-            using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
-                foreach (var name in new[] { "releases/0.0.0.14/DATA/Menu/fontconfig_zh_CN.txt", "air/assets/locale/resources-zh_CN.swf", "air/css/fonts_zh_CN.swf" })
-                    using (var entry = archive.CreateEntry("projects/lol_game_client_zh_cn/" + name).Open()) entry.WriteByte(100);
-            GameLanguage.Fetch = (_, _) => { LanguagePacks.Unpack(zip, projects, CancellationToken.None); return true; };
-            GameLanguage.Selection Chinese(IReadOnlyList<GameLanguage.Choice> list, IReadOnlyList<GameLanguage.Choice> _, GameLanguage.Selection __) =>
-                new(list.Single(choice => choice.Locale == "zh_CN"), null);
-            File.WriteAllText(Path.Combine(air, "css", "fonts_zh_CN.swf"), "kept");
-            TestAssert.Equal("zh_CN", GameLanguage.Apply(game, air, Chinese, _ => { }));
-            TestAssert.True(File.Exists(Path.Combine(air, "assets", "locale", "resources-zh_CN.swf")), "AIR has its Chinese bundle");
-            TestAssert.Equal("kept", File.ReadAllText(Path.Combine(air, "css", "fonts_zh_CN.swf")), "a file already there is not written");
-            TestAssert.Equal("locale=zh_CN\r\n", File.ReadAllText(Path.Combine(air, "locale.properties")));
-
-            Directory.Delete(air, recursive: true);
-            Directory.CreateDirectory(air);
-            TestAssert.Equal(0L, GameLanguage.Offered(game, air).Single(choice => choice.Locale == "zh_CN").DownloadBytes, "nothing to download again");
-            TestAssert.Equal("zh_CN", GameLanguage.Apply(game, air, null, _ => { }), "a new AIR copy keeps the language");
-            TestAssert.True(File.Exists(Path.Combine(air, "css", "fonts_zh_CN.swf")), "and gets the files again");
-        }
-        finally
-        {
-            GameLanguage.Fetch = null;
-            LanguagePacks.Pins = before;
-            if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// 1.0.0.150 line (owner, 20 December 2026: the language asked at each start). Only the languages whose game project (beside the game) and AIR
-    /// bundle are both there are offered, en_US always; the answer goes to the game's Data\Cfg\Locale.cfg (the file the 1.0.0.150 game reads) and to
-    /// AIR's locale.properties; the next start offers the last answer first; a closed window keeps it; a language whose files are gone falls back to
-    /// English; and the game's language pack then deploys the picked project.
+    /// 3.12 line: every language whose texts are in the game and in both of AIR's bundles is offered, without a download; the answer goes to the game's
+    /// Data\Cfg\Locale.cfg and to AIR's locale.properties; the next start offers the last answer first; a closed window keeps it; a language whose texts
+    /// are gone falls back to English.
     /// </summary>
     [Check("air.game-language-choice")]
     public static void TheStartAsksTheLanguageAndWritesItForTheGameAndAir()
@@ -142,24 +89,12 @@ public static class GameLanguageChecks
         var before = LanguagePacks.Pins;
         try
         {
-            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin>(); // the installed languages only: no pack to download
-            Directory.CreateDirectory(Path.Combine(game, "DATA", "CFG"));
-            Directory.CreateDirectory(Path.Combine(air, "assets", "locale"));
+            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin>(); // the installed voices only: no pack to download
+            Texts(game, air, "en_US", "en_GB", "fr_FR", "es_ES", "de_DE", "pl_PL");
             File.WriteAllText(properties, "host=127.0.0.1\r\nlocale=en_US\r\n");
-            void Language(string name, string release, bool airBundle)
-            {
-                var menu = Directory.CreateDirectory(Path.Combine(temp, "game", "projects", "lol_game_client_" + name.ToLowerInvariant(), "releases", release, "DATA", "Menu"));
-                File.WriteAllText(Path.Combine(menu.FullName, $"fontconfig_{name}.txt"), name);
-                if (airBundle) File.WriteAllText(Path.Combine(air, "assets", "locale", $"resources-{name}.swf"), name);
-            }
-            Language("en_US", "0.0.0.112", true);
-            Language("fr_FR", "0.0.0.99", true);
-            Language("es_ES", "0.0.0.95", true);
-            Language("de_DE", "0.0.0.95", false);
-            File.WriteAllText(Path.Combine(air, "assets", "locale", "resources-pl_PL.swf"), "pl");
+            File.Delete(Path.Combine(air, "assets", "locale", "Game", "resources-de_DE.swf"));
+            File.Delete(Path.Combine(game, "DATA", "Menu", "fontconfig_pl_PL.txt"));
 
-            TestAssert.Equal("en_US, fr_FR, es_ES", string.Join(", ", GameLanguage.Installed(game, air).Select(choice => choice.Locale)),
-                "a game project and an AIR bundle each: de_DE has no AIR bundle, pl_PL no game project");
             IReadOnlyList<GameLanguage.Choice>? asked = null;
             GameLanguage.Choice? first = null;
             GameLanguage.Selection? Pick(IReadOnlyList<GameLanguage.Choice> offered, GameLanguage.Selection current, string? answer)
@@ -169,28 +104,21 @@ public static class GameLanguageChecks
             }
             TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, (offered, _, current) => Pick(offered, current, "fr_FR"), _ => { }));
             TestAssert.Equal("en_US", first!.Locale, "a first start offers English first");
-            TestAssert.Equal(3, asked!.Count);
+            TestAssert.Equal("en_US, en_GB, fr_FR, es_ES", string.Join(", ", asked!.Select(choice => choice.Locale)),
+                "de_DE lacks one of AIR's bundles, pl_PL the game's texts");
+            TestAssert.True(asked!.All(choice => choice.DownloadBytes == 0), "a text is never downloaded");
             TestAssert.Equal("[General]\r\nLanguageLocaleRegion=fr_FR\r\n", File.ReadAllText(locale), "the game's Locale.cfg, as the launcher wrote it");
             TestAssert.Equal("host=127.0.0.1\r\nlocale=fr_FR\r\n", File.ReadAllText(properties), "AIR's locale line, the others kept");
-            TestAssert.Equal("fr_FR", GameLanguagePack.ResolveLocale(game), "the language pack follows Locale.cfg");
 
             TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, (offered, _, current) => Pick(offered, current, null), _ => { }), "a closed window keeps it");
             TestAssert.Equal("fr_FR", first!.Locale, "the next start offers the last answer first");
             TestAssert.Equal("es_ES", GameLanguage.Apply(game, air, (offered, _, current) => Pick(offered, current, "es_ES"), _ => { }));
             TestAssert.Equal("[General]\r\nLanguageLocaleRegion=es_ES\r\n", File.ReadAllText(locale));
-            TestAssert.Equal("host=127.0.0.1\r\nlocale=es_ES\r\n", File.ReadAllText(properties));
 
-            var result = GameLanguagePack.Ensure(game, "es_ES", (_, _) => false);
-            TestAssert.Equal("deployed", result.Status, "the picked project is deployed into the game");
-            TestAssert.True(File.Exists(Path.Combine(game, "DATA", "Menu", "fontconfig_es_ES.txt")), "its texts are in the game's DATA");
-
-            Directory.Delete(Path.Combine(temp, "game", "projects", "lol_game_client_es_es"), recursive: true);
-            TestAssert.Equal("en_US", GameLanguage.Apply(game, air, null, _ => { }), "the picked language's files are gone: back to English");
+            File.Delete(Path.Combine(game, "DATA", "Menu", "fontconfig_es_ES.txt"));
+            TestAssert.Equal("en_US", GameLanguage.Apply(game, air, null, _ => { }), "the picked language's texts are gone: back to English");
             TestAssert.Equal("[General]\r\nLanguageLocaleRegion=en_US\r\n", File.ReadAllText(locale));
             TestAssert.Equal("host=127.0.0.1\r\nlocale=en_US\r\n", File.ReadAllText(properties));
-            asked = null;
-            TestAssert.Equal("en_US", GameLanguage.Apply(game, air, null, _ => { }), "nothing asks: the current language");
-            TestAssert.True(asked is null);
         }
         finally
         {
@@ -200,12 +128,14 @@ public static class GameLanguageChecks
     }
 
     /// <summary>
-    /// 1.0.0.150 line (owner, 21 December 2026: one language for the texts, another for the voices). The voices' language goes to the game's
-    /// defaults\Game.cfg, [Hacks] OverrideAudioLocalization, and nowhere else: Locale.cfg and AIR keep the texts' one. Its pack is fetched when it is
-    /// missing and deployed beside the texts' one; it is kept for the next start; "same as the text" gives Riot's file back byte for byte.
+    /// 3.12 line: the voices follow the texts unless another language is picked. The ones that are not there are fetched; when the texts' own
+    /// cannot be, the game plays the English ones and the next start tries again; when another language cannot be, the voices stay as they were, else
+    /// English. A language of their own goes to the game's defaults\Game.cfg, [Hacks]
+    /// OverrideAudioLocalization, and nowhere else; "same as the text" gives Riot's file back byte for byte. The English voices are always deployed, as
+    /// the game falls back to them.
     /// </summary>
     [Check("air.game-voices-choice")]
-    public static void TheVoicesCanBeInAnotherLanguageThanTheTexts()
+    public static void TheVoicesFollowTheTextsOrAnotherLanguage()
     {
         var temp = Path.Combine(Path.GetTempPath(), "game-voices-" + Guid.NewGuid().ToString("N"));
         var projects = Path.Combine(temp, "game", "projects");
@@ -218,55 +148,61 @@ public static class GameLanguageChecks
             byte[] stock = [.. "[HUD]\r\nX = 1\r\n\r\n[Hacks]\r\nMission = Automatic\r\n; caf"u8, 0xE9, .. "\r\n[Replay]\r\nY=2"u8];
             Directory.CreateDirectory(Path.GetDirectoryName(defaults)!);
             File.WriteAllBytes(defaults, stock);
-            Directory.CreateDirectory(Path.Combine(air, "assets", "locale"));
+            Texts(game, air, "en_US", "en_GB", "fr_FR", "ko_KR");
             File.WriteAllText(Path.Combine(air, "locale.properties"), "locale=en_US\r\n");
-            void Project(string name)
-            {
-                var data = Path.Combine(projects, "lol_game_client_" + name.ToLowerInvariant(), "releases", "0.0.0.9", "DATA");
-                Directory.CreateDirectory(Path.Combine(data, "Menu"));
-                Directory.CreateDirectory(Path.Combine(data, "Sounds", "FMOD"));
-                File.WriteAllText(Path.Combine(data, "Menu", $"fontconfig_{name}.txt"), name);
-                File.WriteAllText(Path.Combine(data, "Sounds", "FMOD", $"LoL_Audio_{name}.fev"), name);
-            }
-            foreach (var name in new[] { "en_US", "fr_FR" })
-            {
-                Project(name);
-                File.WriteAllText(Path.Combine(air, "assets", "locale", $"resources-{name}.swf"), name);
-            }
-            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin> { ["ko_KR"] = new(1, "00", 1), ["zh_CN"] = new(1, "00", 1) };
+            Voices(projects, "en_US", "en_US");
+            LanguagePacks.Pins = new Dictionary<string, LanguagePacks.Pin> { ["fr_FR"] = new(414_158_539, "00", 1), ["ko_KR"] = new(1, "00", 1) };
             string? offeredVoices = null, firstVoices = null;
             Func<IReadOnlyList<GameLanguage.Choice>, IReadOnlyList<GameLanguage.Choice>, GameLanguage.Selection, GameLanguage.Selection?> Pick(string text, string? voice) =>
                 (texts, voices, current) =>
                 {
-                    (offeredVoices, firstVoices) = (string.Join(", ", voices.Select(choice => choice.Locale)), current.Voices?.Locale);
+                    (offeredVoices, firstVoices) = (string.Join(", ", voices.Select(choice => choice.Label)), current.Voices?.Locale);
                     return new(texts.Single(choice => choice.Locale == text), voices.SingleOrDefault(choice => choice.Locale == voice));
                 };
-
-            GameLanguage.Fetch = (_, _) => false;
-            TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, Pick("fr_FR", "ko_KR"), _ => { }));
-            TestAssert.Equal("en_US, fr_FR, ko_KR", offeredVoices, "ko_KR without an AIR bundle; not zh_CN, whose pack has no LoL_Audio file");
-            TestAssert.True(File.ReadAllBytes(defaults).SequenceEqual(stock), "a failed download leaves the voices in the texts' language");
+            bool Stock() => File.ReadAllBytes(defaults).SequenceEqual(stock);
 
             var fetched = new List<string>();
-            GameLanguage.Fetch = (_, choice) => { fetched.Add(choice.Locale); Project(choice.Locale); return true; };
-            TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, Pick("fr_FR", "ko_KR"), _ => { }));
-            TestAssert.Equal("ko_KR", string.Join(",", fetched));
-            TestAssert.Equal("ko_KR", GameVoices.Read(game));
+            GameLanguage.Fetch = (_, choice) => { fetched.Add(choice.Locale); return false; };
+            TestAssert.Equal("en_GB", GameLanguage.Apply(game, air, Pick("en_GB", null), _ => { }));
+            TestAssert.Equal("English (United States), Français (download, 0.4 GB), 한국어 (download, 0.0 GB)", offeredVoices, "one English, and the sizes to come");
+            TestAssert.Equal("", string.Join(",", fetched), "the other Englishes have the English voices: nothing to download");
+            TestAssert.True(Stock());
+            Amberline.AirCompanion.Program.PrepareGameFolder(Path.Combine(game, "League of Legends.exe"), _ => { });
+            TestAssert.True(File.Exists(Path.Combine(game, "DATA", "Sounds", "FMOD", "LoL_Audio_en_US.fev")), "and the game has them to fall back to");
+
+            TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, Pick("fr_FR", "en_US"), _ => { }), "French texts with the English voices");
+            TestAssert.Equal("", string.Join(",", fetched), "download nothing");
+            GameLanguage.Apply(game, air, Pick("en_US", null), _ => { });
+            TestAssert.True(Stock(), "same as the text: Riot's file again");
+
+            TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, Pick("fr_FR", null), _ => { }), "a failed download keeps the French texts");
+            TestAssert.Equal("fr_FR", string.Join(",", fetched));
+            TestAssert.True(Stock(), "and names no voices: the game falls back to the English ones");
+            Amberline.AirCompanion.Program.PrepareGameFolder(Path.Combine(game, "League of Legends.exe"), _ => { });
+            TestAssert.False(File.Exists(Path.Combine(game, "DATA", "Sounds", "FMOD", "LoL_Audio_fr_FR.fev")), "as the French ones are not there");
+
+            GameLanguage.Fetch = (_, choice) => { fetched.Add(choice.Locale); Voices(projects, choice.Locale, choice.Locale); return true; };
+            GameLanguage.Apply(game, air, (_, voices, current) => { firstVoices = current.Voices?.Locale; return current; }, _ => { });
+            TestAssert.Equal(null, firstVoices, "the next window opens on the same choice, and its Play alone tries again");
+            TestAssert.Equal("fr_FR,fr_FR", string.Join(",", fetched));
+            TestAssert.True(Stock());
+            GameLanguage.Fetch = (_, _) => false;
+            GameLanguage.Apply(game, air, Pick("fr_FR", "ko_KR"), _ => { });
+            TestAssert.True(Stock(), "a third language that cannot be downloaded leaves the texts' own voices");
+
+            GameLanguage.Fetch = (_, choice) => { Voices(projects, choice.Locale, choice.Locale); return true; };
+            GameLanguage.Apply(game, air, Pick("fr_FR", "ko_KR"), _ => { });
             TestAssert.True(File.ReadAllText(defaults, System.Text.Encoding.Latin1).Contains("[Hacks]\r\nOverrideAudioLocalization=ko_KR\r\nMission = Automatic\r\n"));
             TestAssert.Equal("fr_FR", GameLanguagePack.ResolveLocale(game), "the texts keep their language");
             TestAssert.Equal("locale=fr_FR\r\n", File.ReadAllText(Path.Combine(air, "locale.properties")));
-
             Amberline.AirCompanion.Program.PrepareGameFolder(Path.Combine(game, "League of Legends.exe"), _ => { });
-            foreach (var file in new[] { "Menu/fontconfig_fr_FR.txt", "Sounds/FMOD/LoL_Audio_fr_FR.fev", "Sounds/FMOD/LoL_Audio_ko_KR.fev" })
-                TestAssert.True(File.Exists(Path.Combine(game, "DATA", file)), file + " is in the game");
+            TestAssert.True(File.Exists(Path.Combine(game, "DATA", "Sounds", "FMOD", "LoL_Audio_ko_KR.fev")), "the picked voices are in the game");
 
             TestAssert.Equal("fr_FR", GameLanguage.Apply(game, air, null, _ => { }));
             TestAssert.Equal("ko_KR", GameVoices.Read(game), "nothing asks: the voices are kept");
             GameLanguage.Apply(game, air, Pick("fr_FR", "en_US"), _ => { });
             TestAssert.Equal("ko_KR", firstVoices, "the next start shows the last voices first");
             TestAssert.Equal(1, File.ReadAllText(defaults).Split("OverrideAudioLocalization").Length - 1, "one line only");
-            GameLanguage.Apply(game, air, Pick("en_US", null), _ => { });
-            TestAssert.True(File.ReadAllBytes(defaults).SequenceEqual(stock), "same as the text: Riot's file again");
         }
         finally
         {

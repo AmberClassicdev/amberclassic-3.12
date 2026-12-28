@@ -47,10 +47,43 @@ internal static class Fx312
         "Zed_Ult_DelayedDamage_tar.troy", "Lucian_R_refresh.troy",
         "Vi_Racer_R_Pillar.troy", "Thresh_Skin02_R_Sparks.troy", "Thresh_W_Shield_break.troy",
         "Thresh_Lantern_cas_red.troy",
+        // The champions 1.0.0.150 already had, not in Fx150FourthNetId: every create of each name in the replays of 3.11 and 3.12 (at least 2) names the
+        // champion. The client reads the unit's skin from it: Ice Drake Shyvana's Flame Breath burst is drawn with its base emitters without it. The names
+        // of the caster's team, not seen in a spectator's record, follow the enemy ones; Shyvana_frostshyvana follows the burst it stands for.
+        "Annie_Q_tar.troy", "Annie_Q_tar_02.troy", "Annie_W_buf.troy", "blindMonk_Q_resonatingStrike_tar.troy", "blindMonk_Q_tar_indicator.troy",
+        "CassMiasma_tar_green.troy", "CassNoxiousSnakePlane_green.troy", "corki_MissleBarrage_DD_tar.troy", "corki_MissleBarrage_std_tar.troy",
+        "corki_phosphorous_bomb_tar.troy", "cryo_Crystalize.troy", "cryo_FlashFrost_tar.troy", "cryo_FrostBite_chilled_tar.troy",
+        "cryo_storm_green_team.troy", "cryo_storm_red_team.troy", "CurseBandages_cas1.troy", "darius_E_tar.troy", "darius_E_tar_02.troy",
+        "darius_E_tar_unit_trail.troy", "darius_R_tar.troy", "darius_R_tar_02.troy", "darius_R_tar_03.troy", "darius_W_tar.troy", "DarkWind_tar.troy",
+        "eyeforaneye_cas.troy", "EyeoftheStorm_buf.troy", "GateMarker_green_Underworld.troy", "Global_Heal.troy", "Graves_Base_BA_tar.troy",
+        "Graves_Base_BA_tar_crit.troy", "Graves_ClusterShot_Tar.troy", "Graves_SmokeGrenade_Boom.troy", "Graves_SmokeGrenade_Cloud_Team_Green.troy",
+        "Graves_SmokeGrenade_Cloud_Team_Red.troy", "Hallucinate_nova.troy", "HallucinatePoof.troy", "Hecarim_Q_tar.troy", "Hecarim_R_impact.troy",
+        "Hecarim_R_tar.troy", "Hecarim_W_debuff.troy", "HowlingGale_cas.troy", "JackintheboxPoof2.troy", "katarina_shadowStep_cas.troy",
+        "katarina_shadowStep_return.troy", "katarina_shadowStep_Sand_return.troy", "katarina_shadowStep_tar.troy",
+        "leBlanc_chaosOrb_impact_small_ult_tar.troy", "LOC_fear.troy", "LuxBlitz_nova.troy", "LuxLightstrike_mis.troy", "LuxLightstrike_tar_green.troy",
+        "LuxLightstrike_tar_red.troy", "LuxMaliceCannon_beam.troy", "LuxMaliceCannon_beammiddle.troy", "LuxMaliceCannon_cas.troy", "LuxMaliceCannon_tar.troy",
+        "maoki_trunkSmash_cas.troy", "MasterYi_Base_Q_Tar.troy", "nidalee_bushwhack_set_02.troy", "nidalee_bushwhack_trigger_01.troy",
+        "nidalee_javelinToss_tar.troy", "nidalee_primalSurge_tar.troy", "pantheon_aoz_tar.troy", "pantheon_spearShot_tar.troy",
+        "pantheon_spearShot_tar_02.troy", "permission_dark_matter_cas.troy", "permission_dark_matter_tar.troy", "permission_desecrate_green_cas.troy",
+        "powerFist_Blitzcrank_skin08.troy", "powerFist_Blitzcrank_skin08_02.troy", "Powerfist_buf.troy", "shyvana_doubleAttack_tar.troy",
+        "shyvana_flameBreath_dragon_burn.troy", "shyvana_flameBreath_indicator.troy", "shyvana_flameBreath_reignite.troy", "shyvana_flameBreath_tar_02.troy",
+        "shyvana_frostshyvana_flameBreath_tar_02.troy", "shyvana_scorchedEarth_dragon_01_trail.troy", "shyvana_ult_tar.troy", "Shyvana_W_tar.troy",
+        "soraka_infuse_ally_tar.troy", "soraka_infuse_enemy_tar.troy", "SowTheWind_tar.troy", "Summoner_Boost.troy", "Syndra_Orbs_Death_JusticarAlly.troy",
+        "Syndra_R3_Spheres_Q5.troy", "talon_ult_cas.troy", "TEMP_AkaliPoof2.troy", "Trundle_E_PlagueBlock.troy", "Trundle_W_Green_Ring.troy",
+        "Trundle_W_ground.troy", "Trundle_W_Red_Ring.troy", "udyr_bear_slam.troy", "Varus_R_secondary_beam.troy", "Varus_R_TendrilTarget.troy",
+        "VarusEAOEMini.troy", "VarusECircleGreen.troy", "VarusECircleRed.troy", "VarusIdle.troy", "VarusQHit.troy", "VarusQHitMinion.troy", "VarusRHit.troy",
+        "VarusRHitFlash.troy", "VarusW_counter_01.troy", "VarusW_counter_02.troy", "VarusW_counter_03.troy", "Viktor_Catalyst_buf.troy",
+        "Viktor_Catalyst_green.troy", "Viktor_Catalyst_red.troy", "Viktor_ChaosStorm_beam.troy", "Viktor_ChaosStorm_green.troy", "Viktor_ChaosStorm_hit.troy",
+        "Viktor_ChaosStorm_red.troy", "Viktor_Reverb_ShieldTar.troy", "Viktor_Reverb_tar.troy", "ViktorBasicAttack_tar.troy", "ViktorEntropicBeam_hit.troy",
+        "xenZiou_AudaciousCharge_tar_unit_instant.troy", "xenZiou_utl_tar.troy", "xenZiou_utl_tar_02.troy", "xenZiou_utl_tar_03.troy",
+        "Xerath_E_cas_green.troy", "Xerath_E_cas_red.troy", "ZiggsE_green.troy", "ZiggsE_mis_groundhit.troy", "ZiggsE_mis_mineopen.troy",
+        "ZiggsE_Mis_Small.troy", "ZiggsE_red.troy", "ZiggsE_tar.troy", "ZiggsEMine.troy", "ZiggsQ_tar.troy", "ZiggsQBounce.troy", "ZiggsQExplosion.troy",
+        "ZiggsR_flames_green_team.troy", "ZiggsR_flames_red_team.troy", "ZiggsR_green_preindicator.troy", "ZiggsR_Nova.troy", "ZiggsR_tar.troy",
+        "ZiggsW_mis_ground.troy", "ZiggsW_tar.troy",
     };
 
     // The champion's too, from a buff whose caster is the unit he strikes.
-    private static readonly HashSet<string> OwnerAuthor = new(StringComparer.OrdinalIgnoreCase) { "Zed_Ult_Impact.troy", "Zed_Stormblade_Ult_Impact.troy" };
+    private static readonly HashSet<string> OwnerAuthor = new(StringComparer.OrdinalIgnoreCase) { "Zed_Ult_Impact.troy", "Zed_Stormblade_Ult_Impact.troy", "maokai_elementalAdvance_mis.troy" };
 
     // Flag 0x100 (BindFlexToOwnerPAR) in every create of the 3.11 and 3.12 replays: 3 432 of 3 432 for Jinx's minigun, 252 of 252 for Nami, 259 of 259
     // for Aatrox, 149 of 149 for Thresh, 22 of 22 for Lissandra. The two Crit_Long names are in no replay and follow the eight others of the minigun.

@@ -30,10 +30,10 @@ internal sealed record PlayerProblem(string Title, string WhatHappened, string W
 /// The Windows user's folders the installer reads and writes, and whether it may write the per-user "Apps" entry in the registry.
 /// Checks pass temporary folders and no registry, never the real profile. NOT RETAIL (batch 917): <paramref name="Links"/> is the invite
 /// link's scheme registration (<see cref="PlayerInvite.SchemeKey"/>): the real one only in <see cref="Current"/>; a check passes none, or its
-/// own fake.
+/// own fake. <paramref name="StartMenu"/> is the user's Start menu programs folder, null for none (3.12 line, <see cref="PlayerInstall.EnsureMenuShortcut"/>).
 /// </summary>
 internal sealed record PlayerProfile(string LocalAppData, string Desktop, bool WritesRegistry = false, PlayerInvite.SchemeKey? Links = null,
-    Func<string, bool>? SystemDrive = null, Func<string, string>? ShortNames = null)
+    Func<string, bool>? SystemDrive = null, Func<string, string>? ShortNames = null, string? StartMenu = null)
 {
     /// <summary>
     /// NOT RETAIL (batch 923): the Windows system drive's root (<c>C:\</c> on a normal PC), where the 1.0.0.132 line's installs go
@@ -56,7 +56,8 @@ internal sealed record PlayerProfile(string LocalAppData, string Desktop, bool W
         (Directory.Exists(Path.Combine(folder, "DATA", "Spells")) ? GameFolderReport.ShortNames(folder) : GameFolderReport.NewShortNames(folder));
 
     public static PlayerProfile Current() => new(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), WritesRegistry: true, Links: PlayerInvite.SchemeKey.Windows);
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), WritesRegistry: true, Links: PlayerInvite.SchemeKey.Windows,
+        StartMenu: Environment.GetFolderPath(Environment.SpecialFolder.Programs) is { Length: > 0 } menu ? menu : null);
 
     /// <summary>
     /// The per-user folder of the player tool: the app's own copy and the invite's download (batch 917; Play.cmd's before), the record and the
@@ -635,6 +636,7 @@ internal static class PlayerInstall
             // NOT RETAIL (Amber Classic): an earlier install's "switch account" shortcut, kept across a new invite so the next call of
             // EnsureSwitchShortcut (just below) finds and deletes it; that call then drops the record.
             switchShortcut = Text(stored, "switchShortcut"),
+            menuShortcut = Text(stored, "menuShortcut"),
         });
         PlayerMode.WriteJson(Path.Combine(folder, "stage.json"), new
         {
@@ -652,7 +654,43 @@ internal static class PlayerInstall
         if (previous is not null && !Same(previous, shortcut) && IsOurShortcut(previous, id)) File.Delete(previous);
         if (previousCopy is not null && !Same(previousCopy, copy) && IsOurShortcut(previousCopy, id)) File.Delete(previousCopy);
         EnsureSwitchShortcut(profile, record.Install, id);
+        EnsureMenuShortcut(profile, record.Install, id, renew: true);
         return (folder, shortcut);
+    }
+
+    /// <summary>
+    /// NOT RETAIL (3.12 line): a copy of the server's shortcut in the Start menu, recorded in server.json (<c>menuShortcut</c>). An install made
+    /// before gets it at its next start, once: a recorded one the player deleted is only made again by an invite (<paramref name="renew"/>).
+    /// A failure never stops an install or a start.
+    /// </summary>
+    internal static void EnsureMenuShortcut(PlayerProfile profile, string install, string id, bool renew)
+    {
+        if (profile.StartMenu is not { } menu) return;
+        var file = Path.Combine(install, "servers", id, "server.json");
+        try
+        {
+            if (!File.Exists(file) || System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) is not System.Text.Json.Nodes.JsonObject server) return;
+            var stored = ReadObject(file);
+            var previous = Text(stored, "menuShortcut");
+            if (previous is not null && !renew) return;
+            var source = new[] { Text(stored, "folderShortcut"), Text(stored, "shortcut") }.OfType<string>().FirstOrDefault(path => IsOurShortcut(path, id));
+            if (source is null) return;
+            var stem = Path.GetFileNameWithoutExtension(Text(stored, "shortcut") ?? source);
+            var target = Enumerable.Range(1, 99).Select(number => Path.Combine(menu, (number == 1 ? stem : $"{stem} {number}") + ".lnk"))
+                .FirstOrDefault(path => !File.Exists(path) || IsOurShortcut(path, id));
+            if (target is null) return;
+            Directory.CreateDirectory(menu);
+            File.Copy(source, target, overwrite: true);
+            if (previous is not null && !Same(previous, target) && IsOurShortcut(previous, id)) File.Delete(previous);
+            server["menuShortcut"] = target;
+            PlayerMode.WriteJson(file, server);
+            Log(profile, $"start menu shortcut: {target}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+                                              or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException)
+        {
+            Log(profile, $"start menu shortcut: not made ({exception.Message})");
+        }
     }
 
     /// <summary>NOT RETAIL (Amber Classic): the "switch account" shortcut's argument after <c>--shortcut &lt;id&gt;</c>.</summary>

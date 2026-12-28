@@ -74,6 +74,9 @@ public static class Air170WireChecks
             new PlatformMasteryBooks().For(account.SummonerId, new Dictionary<int, int> { [4111] = 1 })), "MasteryBookDTO");
     }
 
+    internal static JsonElement SystemStates(AsObject login) =>
+        JsonDocument.Parse(((Body170)((AsObject)Decode(login))["clientSystemStates"]).Text).RootElement;
+
     /// <summary>
     /// 1.70's ClientSystemStatesNotification and BroadcastNotification read <c>readInt()</c> then <c>readUTFBytes(length)</c> (their
     /// readExternal, lib/ClientLibDomain), and assignProps reads these keys and no others.

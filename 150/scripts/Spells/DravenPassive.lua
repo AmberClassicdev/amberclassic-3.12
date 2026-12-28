@@ -2,7 +2,7 @@
 -- League of Draven (patch notes V3.9 and V3.11, 3.12 tooltip): a stack of Adoration (DravenPassiveStacks) for each axe caught (DravenSpinningReturn) and
 -- each minion or monster killed; a champion killed gives 50 gold and 2 more per stack and takes them all; his death takes half of them (31 to 15,
 -- 25 to 12, 40 to 20 in a 3.12 replay). Tooltip values in that replay: 2, the gold earned, the best reward, 50.
--- Riot sends the stacks as a counter buff (type 26), which this server does not have; here they are the stacks of an aura, 254 at most.
+-- Riot sends the stacks as the number of a counter buff (type 26, 0 to 177 in the replays); the count is CharVars.Adoration.
 -- It also draws the Spinning Axes in hand, from the number of DravenSpinningAttack stacks: the first axe spins in the right hand
 -- (spell1_spin_right), a second in the left (spell1_spin_left, ended by spell1_spin_left_stop), each with draven_q_buf.troy on the hand (target bone weapon_b1, as Riot's traffic: 734 of 734),
 -- and Draven runs and stands with one arm or both arms out (run_Rarm_out, idle1_Rarm_out, run_BothArms, idle1_BothArms). All these clips
@@ -176,20 +176,31 @@ BuffOnUpdateActionsBuildingBlocks = {
 }
 BuffOnKillBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
-      { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Adoration", TargetVar = "Owner", CasterVar = "Owner", BuffName = "DravenPassiveStacks" } },
+      { Function = BBSetVarInTable, Params = { DestVar = "Adoration", SrcVar = "Adoration", SrcVarTable = "CharVars" } },
       { Function = BBMath, Params = { Src1Var = "Adoration", Src1Value = 0, Src2Value = 2, DestVar = "Reward", MathOp = MO_MULTIPLY } },
       { Function = BBMath, Params = { Src1Var = "Reward", Src1Value = 0, Src2Value = 50, DestVar = "Reward", MathOp = MO_ADD } },
       { Function = BBIncGold, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "Reward" } },
-      { Function = BBSpellBuffClear, Params = { TargetVar = "Owner", BuffName = "DravenPassiveStacks" } },
+      { Function = BBSetVarInTable, Params = { DestVar = "Adoration", DestVarTable = "CharVars", SrcValue = 0 } },
+      { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "DravenPassiveStacks", Counter = 0, CounterVar = "Adoration", CounterVarTable = "CharVars" } },
+      -- The cash-in is drawn on Draven (replays of 3.11 and 3.12): draven_base_p_lesser.troy for 1 to 22 stacks (10 kills), draven_base_p.troy for 42, 49
+      -- and 177 (3 kills). The limit lies somewhere between 23 and 42: 42 is the lowest count seen with the large one.
+      { Function = BBIf, Params = { Src1Var = "Adoration", Value2 = 42, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+          { Function = BBSpellEffectCreate, Params = { EffectName = "draven_base_p.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "Nothing" } },
+        } },
+      { Function = BBElse, Params = {}, SubBlocks = {
+          { Function = BBSpellEffectCreate, Params = { EffectName = "draven_base_p_lesser.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "Nothing" } },
+        } },
       { Function = BBMath, Params = { Src1Var = "AdorationGold", Src1Value = 0, Src1VarTable = "CharVars", Src2Var = "Reward", Src2Value = 0, DestVar = "AdorationGold", DestVarTable = "CharVars", MathOp = MO_ADD } },
       { Function = BBMath, Params = { Src1Var = "AdorationBest", Src1Value = 0, Src1VarTable = "CharVars", Src2Var = "Reward", Src2Value = 0, DestVar = "AdorationBest", DestVarTable = "CharVars", MathOp = MO_MAX } },
     } },
   { Function = BBElseIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
-      { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "DravenPassiveStacks", BuffAddType = BUFF_STACKS_AND_RENEWS, StacksExclusive = true, BuffType = BUFF_AmmoStack, MaxStack = 254, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+      { Function = BBMath, Params = { Src1Var = "Adoration", Src1Value = 0, Src1VarTable = "CharVars", Src2Value = 1, DestVar = "Adoration", DestVarTable = "CharVars", MathOp = MO_ADD } },
+      { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "DravenPassiveStacks", Counter = 0, CounterVar = "Adoration", CounterVarTable = "CharVars" } },
     } },
 }
 BuffOnDeathBuildingBlocks = {
-  { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Adoration", TargetVar = "Owner", CasterVar = "Owner", BuffName = "DravenPassiveStacks" } },
-  { Function = BBMath, Params = { Src1Var = "Adoration", Src1Value = 0, Src2Value = 2, DestVar = "Lost", MathOp = MO_DIVIDE } },
-  { Function = BBSpellBuffRemoveStacks, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "DravenPassiveStacks", NumStacks = 0, NumStacksVar = "Lost" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Adoration", SrcVar = "Adoration", SrcVarTable = "CharVars" } },
+  { Function = BBMath, Params = { Src1Var = "Adoration", Src1Value = 0, Src2Value = 2, DestVar = "Half", MathOp = MO_DIVIDE } },
+  { Function = BBMath, Params = { Src1Var = "Half", Src1Value = 0, Src2Value = 0, DestVar = "Adoration", DestVarTable = "CharVars", MathOp = MO_ROUNDDOWN } },
+  { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "DravenPassiveStacks", Counter = 0, CounterVar = "Adoration", CounterVarTable = "CharVars" } },
 }

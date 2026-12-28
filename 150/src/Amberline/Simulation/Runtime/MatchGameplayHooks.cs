@@ -338,6 +338,8 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
     public void OnBasicAttackLaunch(Entity attacker, Entity target, uint missileNetId)
     {
         OnBasicAttackLaunch(attacker);
+        // Patch 3.12: a swing of the character's own choice moves its cycle on; Lucian's passive shot and an attack override do not.
+        if (attacker.AttackCycle312.Attacks > 0 && attacker.AttackSlots150 is null or { Normal.Length: > 1 } && attacker.SwingSlot150 >= 0) attacker.NextAttack312++;
         if (Sinks is not null && ScriptsHandle(attacker)) Sinks.OnBasicAttackLaunched(attacker, target, missileNetId);
     }
 

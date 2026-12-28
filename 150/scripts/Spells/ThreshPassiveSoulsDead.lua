@@ -1,5 +1,9 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). A soul on the ground; the other team sees Thresh_soul_enemy (Riot, 17 of 17 in
--- the 3.11 game recorded by an enemy of Thresh). Every soul goes when Thresh dies (Riot).
+-- the 3.11 game recorded by an enemy of Thresh). Every soul goes when Thresh dies (Riot). It gives no sight: Riot takes 100 percent off its
+-- sight radius (mPercentBubbleRadiusMod -1, more than 300 souls of the 3.11 and 3.12 replays).
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncPercentBubbleRadiusMod, TargetVar = "Owner", Delta = -1 } },
+}
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Attacker", DestVar = "TeamID" } },
   { Function = BBMath, Params = { Src1Value = 300, Src2Var = "TeamID", Src2Value = 0, DestVar = "Foe", MathOp = MO_SUBTRACT } },

@@ -8,6 +8,8 @@ using Amberline.Core;
 using Amberline.Data;
 using Amberline.Host;
 using Amberline.Network.Protocol;
+using Amberline.Network.Sessions;
+using Amberline.Network.Transport;
 using Amberline.Server;
 
 namespace Amberline.Tests.Network;
@@ -132,6 +134,23 @@ public static class RemoteHostChecks
             "a meaningful failure is retained after later informational stop records");
     }
 
+    /// <summary>Connects to a running game server as the client does: true when it answers the key check, false when it closes the connection.</summary>
+    private static bool OpensSeat(int port, int playerId, string key)
+    {
+        using var client = new LeagueEnetHost(0, 1, 8, bindHost: "127.0.0.1");
+        var peer = client.Connect("127.0.0.1", (ushort)port, 8);
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed.TotalSeconds < 15;)
+        {
+            var received = client.Service(5);
+            if (received.Type == LeagueEnetEventType.Connect)
+                peer.Send(0, SessionKeyCheck.Build((ulong)playerId, new LegacyBlowfishCipher(Encoding.ASCII.GetBytes(key))),
+                    LeagueEnetPacketFlags.Reliable);
+            else if (received.Type == LeagueEnetEventType.Receive) return true;
+            else if (received.Type == LeagueEnetEventType.Disconnect) return false;
+        }
+        throw new TimeoutException("the game server answered neither way");
+    }
+
     private static async Task Run()
     {
         var root = Path.Combine(Path.GetTempPath(), "league-remote-check-" + Guid.NewGuid().ToString("N"));
@@ -162,6 +181,11 @@ public static class RemoteHostChecks
         TestAssert.True(firstJoin.Key != LegacyBlowfish.DefaultKeyAscii && firstJoin.Key != secondJoin.Key);
         TestAssert.Equal(firstJoin.Key, manager.Join(alice, first.Id, 1, local: false).Key, "reconnect preserves match credentials");
         TestAssert.Throws<RemoteFault>(() => manager.Join(bob, first.Id, 1, local: false));
+        var bobJoin = manager.Join(bob, first.Id, 2, local: false);
+        TestAssert.True(bobJoin.Key != firstJoin.Key, "two players of one game hold two keys");
+        TestAssert.False(OpensSeat(first.Port, bobJoin.PlayerId, firstJoin.Key), "a player's key does not open another player's seat");
+        TestAssert.True(OpensSeat(first.Port, firstJoin.PlayerId, firstJoin.Key), "the game server takes the key the host gave Alice");
+        TestAssert.True(OpensSeat(first.Port, bobJoin.PlayerId, bobJoin.Key), "the game server takes the key the host gave Bob");
         TestAssert.Throws<RemoteFault>(() => manager.Join(bob, first.Id, 11, local: false));
         try { await manager.StopAsync(bob, first.Id); throw new Exception("non-owner stop was accepted"); }
         catch (RemoteFault ex) { TestAssert.Equal(403, ex.Status); }

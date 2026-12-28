@@ -41,8 +41,9 @@ public sealed record ServerOptions(
     string? SpectatorStream = null)
 {
     public const ushort DefaultPort = 5119;
-    // Ten roster seats plus a new transport while a crashed seat is replaced.
-    public const int DefaultPeerLimit = 11;
+    // Ten roster seats, a new transport while a crashed seat is replaced, and room for connections that never send a key check: each holds a
+    // place for up to ten seconds (MatchRuntimeNetwork.AuthenticationTimeoutSeconds) and must not keep a player out.
+    public const int DefaultPeerLimit = 64;
     public const int DefaultChannelLimit = 255;
     public const double DefaultSimulationSpeed = 1.0;
     public const int DefaultMaxEvents = 32;

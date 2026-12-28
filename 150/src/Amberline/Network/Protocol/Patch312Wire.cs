@@ -69,6 +69,7 @@ public static class Patch312Wire
         var opcode = p[0];
         var output = opcode switch
         {
+            0x0C or 0x1A => AttackSlot(p),
             0x17 => SlotSpellData(p),
             0x19 => FloatingText(p),
             0x21 => DeathRecap(p),
@@ -212,6 +213,16 @@ public static class Patch312Wire
     private static byte SlotByte(byte value, byte from, byte to) => (value & 0x3F) == from ? (byte)((value & 0xC0) | to) : value;
 
     // ---- Server to client ----
+
+    // The attack slot byte at 14. 3.12 has nine normal attacks (0x40 to 0x48) before the nine critical ones (0x49 on) where the 150 had four
+    // (3.12 replays: 0x49 on the 3 180 critical attacks of 35 champions, 0x44 only on Jinx and Aatrox, who have a fifth attack).
+    private static byte[] AttackSlot(byte[] p)
+    {
+        var output = (byte[])p.Clone();
+        if (p.Length > 14) output[14] = p[14] switch { >= 0x44 and <= 0x47 => (byte)(p[14] + 5), 0x4A or 0x4B => (byte)(p[14] - 6), 0x4C or 0x4D => (byte)(p[14] + 1),
+            0x4E => 0x46, var slot => slot };
+        return output;
+    }
 
     // Types 0 (targeting) and 1 (name) kept their numbers; the icon went from 3 to 5, the offset target from 4 to 6 with a count before the net id.
     private static byte[] SlotSpellData(byte[] p)
@@ -401,7 +412,8 @@ public static class Patch312Wire
     }
 
     // SpellCastInfo to the packet's end, 12 bytes longer: the package key of the caster's character after the caster (19), then the ammo used
-    // (1 on a cast, 0 on a missile) and the ammo recharge time (0) at the end.
+    // (1 on a cast, 0 on a missile) and the ammo recharge time at the end: the seconds a charge of the slot takes, from which the client runs the
+    // slot's clock itself (AkaliShadowDance, BantamTrap, MissileBarrage, H28GEvolutionTurret, ViE), 0 for every other spell.
     private static byte[]? CastInfo(byte[] p, int at, Patch150Units units, int ammo)
     {
         const int casterAt = 15, packageAt = 19;
@@ -412,6 +424,7 @@ public static class Patch312Wire
         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(packageAt), units.CharacterPackage(U32(p, at + casterAt)));
         p.AsSpan(at + packageAt).CopyTo(output.AsSpan(packageAt + 4));
         BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(length + 4), ammo);
+        if (ammo != 0) BinaryPrimitives.WriteSingleLittleEndian(output.AsSpan(length + 8), units.AmmoRecharge312?.Invoke(U32(p, at + casterAt), U32(p, at + 2)) ?? 0f);
         if (output.Length >= 98) output[^25] = SlotByte(output[^25], UseSlot150, UseSlot312);
         BinaryPrimitives.WriteUInt16LittleEndian(output, (ushort)output.Length);
         return output;

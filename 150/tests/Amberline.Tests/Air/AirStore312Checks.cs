@@ -53,7 +53,7 @@ public static class AirStore312Checks
             last = at;
         }
         foreach (var kind in new[] { "WARD_SKIN", "SUMMONER_ICON" })
-            TestAssert.True(PlatformStore.RenderHome(access, accounts, kind).Contains("not available on this server", StringComparison.Ordinal), kind);
+            TestAssert.True(PlatformStore.RenderHome(access, accounts, kind).Contains("on this server", StringComparison.Ordinal), kind);
         // The host's "Offer skins and RP" switch off: no RP on any page.
         foreach (var off in new[] { false, true })
         {

@@ -100,7 +100,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
 
     /// <summary>
     /// Patch 3.12: where the caster aims, sent right before the answer (<see cref="SpellPackets.UnitSetLookAt"/>), or null. The rule is read from
-    /// the 3.12 replays (all champions, some 18 000 casts): a spell that aims (TargettingType 1, 2, 3, 6 or 7) and that the caster casts over some time sends
+    /// the 3.12 replays (all champions, some 18 000 casts): a spell that aims (TargettingType 1, 2, 3, 5, 6 or 7; 5 is Boomerang Blade alone, 88 of 88) and that the caster casts over some time sends
     /// one, an Instacast spell or a child fired without its windup does not (Vi's Q and Varus's Q, charged from the cast on, do). Types 3 and 7 give the direction from the caster to the point
     /// (2 625 of 2 625); otherwise the first target when the cast has one, else the point. An attack always sends its target.
     /// </summary>
@@ -114,7 +114,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         catch (InibinException) { return null; }
         var targeting = spell.Raw.TryGetValue(InibinReader.KeyHash("SpellData*TargettingType"), out var value)
             ? value.IsNumeric ? (int)value.AsDouble() : value.Kind == InibinValueKind.Boolean && value.Boolean ? 1 : 0 : 0;
-        if (!attack && (spell.IsInstant || targeting is not (1 or 2 or 3 or 6 or 7) ||
+        if (!attack && (spell.IsInstant || targeting is not (1 or 2 or 3 or 5 or 6 or 7) ||
                         info.Slot >= ChampionSlots && info.DesignerCastTime + info.ExtraCastTime <= 0f)) return null;
         if (!attack && targeting is (3 or 7))
             return SpellPackets.UnitSetLookAt(caster.NetId, 0, new Position3(info.TargetPosition.X - caster.Position.X,
@@ -1045,7 +1045,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
     /// AkaliSmokeBombInternal or Blitzcrank's self-Root during Rocket Grab only exist on the server.
     /// </para>
     private bool ReachesClient(BuffState buff) =>
-        !buff.Payload.ServerOnlyMarker && buff.Type != BuffType.Internal && _data.ClientKnowsBuff(buff.Name);
+        SpellCharges312.Of(buff.Name) is null && !buff.Payload.ServerOnlyMarker && buff.Type != BuffType.Internal && _data.ClientKnowsBuff(buff.Name);
 
     /// <summary>
     /// The duration every wire packet for <paramref name="buff"/> carries: the server's own remaining time, as the script set it.
@@ -1139,8 +1139,35 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
     private int _stackedAddDepth;
     private readonly Dictionary<(uint Unit, int Slot), (Entity Unit, BuffState Buff, int Count)> _stackedAdds = [];
 
+    // Patch 3.12: the charges each client-side slot holds, as the client counts them (SpellCharges312).
+    private readonly Dictionary<(uint Unit, int Slot), int> _charges = [];
+
+    // Riot sent the packet at each charge regained alone: the client takes one off by itself at the cast, so a count that fell or stood is noted and not sent.
+    private void SendCharges(Entity unit, BuffState buff, SpellCharges312.Source source, int count)
+    {
+        var charges = Math.Max(0, count - source.Hidden);
+        var gained = !_charges.TryGetValue((unit.NetId, source.Slot), out var held) || charges > held;
+        _charges[(unit.NetId, source.Slot)] = charges;
+        if (!gained) return;
+        var (remaining, total) = SpellCharges312.Recharge(unit, buff, source);
+        SendSpellAmmo(unit, source.Slot, charges, remaining, total);
+    }
+
     public void SendBuffDelta(Entity unit, BuffState buff, bool added, int count = 1)
     {
+        // The timer of the next charge started: the count stands, its clock is new.
+        if (added && SpellCharges312.TimedBy(buff.Name) is { } timed && _charges.TryGetValue((unit.NetId, timed.Slot), out var waiting))
+            SendSpellAmmo(unit, timed.Slot, waiting, Math.Max(0.0, buff.ExpiresAt), buff.TimerSpan);
+        if (SpellCharges312.Of(buff.Name) is { } charged)
+        {
+            if (_stackedAddDepth > 0 && added)
+            {
+                _stackedAdds[(unit.NetId, buff.Slot)] = (unit, buff, count);
+                return;
+            }
+            SendCharges(unit, buff, charged, added ? count : 0);
+            return;
+        }
         if (!ReachesClient(buff)) return;
         if (_stackedAddDepth > 0)
         {
@@ -1158,6 +1185,11 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
 
     private void SendBuffDeltaNow(Entity unit, BuffState buff, bool added, int count)
     {
+        if (SpellCharges312.Of(buff.Name) is { } charged)
+        {
+            SendCharges(unit, buff, charged, count);
+            return;
+        }
         if (_heldStackDrops.TryGetValue(unit.NetId, out var heldDrops) && heldDrops.Remove(buff) && heldDrops.Count == 0)
             _heldStackDrops.Remove(unit.NetId);
         if (added && !buff.Overlapping && _droppingStack is { } dropping && ReferenceEquals(dropping.Unit, unit) && ReferenceEquals(dropping.Buff, buff))
@@ -1191,18 +1223,31 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
             return;
         }
         if (added && buff.Payload.WirePackage150 != 0) _buffPackages[((ulong)unit.NetId << 8) | (byte)buff.Slot] = buff.Payload.WirePackage150;
+        var counter = buff.Type == BuffType.AmmoStack;
         var packet = added
             ? SpellPackets.AddBuff(new BuffAdd(unit.NetId, checked((byte)buff.Slot),
                 buff.Payload.WireBuffType ?? (byte)buff.Type, nameHash,
-                WireDuration(buff), buff.CasterNetId, checked((byte)Math.Max(0, count)),
+                WireDuration(buff), buff.CasterNetId, counter ? (byte)1 : checked((byte)Math.Max(0, count)),
                 IsHidden: buff.HiddenOnClientByte, RunningTime: WireRunning(buff)))
             : SpellPackets.RemoveBuff(unit.NetId, checked((byte)buff.Slot), nameHash);
         if (added && buff.Payload.WireMeetsLapsed) packet = packet.AsLapsedBuffRenewal();
-        if (added && buff.Payload.RenewsByCount150 == true) packet = packet.AsCountRenewal();
+        if (added && (counter || buff.Payload.RenewsByCount150 == true)) packet = packet.AsCountRenewal();
         // Batch 405: a toggle carrier's add names the slot it toggles, so the delivery can send it behind that slot's swap.
         if (added && buff.Payload.ToggleSlot is { } toggleSlot) _queue.EnqueueToggleCarrier(packet, unit.NetId, toggleSlot);
         else Enqueue(packet);
+        if (added && counter) SendBuffCounter(unit, buff, count);
         if (added) SendBuffTooltip(unit, buff);
+    }
+
+    /// <summary>Patch 3.12: the number of a counter buff. An ammo buff of the older scripts keeps one stack that is not counted.</summary>
+    public static int CounterOf(BuffState buff, int stacks) => buff.Payload.Counter312 ?? Math.Max(0, stacks - 1);
+
+    private void SendBuffCounter(Entity unit, BuffState buff, int stacks) =>
+        Enqueue(SpellPackets.BuffCounter(unit.NetId, checked((byte)buff.Slot), CounterOf(buff, stacks)));
+
+    public void SendBuffCounter(Entity unit, BuffState buff)
+    {
+        if (IsReferenceReady(unit) && ReachesClient(buff)) SendBuffCounter(unit, buff, buff.Stacks);
     }
 
     public void SendBuffTooltip(Entity unit, BuffState buff)

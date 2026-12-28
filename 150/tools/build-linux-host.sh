@@ -1,20 +1,22 @@
 #!/bin/sh
 # NOT RETAIL (Amber addition): builds the Linux host package of the 3.12 line:
-#   sh 150/tools/build-linux-host.sh <version, e.g. 0.1.0> <3.12 game folder> <AIR 3.12 client folder> <new output folder> [store content folder]
+#   sh 150/tools/build-linux-host.sh <version, e.g. 0.1.0> <3.12 game folder> <AIR 3.12 client folder> <new output folder> [store content folder] [home content folder]
 # It publishes the match server, the Platform and the players' companion (Windows x64), builds the ENet library, and lays them out as an install
 # (app/server, app/platform, app/bootstrap) with linux-host/amberline.sh (install, update, rollback) and its unit. The game and AIR folders are only
 # read: the build stops when a file of the package has the SHA-256 of one of theirs. The store content folder (prices.json, sales.json) goes to
-# content/store, which the install copies into its data folder. exehost is left out: it is not ported to 3.12, and the server then uses its own
+# content/store and the home content folder (story.html and its pictures, donnees/outils/journal.py) to content/home; install and update copy into the
+# data folder what it does not have yet. exehost is left out: it is not ported to 3.12, and the server then uses its own
 # movement code. It writes Amberline-312-<version>-linux-x64.tar.gz and its .sha256. Needs the .NET SDK, python3, and Zig, or gcc for a package
 # that only runs on this machine's glibc or a newer one. Nothing is published.
 set -eu
 
-[ $# -eq 4 ] || [ $# -eq 5 ] || { echo "Usage: sh $0 <version> <game folder> <AIR client folder> <new output folder> [store content folder]" >&2; exit 2; }
+[ $# -ge 4 ] && [ $# -le 6 ] || { echo "Usage: sh $0 <version> <game folder> <AIR client folder> <new output folder> [store content folder] [home content folder]" >&2; exit 2; }
 VERSION=$1
 GAME=$(cd "$2" && pwd)
 AIR=$(cd "$3" && pwd)
 OUT=$4
 STORE=${5:+$(cd "$5" && pwd)}
+HOME_PAGES=${6:+$(cd "$6" && pwd)}
 printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "The version must look like 0.1.0." >&2; exit 2; }
 [ ! -e "$OUT" ] || { echo "The output folder $OUT exists. Choose a new one." >&2; exit 2; }
 LINE_DIR=$(cd "$(dirname "$0")/.." && pwd)
@@ -59,6 +61,11 @@ chmod +x "$STAGE/amberline.sh"
 if [ -n "$STORE" ]; then
   mkdir -p "$STAGE/content/store"
   cp "$STORE/prices.json" "$STORE/sales.json" "$STAGE/content/store/"
+fi
+if [ -n "$HOME_PAGES" ]; then
+  [ -f "$HOME_PAGES/story.html" ] || { echo "The home content folder has no story.html." >&2; exit 2; }
+  mkdir -p "$STAGE/content/home"
+  cp "$HOME_PAGES"/* "$STAGE/content/home/"
 fi
 
 # No file of the game or AIR client goes in; then companion.zip, the app folder's BUILD.json (HostVersion reads the version from it) and the list

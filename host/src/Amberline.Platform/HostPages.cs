@@ -249,6 +249,7 @@ public static class HostPages
         _ when message.StartsWith("Summoner name must", StringComparison.Ordinal) =>
             ("Choose a summoner name of 1 to 27 letters (a to z), digits, spaces or common symbols.", "summoner"),
         _ when message.StartsWith("Password must", StringComparison.Ordinal) => ("Choose a password of at least 10 characters.", "password"),
+        PlatformAccounts.NameAsPassword => (message, "password"),
         _ when message.Contains("already taken", StringComparison.Ordinal) =>
             ("This username or summoner name is already taken. Choose another one.", "username"),
         _ when message.StartsWith("Choose where", StringComparison.Ordinal) => (message, "mode"),

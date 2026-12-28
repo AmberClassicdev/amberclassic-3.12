@@ -1,7 +1,7 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Stand Aside's axes: damage and slow from DravenDoubleShot (CharVars), then the knock aside: the unit is pushed 170 straight away from the
--- line of the throw, to the side it stands on, in 0.35 s with a gravity of 10. Riot's servers (1.0.0.150/151 replays, Draven unchanged in
--- 151) sent it so: length 168 to 171, speed 481 to 489, square to the cast's line whatever the unit's distance to it. The 150 over
+-- line of the throw, to the side it stands on, in 0.34 s with a gravity of 10. Riot's servers (1.0.0.150/151 replays, Draven unchanged in
+-- 151) sent it so: length 168 to 171, speed 481 to 489 (505 in the 3.12 replays, 38 units, which turn along the push), square to the cast's line whatever the unit's distance to it. The 150 over
 -- 0.25 s, flat, along Draven's facing at the hit, was the RiotZed 4.17 kit's.
 -- During the push the unit holds DravenDoubleShot as a stun for 0.25 s: Riot's traffic (1.0.0.151 replays, Draven unchanged in 151) adds
 -- it (type 5, 0.22 to 0.30 s, 235 of 235 hits) with each DravenDoubleShotMissile slow.
@@ -30,7 +30,7 @@ TargetExecuteBuildingBlocks = {
       { Function = BBGetOffsetAngle, Params = { UnitVar = "Target", OffsetPointVar = "ESideTwo", OffsetPointVarTable = "CharVars", OutputAngleVar = "Aside" } },
     } },
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Target", Distance = 170, OffsetAngle = 0, OffsetAngleVar = "Aside", PositionVar = "PushPos" } },
-    { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "PushPos", Speed = 486, Gravity = 10, IdealDistance = 170, MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = KEEP_CURRENT_FACING } },
+    { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "PushPos", Speed = 505, Gravity = 10, IdealDistance = 170, MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION } },
   } },
 }
 OnBuffActivateBuildingBlocks = {

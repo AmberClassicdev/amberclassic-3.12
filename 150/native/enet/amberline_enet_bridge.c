@@ -5,6 +5,8 @@
 #include "amberline_enet_bridge.h"
 #include "enet/enet.h"
 
+#define AMBERLINE_ENET_PEERS_PER_ADDRESS 12
+
 #if defined(_MSC_VER)
 __declspec(thread) static char amberline_enet_error[256];
 #else
@@ -93,6 +95,9 @@ amberline_enet_host_create_with_limits (const char * bind_host,
 
     /* Every peer of the host, incoming (protocol.c, connect) or outgoing (host.c), starts at host -> mtu and only lowers it. */
     host -> mtu = AMBERLINE_ENET_MAXIMUM_MTU;
+
+    /* Ten players behind one address and a spare or two: one address cannot take every place of a match. */
+    host -> duplicatePeers = AMBERLINE_ENET_PEERS_PER_ADDRESS;
 
     if (maximum_packet_size != 0)
       host -> maximumPacketSize = maximum_packet_size;

@@ -223,11 +223,11 @@ public static class BbCorkiChecks
     }
 
     /// <summary>
-    /// Riot's 150/151 servers renewed the ammo buff at each new rocket (0x1C, 159 of 159 timer ends) and never took it off and put it back:
-    /// the count goes up in the slot the client already holds.
+    /// Riot's 3.11 to 3.13 servers never sent the ammo buff: the client keeps the rockets on the slot and is told of each new one (S2C_AmmoUpdate, 531 packets
+    /// in 5 games with Corki).
     /// </summary>
-    [Check("scripting.150-corki-a-new-rocket-renews-the-barrage-buff-in-place")]
-    public static void ANewRocketRenewsTheBarrageBuff()
+    [Check("scripting.312-corki-a-new-rocket-is-told-on-the-slot-and-never-as-a-buff")]
+    public static void ANewRocketIsToldOnTheSlot()
     {
         using var match = new Match("Corki", foeChampion: "Orianna");
         var wire = Observe(match, match.Hero.Team, match.Hero);
@@ -236,22 +236,16 @@ public static class BbCorkiChecks
         TestAssert.Equal(4, Stacks(match.Hero, "MissileBarrage"), "two recharges give two more stacks");
         match.Advance(0.1);
         var hash = SpellPackets.BuffNameHash("MissileBarrage");
-        var (adds, removes, counts, slot) = (0, 0, new List<byte>(), -1);
+        var (adds, rockets) = (0, new List<int>());
         foreach (var (_, packet) in wire.Packets)
         {
             var bytes = packet.Plaintext.Span;
-            if (bytes.Length < 10 || BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]) != match.Hero.NetId) continue;
-            if (bytes[0] == SpellPackets.BuffAddOpcode && BinaryPrimitives.ReadUInt32LittleEndian(bytes[9..]) == hash)
-            {
-                adds++;
-                slot = bytes[5];
-            }
-            else if (bytes[0] == 0x80 && BinaryPrimitives.ReadUInt32LittleEndian(bytes[6..]) == hash) removes++;
-            else if (bytes[0] == SpellPackets.BuffUpdateCountOpcode && bytes[5] == slot) counts.Add(bytes[6]);
+            if (SpellPackets.TryReadBuffAdd(bytes, out var add) && add.BuffNameHash == hash) adds++;
+            else if (bytes.Length == 28 && bytes[0] == SpellPackets.Extended312Opcode && BinaryPrimitives.ReadUInt16LittleEndian(bytes[5..]) == SpellPackets.AmmoUpdate312)
+                rockets.Add(BinaryPrimitives.ReadInt32LittleEndian(bytes[12..]));
         }
-        TestAssert.Equal(1, adds, "the buff is added once, by the training");
-        TestAssert.Equal(0, removes, "a recharge never takes it off");
-        TestAssert.Equal("2 3 4", string.Join(" ", counts), "the training's second stack, then the new count of each recharge");
+        TestAssert.Equal(0, adds, "the buff is not told");
+        TestAssert.Equal("1 2 3", string.Join(" ", rockets.Where(count => count > 0)), "the rocket of the training, then the new count of each recharge");
     }
 
     // ------------------------------------------------------------------------------------------------------------

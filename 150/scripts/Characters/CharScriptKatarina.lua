@@ -3,8 +3,9 @@
 -- the passive is now KatarinaPassive (150 preload) instead of Voracity, and Killer Instincts (gone in 145) is no longer tracked.
 -- A basic attack on a unit carrying Bouncing Blade's mark detonates it (KatarinaQMarkSpellShieldCheck, see that script).
 CharOnActivateBuildingBlocks = {
+  -- 3.12: the clients are not told of it (0 add in the 3.11 to 3.13 replays, 2 games with Katarina).
   {Function = BBSpellBuffAdd, Params = {TargetVar = "Owner", AttackerVar = "Owner", BuffName = "KatarinaPassive", BuffAddType = BUFF_RENEW_EXISTING,
-    StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars",
+    StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars",
     TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false}},
   {Function = BBSpellBuffAdd, Params = {TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ChampionChampionDelta", BuffAddType = BUFF_RENEW_EXISTING,
     StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars",

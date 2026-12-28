@@ -264,9 +264,11 @@ public static class Program
         try
         {
             var texts = GameLanguagePack.ResolveLocale(directory);
-            write(GameLanguagePack.Ensure(directory, texts).ToString());
-            // The voices' own language (GameVoices): its files are named after it, so they sit beside the texts' ones.
-            if (GameVoices.Read(directory) is { } voices && !voices.Equals(texts, StringComparison.OrdinalIgnoreCase))
+            // 3.12 line: the language projects hold the voices alone. The voices' own language (GameVoices) or the texts' one, and always en_US's, which
+            // the game falls back to (the other Englishes have no files of their own, and the others' voices may not be on the PC).
+            write(GameLanguagePack.Ensure(directory, GameLanguagePack.DefaultLocale).ToString());
+            var voices = GameVoices.Read(directory) ?? texts;
+            if (!voices.Equals(GameLanguagePack.DefaultLocale, StringComparison.OrdinalIgnoreCase) && GameLanguagePack.FindNewestRelease(directory, voices) is not null)
                 write("voices: " + GameLanguagePack.Ensure(directory, voices));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

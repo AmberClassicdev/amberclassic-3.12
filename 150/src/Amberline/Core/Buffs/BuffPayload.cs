@@ -350,6 +350,9 @@ public sealed class BuffPayload
     /// </summary>
     public uint WirePackage150 { get; set; }
 
+    /// <summary>Patch 3.12: the number a counter buff (<c>BUFF_AmmoStack</c>) shows, set by its script (<c>BBSetBuffCounter312</c>); null: its stacks.</summary>
+    public int? Counter312 { get; set; }
+
     /// <summary>1.0.0.150: the add meets the buff that ran out and waits for its holder's pass (<c>PlaintextPacket.MeetsLapsedBuff</c>).</summary>
     public bool WireMeetsLapsed { get; set; }
 

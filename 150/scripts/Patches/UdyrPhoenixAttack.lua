@@ -10,6 +10,7 @@ Patches = {
     { Function = "Matched" },
     { Function = BBElse, Params = {}, SubBlocks = { { Function = BBMath, Params = { Src1Var = "Count", Src1Value = 0, Src1VarTable = "CharVars", Src2Value = 1, DestVar = "Count", DestVarTable = "CharVars", MathOp = MO_ADD } } } },
   } },
+  { Global = "TargetExecuteBuildingBlocks", Append = { { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "UdyrPhoenixStance", Counter = 0, CounterVar = "Count", CounterVarTable = "CharVars" } } } },
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "PhoenixBreath_cas.troy" }, Count = 1, Blocks = {
     { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "UdyrPos312" } },
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 200, OffsetAngle = 0, PositionVar = "BreathPos312" } },

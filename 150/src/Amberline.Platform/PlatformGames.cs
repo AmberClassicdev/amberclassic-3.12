@@ -2245,8 +2245,9 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     /// Batch 686b: a player who never connected (a game client that failed before joining) has left too once
     /// <see cref="TutorialJoinLimit"/> has passed since the launch.
     /// <para>
-    /// 3.12 line: a custom game whose only human (bots do not count) has left goes on, as retail kept every launched game for its
-    /// disconnected player to reconnect to. The other lines end it at once (owner decision, 4 November 2026).
+    /// 3.12 line, NOT RETAIL (owner decision, 28 December 2026): a custom game ends once every human in it (bots do not count) has quit
+    /// the game client. A crash or a lost connection is not a quit (<see cref="RemoteSeat.Exited"/>): that game goes on, as retail kept
+    /// every launched game, for its player to reconnect to.
     /// </para>
     /// <para>
     /// 1.0.0.150 line, NOT RETAIL (that owner rule): a custom game whose only human never connected ends at
@@ -2260,13 +2261,14 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     /// </summary>
     public static bool PlayerLeftGame(Lobby game, RemoteGame remote, DateTimeOffset now)
     {
-        if (!IsSoloHumanGame(game) || game.Result is not null || remote.State is not ("Starting" or "Waiting for players" or "Playing"))
-            return false;
+        if (game.Result is not null || remote.State is not ("Starting" or "Waiting for players" or "Playing")) return false;
         if (remote.Seats.Any(seat => !seat.Player.IsBot && seat.Connected)) { game.PlayerConnected = true; return false; }
+        if (!game.IsMatchmade && remote.Seats.All(seat => seat.Player.IsBot || seat.Exited)) return true;
+        if (!IsSoloHumanGame(game)) return false;
         return game.PlayerConnected ? game.GameMode == GameMaps.TutorialMode : now - game.Launched >= TutorialJoinLimit;
     }
 
-    /// <summary>The games <see cref="PlayerLeftGame"/> can end: a tutorial, or a custom game with one human.</summary>
+    /// <summary>The games <see cref="PlayerLeftGame"/> ends when nobody joins them: a tutorial, or a custom game with one human.</summary>
     private static bool IsSoloHumanGame(Lobby game) =>
         game.GameMode == GameMaps.TutorialMode || !game.IsMatchmade && game.Members.Count == 1;
 

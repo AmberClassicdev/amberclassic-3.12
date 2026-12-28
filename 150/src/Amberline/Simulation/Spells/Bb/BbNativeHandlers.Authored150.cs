@@ -9,7 +9,7 @@ namespace Amberline.Simulation.Spells.Bb;
 /// </summary>
 internal sealed partial class BbNativeHandlers
 {
-    private static readonly HashSet<string> Authored150Bound = new(StringComparer.Ordinal) { "BBGetAttacksPerSecond312", "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBSetSpellAmmo312", "BBSpellOffsetUnit312", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150" };
+    private static readonly HashSet<string> Authored150Bound = new(StringComparer.Ordinal) { "BBGetAttacksPerSecond312", "BBSetBuffCounter312", "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBSetSpellAmmo312", "BBSpellOffsetUnit312", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150" };
 
     private bool ExecuteAuthored150(BbCall call)
     {
@@ -38,6 +38,7 @@ internal sealed partial class BbNativeHandlers
             case "BBSpotSeenByTeam150": SpotSeenByTeam150(call); return true;
             case "BBEndChargeCast150": EndChargeCast150(call); return true;
             case "BBLeapAttack150": LeapAttack150(call); return true;
+            case "BBSetBuffCounter312": SetBuffCounter312(call); return true;
             case "BBSetSpellAmmo312": SetSpellAmmo312(call); return true;
             case "BBSpellOffsetUnit312": SpellOffsetUnit312(call); return true;
             default: return false;
@@ -64,6 +65,18 @@ internal sealed partial class BbNativeHandlers
         var aim = PositionOf(PositionOperand(call, "AimVar"));
         if (aim is null) return;
         Spells.Effects.SendEndChargeCast(owner, (int)Sum(call, "SlotNumber"), aim.Value);
+    }
+
+    /// <summary>
+    /// NOT RETAIL <c>BBSetBuffCounter312</c> (<c>TargetVar</c>, <c>BuffName</c>, <c>Counter</c>): the number the counter buff (<c>BUFF_AmmoStack</c>) of that
+    /// name shows on the unit (Adoration, Siphoning Strike, Phoenix Stance). Without it the icon shows the buff's stacks but one.
+    /// </summary>
+    private void SetBuffCounter312(BbCall call)
+    {
+        if (Unit(call, "TargetVar") is not { } unit || call.Value("BuffName") is not string name) return;
+        if (unit.Buffs.FirstOrDefault(buff => buff.HasName(name)) is not { } counter) return;
+        counter.Payload.Counter312 = (int)Sum(call, "Counter");
+        Spells.Effects.SendBuffCounter(unit, counter);
     }
 
     /// <summary>
@@ -290,6 +303,10 @@ internal sealed partial class BbNativeHandlers
     private static readonly HashSet<string> SmallMonsters312 =
         new(StringComparer.OrdinalIgnoreCase) { "YoungLizard", "wolf", "LesserWraith", "SmallGolem", "TT_NGolem2", "TT_NWolf2", "TT_NWraith2" };
 
+    /// <summary>The larger monsters of Twisted Treeline's camps (see <see cref="GetCreepSize312"/>).</summary>
+    private static readonly HashSet<string> TreelineLarge312 =
+        new(StringComparer.OrdinalIgnoreCase) { "TT_NGolem", "TT_NWolf", "TT_NWraith", "TT_Spiderboss" };
+
     /// <summary>
     /// <c>BBSetSpellsFree312</c>: while <c>State</c> stands, the champion spells of <c>TargetVar</c> cost nothing. NOT RETAIL. Riot shows Iceborn's free cast by the
     /// zero costs of the stat block alone, without the packet of <c>BBSetPARCostInc</c>.
@@ -331,7 +348,9 @@ internal sealed partial class BbNativeHandlers
             null => 0.0,
             { MinionType: MinionType.Siege or MinionType.Super } => 2.0,
             { MinionType: not null, Kind: EntityKind.Minion } => 1.0,
-            { Kind: EntityKind.Neutral or EntityKind.Monster } => SmallMonsters312.Contains(unit.Name) ? 1.0 : 2.0,
+            // By name: the helpers of spells (TestCube, Syndra's spheres) and the health relics are Monster or Neutral too.
+            _ when SmallMonsters312.Contains(unit.Name) => 1.0,
+            _ when LargeMonsters.Contains(unit.Name) || TreelineLarge312.Contains(unit.Name) => 2.0,
             _ => 0.0,
         });
     }

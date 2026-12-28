@@ -221,6 +221,27 @@ public static partial class P1NetworkChecks
             "a lost connection before the start is announced to nobody");
     }
 
+    /// <summary>The platform ends a custom game on quits only, so a lost connection must not read as one, and a return clears it.</summary>
+    [Check("session.quit-told-from-lost-connection")]
+    public static void QuitIsToldFromALostConnection()
+    {
+        var (runtime, session) = StartedThreeSeatMatch();
+        session.RunSchedulers();
+        TestAssert.True(session.Started);
+        var quitter = session.Participant(1)!.PlayerId;
+        MatchRuntimeNetwork.DetachSeat(runtime, 2);
+        TestAssert.Equal(0, session.ExitedPlayers.Count, "a lost connection is not a quit");
+        session.RecordExit(1);
+        MatchRuntimeNetwork.DetachSeat(runtime, 1);
+        TestAssert.Equal(new[] { quitter }, session.ExitedPlayers.ToArray(), "a quit outlives the detach");
+        var status = System.Text.Json.JsonSerializer.Deserialize<Amberline.Server.ManagedMatchStatus>(
+            System.Text.Json.JsonSerializer.Serialize(Amberline.Server.ServerRuntimeHost.StatusOf(session)))!;
+        TestAssert.Equal(new[] { (int)quitter }, status.Exited!, "the platform reads the quit in the status line");
+        TestAssert.False(status.Connected.Contains((int)quitter));
+        TestAssert.True(session.AuthenticateReconnect(7, session.BuildKeyCheck(quitter)) is not null);
+        TestAssert.Equal(0, session.ExitedPlayers.Count, "a player who came back has not quit");
+    }
+
     [Check("protocol.presence-notice-layouts")]
     public static void PresenceNoticesAreNineByteClientIdPackets()
     {

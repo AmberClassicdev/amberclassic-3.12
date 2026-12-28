@@ -4,6 +4,8 @@
 -- Patch notes V3.02: an attack on a ward does not use it. 3.12 replays: AsheCritChance (type 1, 25000 s) counts 4, 8, 12...; an attack only pauses the
 -- count; the ready buff goes with the attack that used it. BowMasterFocusDisplay is no longer added. The attack counts from its launch here.
 Patches = {
+  -- ArchersMark is hidden from the buff bar (3.12 replays, 1 of 1).
+  { Global = "UpdateSelfBuffActionsBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "ArchersMark" }, Count = 1, Set = { IsHiddenOnClient = true } },
   { Global = "CharOnActivateBuildingBlocks", Append = {
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AsheRunSpeed", BuffAddType = BUFF_REPLACE_EXISTING,
         StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars",

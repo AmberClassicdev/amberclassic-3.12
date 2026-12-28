@@ -1,7 +1,9 @@
 using Amberline.Core;
 using Amberline.Data;
 using Amberline.Network.Protocol;
+using Amberline.Network.Replication;
 using Amberline.Simulation;
+using Amberline.Core.Buffs;
 using static Amberline.Tests.BbM3;
 
 namespace Amberline.Tests;
@@ -723,5 +725,123 @@ public static class NewChampions312Checks
             quinn.Advance(0.1);
             HasBuff(quinn.Hero, "QuinnRtimeout", false);
         }
+    }
+
+    [Check("authored312.the-run-follows-the-speed")]
+    public static void RunClips()
+    {
+        foreach (var (champion, plain, fast, hasted) in new[]
+                 {
+                     ("Zed", 40.0, 45.0, "Run_Haste"), ("Aatrox", 40.0, 45.0, "Run_Haste"), ("Vi", 14.0, 25.0, "Run2"), ("Lucian", 44.0, 45.0, "Run_Haste"), ("Nami", 80.0, 120.0, "Run2"),
+                     ("Thresh", 34.0, 35.0, "Run_Haste"), ("Zac", 34.0, 35.0, "Run_Haste"), ("Quinn", 34.0, 35.0, "Run_Haste"), ("Lissandra", 44.0, 45.0, "Run_Haste"), ("Jinx", 44.0, 45.0, "Run_Fast"), ("MasterYi", 44.0, 45.0, "Run_Fast"),
+                 })
+        {
+            using var match = Arena(champion);
+            void Speed(double flat, BuffType type) =>
+                match.Runtime.Buffs.AddBuff(match.Hero, "TestSpeed", type, 1.0, match.Hero.NetId, new BuffPayload { MoveSpeedFlat = flat });
+            string? Clip() => match.Hero.ScriptAnimationOverrides.GetValueOrDefault("run");
+            Speed(plain, BuffType.Aura); match.Advance(0.6);
+            TestAssert.True(Clip() is null or "Run", $"{champion}: the plain run ({Clip()})");
+            match.Advance(1.0); Speed(fast, BuffType.Aura); match.Advance(0.6);
+            TestAssert.True(Clip() is "Run_Fast" or "Run2", $"{champion}: the fast run ({Clip()})");
+            match.Advance(1.0); Speed(200, BuffType.Haste); match.Advance(0.6);
+            TestAssert.Equal(hasted, Clip(), $"{champion}: with a haste");
+            match.Advance(1.0);
+            TestAssert.True(Clip() is null or "Run", $"{champion}: the plain run again ({Clip()})");
+        }
+    }
+
+    [Check("authored312.thresh-souls-come-from-champions-minions-and-monsters-alone")]
+    public static void ThreshSouls()
+    {
+        using var match = Arena("Thresh");
+        int Lying() => match.Runtime.World.Entities.Values.Count(unit => unit.Buffs.Any(buff => buff.Name == "ThreshPassiveSoulsDead"));
+        foreach (var helper in new[] { "TestCube", "SyndraSphere" })
+        {
+            var unit = new Entity(match.Runtime.World.Allocate(UnitType.Minion), EntityKind.Monster, UnitType.Minion, Team.Chaos, new Position2(7600, 7000))
+                { Name = helper, Health = 1, MaxHealth = 1, Created = true, Visible = true };
+            match.Runtime.World.Register(unit);
+            Slay(match, unit);
+            match.Advance(0.2);
+            TestAssert.Equal(0, Lying(), $"{helper} leaves no soul");
+        }
+        Slay(match, LaneMinion(match, new Position2(7600, 7000), type: MinionType.Siege));
+        match.Advance(0.2);
+        TestAssert.Equal(1, Lying(), "a siege minion always leaves one");
+        var soul = match.Runtime.World.Entities.Values.Single(unit => unit.Buffs.Any(buff => buff.Name == "ThreshPassiveSoulsDead"));
+        TestAssert.Equal(0.0, VisibilityRules.TerrainVisionRange(soul), "a soul gives no sight (Riot: mPercentBubbleRadiusMod -1)");
+        Slay(match, match.Foe);
+        match.Advance(0.2);
+        TestAssert.Equal(2, Lying(), "and so does a champion");
+    }
+
+    /// <summary>Riot's 3.12 replays: a dance, a taunt or a joke calls a shadow in front of a standing Zed, a laugh does not; one in 3 s, gone when he moves.</summary>
+    // 3.12 replays: the attack's spell is chosen by the distance and named before the attack leaves.
+    [Check("authored312.thresh-attacks-with-the-spell-of-the-distance")]
+    public static void ThreshAttacks()
+    {
+        using var match = Arena("Thresh", 7200);
+        foreach (var (at, spell) in new[] { (7200.0, "ThreshBasicAttack1S"), (7420.0, "ThreshBasicAttack1M"), (7520.0, "ThreshBasicAttack1L"), (7200.0, "ThreshBasicAttack1S") })
+        {
+            Bare(match.Foe, at);
+            match.Hero.AttackCooldown = 0;
+            Attack(match, match.Foe, 1.6);
+            TestAssert.Equal(ProtocolEncoding.HashString(spell), match.Log.Casts[^1].SpellHash, $"the attack at {at - 7000}");
+        }
+    }
+
+    // 3.12 replays: these four play their attacks in turn; every critical attack is in a slot from 73 on (68 is a fifth attack).
+    [Check("authored312.attacks-in-turn-and-critical-slots")]
+    public static void AttackSlotsOnTheWire()
+    {
+        foreach (var (champion, normal, critical) in new[]
+                 {
+                     ("Jinx", new[] { 64, 65, 66, 67, 68, 69, 64 }, new[] { 73, 74, 75, 76, 77, 78, 73 }), ("Lucian", [64, 65, 64], [73, 74, 73]),
+                     ("Zac", [64, 65, 64], [73, 73, 73]), ("Aatrox", [64, 65], [73, 73]),
+                 })
+        foreach (var crit in new[] { false, true })
+        {
+            using var match = Arena(champion, 7150);
+            var wire = Observe(match, Team.Order, match.Hero);
+            var units = new Amberline.Network.Protocol.Patch150Units();
+            Amberline.Network.Sessions.MatchRuntimeNetwork.Configure150(units, match.Runtime);
+            if (crit)
+                match.Runtime.Buffs.AddBuff(match.Hero, "TestCritChance", BuffType.Internal, 60.0, match.Hero.NetId, new BuffPayload { CritChance = 1.0 });
+            match.Runtime.HeroStats.Refresh(match.Hero);
+            var slots = new List<int>();
+            foreach (var _ in normal)
+            {
+                var from = wire.Packets.Count;
+                match.Hero.AttackCooldown = 0;
+                TestAssert.True(match.Runtime.Combat.QueueBasicAttack(match.Hero, match.Foe, new Amberline.Simulation.Combat.AttackRolls(crit ? 0.0 : 1.0, 1.0, 1.0)), "attack queued");
+                match.Advance(0.9);
+                match.Hero.AttackTarget = null;
+                var packet = wire.Packets.Skip(from).Select(item => Amberline.Network.Protocol.Patch312Wire.ToClient(item.Packet.Channel, item.Packet.Plaintext.Span, units)!).First(p => p is [0x0C or 0x1A, ..]);
+                slots.Add(packet[14]);
+            }
+            TestAssert.Equal(string.Join(" ", crit ? critical : normal), string.Join(" ", slots), $"{champion}{(crit ? " critical" : "")}");
+        }
+    }
+
+    [Check("authored312.zed-emotes-call-a-shadow")]
+    public static void ZedEmotes()
+    {
+        using var match = Arena("Zed");
+        Entity[] Shadows() => match.Runtime.World.Entities.Values.Where(unit => unit.Alive && unit.StatCharacterName == "ZedShadow").ToArray();
+        void Emote(ChampionEmote emote) { match.Runtime.Spells.RunEmote(match.Hero, emote); match.Advance(0.1); }
+        Emote(ChampionEmote.Laugh);
+        TestAssert.Equal(0, Shadows().Length, "a laugh calls none");
+        Emote(ChampionEmote.Taunt);
+        TestAssert.Equal("Taunt_KG", match.Hero.ScriptAnimationOverrides.GetValueOrDefault("taunt"), "the clip of the taunt");
+        var first = Shadows().Single();
+        match.Advance(1.0);
+        TestAssert.True(!match.Hero.ScriptAnimationOverrides.ContainsKey("taunt"), "the taunt has its own clip again");
+        Emote(ChampionEmote.Dance);
+        TestAssert.Equal(first.NetId, Shadows().Single().NetId, "none within 3 s of the last one");
+        match.Advance(2.0); Emote(ChampionEmote.Dance);
+        TestAssert.True(Shadows().Single().NetId != first.NetId, "the next one takes its place");
+        match.Hero.Position = new Position2(match.Hero.Position.X + 50, match.Hero.Position.Z);
+        match.Advance(0.4);
+        TestAssert.Equal(0, Shadows().Length, "it goes when he moves");
     }
 }

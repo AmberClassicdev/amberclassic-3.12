@@ -22,7 +22,6 @@ public static class ClientBundleDownloadChecks
         TestAssert.Equal(3_071_812_166L, source.Size, "the bundle's size");
         TestAssert.True(source.Sha256.Length == 64 && source.Sha256.All(char.IsAsciiHexDigit), "the bundle's SHA-256");
         TestAssert.True(source.Unpacked > source.Size, "what the bundle unpacks to");
-        TestAssert.Equal(0, LanguagePacks.Pins.Count, "no language pack of another version is offered");
     }
 
     /// <summary>
