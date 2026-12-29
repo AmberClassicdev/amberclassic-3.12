@@ -215,8 +215,8 @@ public static class LoadingPackets
         string version = LeagueProtocolConstants.VersionString,
         int mapId = GameMaps.Normal,
         // Batch 669: the mode string after the version; null is the map's own. The client stricmps it with "Tutorial" to load
-        // Data\LoadingScreen\TutorialModeSettings.ini, Battle Training's screen. Batch 674: the client is sent
-        // GameMaps.ClientModeOf, so the Basic Tutorial (map 3, TUTORIAL) gets CLASSIC and its own Map3 Mission.ini screen.
+        // Data\LoadingScreen\TutorialModeSettings.ini, the tutorials' screen (3.12 shows "Basic Tutorial" on
+        // Map12). The client is sent GameMaps.ClientModeOf.
         string? mode = null)
     {
         var roster = NormalizePlayers(players, LeagueProtocolConstants.DefaultPlayerId, "Player1", championName);

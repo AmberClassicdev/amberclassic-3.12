@@ -881,10 +881,11 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
     /// <summary>
     /// <c>BBGetNumberOfHeroesOnTeam</c>: the heroes of <c>Team</c> counted into <c>DestVar</c>. The turret characters are
     /// the callers (batch 159 step 2): <c>TurretBonusHealth</c> scales a turret's health by the enemy team's size and
-    /// <c>TurretChampionDelta</c> compares the two teams to pick its buff. <c>IncludeBots</c> and
-    /// <c>ConnectedFromStart</c> are read and accepted: this engine's roster is a list of seats that a bot drives or a
-    /// person does (both are real team members, as the flag says) and every roster hero was connected from the start —
-    /// the roster is fixed when the match opens and a reconnect reuses its own hero — so neither flag changes the count.
+    /// <c>TurretChampionDelta</c> compares the two teams to pick its buff. <c>IncludeBots</c> is read and accepted: a bot is a
+    /// real team member. <c>ConnectedFromStart = false</c> (ChampionChampionDelta) counts the players connected now: on three
+    /// 3.12 recordings the experience ramp of the smaller team starts at the first 10 s comparison after S2C_Exit (260, 98, 185
+    /// and 1204 s give 260.6, 100.5, 190.5 and 1210.7 s) and ends at the first one after the player's return
+    /// (registry entry at 173 s, ramp gone by 181 s, before Reconnect at 211 s). <c>true</c> (the turret health scripts) counts every seat.
     /// The one hero that is not a team member is the /dummy training champion, which the server adds and which stays out
     /// of it. DIAGNOSTICS: retail has no /dummy training champion (a debug addition), so it stays out of the count and a real team keeps its size. Reconstruction: the native is
     /// server-only; the client body is not in the build, and nothing but these two scripts passes either flag.
@@ -893,9 +894,10 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
     {
         var team = call.Value("Team") is double teamNumber ? (BbTeam)(int)teamNumber : BbTeam.TEAM_UNKNOWN;
         _ = Flag(call, "IncludeBots", true);
-        _ = Flag(call, "ConnectedFromStart", true);
+        var everySeat = Flag(call, "ConnectedFromStart", true);
         var count = Spells.World.Entities.Values.Count(unit => unit.UnitType == UnitType.Hero &&
-            (team == BbTeam.TEAM_UNKNOWN || TeamMapping.ToNative(unit.Team) == (double)team) && !unit.IsTrainingDummy);
+            (team == BbTeam.TEAM_UNKNOWN || TeamMapping.ToNative(unit.Team) == (double)team) && !unit.IsTrainingDummy &&
+            (everySeat || !unit.MatchStatistics.IsDisconnected));
         StoreOut(call, "Dest", (double)count);
     }
 
@@ -1147,7 +1149,8 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             return;
         }
         var bound = Unit(call, "BindObjectVar");
-        var targetObject = Fx150TargetPoint.HasNoTarget(effect) ? null : Unit(call, "TargetObjectVar");
+        var targetObject = Fx150TargetPoint.HasNoTarget(effect) || Fx312.HasNoTarget(effect) ? null : Unit(call, "TargetObjectVar") ??
+            (Fx312.TargetsItsUnit(effect) ? bound : null);
         // PosVar and TargetPosVar name a point or a unit, read as the client's shared position getter reads them (BbSpellHost.Ground) and as
         // SpawnPosition reads a spawn's PosVar. A unit names its own position: Gragas's barrel boom names the barrel (PosVar 'Attacker') and Vladimir's nova
         // the victim (PosVar 'Target'). Without PosVar the source falls back to the bind object, then the target object, then the owner; without TargetPosVar
@@ -1292,7 +1295,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
                 targetNetId: placemarker is null ? (targetObject?.NetId ?? 0) : (beam?.NetId ?? 0), bindNetId: placemarker is null ? (bound?.NetId ?? 0) : 0, direction: direction,
                 ownerPosition: placemarker is null ? targetObject?.Position : (beam ?? postTarget)?.Position,
                 alliedTeam: audience.Allied, enemyEffectName: audience.EnemyName, ownerHeroNetId: audience.OnlyHero,
-                boneName: call.Value("BoneName") as string, persistent: persistent,
+                boneName: Fx312.BoneOf(effect, call.Value("BoneName") as string), persistent: persistent,
                 livePositions: (placemarker is null || beam is not null || postTarget is not null) && faces && targetObject is not null && !oriented && persistent ? () => (PositionOf(sourceOperand) ?? (bound ?? targetObject)!.Position,
                     PositionOf(targetOperand) ?? targetObject!.Position) : null,
                 // 0x20 (EFFCREATE_SIMULATE_WHILE_OFF_SCREEN; 150 exe 0x9a03fc sets the emitter's render bit 2): Riot's 150 server set it on the
@@ -1301,7 +1304,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
                 // 0x40 (FollowsGroundTilt): the two 132 scripts that set it, Kog'Maw's Void Ooze and Nocturne's Duskbringer, went out with 0x60 on every
                 // create (162 and 898 in Riot's 1.0.0.150/151 replays), as did Jayce's landing (63).
                 flags: (ushort)(0x0020 | (Flag(call, "FollowsGroundTilt", false) ? 0x0040 : 0) | (faces ? 0x0080 : 0) | (oriented ? 0x0010 : 0) |
-                    (barePar ? 0x0100 : 0)), targetBoneName: call.Value("TargetBoneName") as string, unbound: fallback,
+                    (barePar ? 0x0100 : 0)), targetBoneName: Fx312.TargetBoneOf(effect, call.Value("TargetBoneName") as string), unbound: fallback,
                 fowTeam: EffectTeam(call, "FOWTeam", "FOWTeamOverrideVar") ?? placemarker?.Team,
                 fowRadius: call.Value("FOWVisibilityRadius") is double fowRadius ? fowRadius : 0.0) : 0u;
             Spells.Effects.EffectPackage = 0;

@@ -3,6 +3,8 @@
 -- the missile stopped 25 to 129 away), else the end of the range is. It deals the damage of Inner Flame, with Mantra's Effect1 +
 -- Coefficient2 of KarmaQ x ability power more, and leaves a circle of 250 that slows by 50 percent (tooltip) and erupts 1.5 s later
 -- (CharScriptKarma) for Mantra's Effect2 + Coefficient x ability power.
+-- The missile's own flash stands on its path, 25 before that unit's centre (Riot: 22 on average in 29), and the circle lies on the ground.
+LineMissileEndsShortOfHit312 = 25
 TargetExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "SoulflareHit", DestVarTable = "CharVars", SrcValue = 1 } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "FlamePoint", PositionVarTable = "CharVars" } },
@@ -16,7 +18,7 @@ SpellOnMissileEndBuildingBlocks = {
       PosVar = "MissileEndPosition", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing",
       SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10,
       SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
-  { Function = BBSetVarInTable, Params = { DestVar = "Middle", SrcVar = "MissileEndPosition" } },
+  { Function = BBGetGroundHeight, Params = { QueryPosVar = "MissileEndPosition", GroundPosVar = "Middle" } },
   { Function = BBIf, Params = { Src1Var = "SoulflareHit", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "SoulflareHit", DestVarTable = "CharVars", SrcValue = 0 } },
     { Function = BBSetVarInTable, Params = { DestVar = "Middle", SrcVar = "FlamePoint", SrcVarTable = "CharVars" } },

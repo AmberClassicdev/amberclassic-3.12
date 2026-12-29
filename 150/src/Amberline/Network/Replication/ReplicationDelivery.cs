@@ -400,6 +400,7 @@ public sealed partial class ReplicationDelivery : IReplicationIntentQueue
             }
         }
 
+        DropEndedBalls();
         RefreshLeeFollowDashes(active);
 
         var layers = _characterData.Values.OrderBy(model => model.Change).ToArray();
@@ -432,6 +433,9 @@ public sealed partial class ReplicationDelivery : IReplicationIntentQueue
         foreach (var (effect, createdAt) in _persistentEffects.Values)
         {
             if (effect.ShownSeconds is { } shown && SimulationTime() - createdAt >= shown) continue;
+            // A bound effect whose unit has left the world has nothing to be drawn on: a script that keeps no record of it (ShyvanaFireballMissileMinion's
+            // shyvana_flameBreath_reignite, one per minion hit) never removes it, and each step asked again who sees its point.
+            if (effect.BindNetId != 0 && World.Get(effect.BindNetId) is null) continue;
             var routed = OnWire(effect);
             foreach (var observer in active)
                 if (!observer.View.Effects.Contains(effect.EffectNetId))
@@ -567,6 +571,11 @@ public sealed partial class ReplicationDelivery : IReplicationIntentQueue
                     break;
                 if (IsOwnerClientOnly(packet.Packet) && !IsOwnerClient(observer, packet.Packet.Plaintext.Span))
                     break;
+                if (OwnSpellRank(packet.Packet, observer) is { } ownRank)
+                {
+                    Send(observer, ownRank);
+                    break;
+                }
                 if (CanRoute(packet.Packet, observer.View, routeVisible, packet.Global))
                 {
                     if (_buffPartners.TryGetValue(packet, out var buffPair) &&

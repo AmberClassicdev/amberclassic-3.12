@@ -140,6 +140,11 @@ public sealed class ForcedMoveState
     public double DashGravity { get; set; }
     public double DashFollowDistance { get; set; }
     public double DashFollowBackDistance { get; set; }
+    /// <summary>
+    /// The travel time a following dash was announced with, 0 for none. A dash that has one lasts that long and ends at its back distance from the
+    /// target, however the target moves (Death Mark in Riot's 3.11 and 3.12 replays: 0.35 s, 76 of 76).
+    /// </summary>
+    public double DashFollowTravelTime { get; set; }
     public bool Completed { get; set; }
     public bool Succeeded { get; set; }
 

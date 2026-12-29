@@ -16,18 +16,9 @@ internal sealed class TeamSightNow(WorldState world, IVisionEnvironment environm
     public Func<Entity, bool> Of(Team team, IReadOnlyList<VisionProvider> providers, Func<Position2, bool> revealsStealth) => unit =>
         unit.Team == team || VisibilityRules.RevealsEntity(world, team, environment, Near(providers, unit.Position), revealsStealth, unit);
 
-    // The full test, a building's too, drops a provider farther than its radius; a unit of margin keeps every provider it could keep.
     private List<VisionProvider> Near(IReadOnlyList<VisionProvider> providers, Position2 at)
     {
-        _near.Clear();
-        for (var index = 0; index < providers.Count; index++)
-        {
-            var provider = providers[index];
-            var dx = provider.Position.X - at.X;
-            var dz = provider.Position.Z - at.Z;
-            var reach = provider.Radius + 1.0;
-            if (dx * dx + dz * dz <= reach * reach) _near.Add(provider);
-        }
+        VisibilityRules.ProvidersInReach(providers, at, _near);
         return _near;
     }
 }

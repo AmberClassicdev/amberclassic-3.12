@@ -250,7 +250,7 @@ public static class MapEconomyChecks
     {
         // DeathTimes.inibin: 26 for every level, scaling keys 0 (off). ExpCurve.inibin: 1 (L2), 2 (L3), 792 (L4) ... 13717 (L18) on 1.0.0.132
         // (126: 880 and 13805).
-        // Mission.inibin ships no shares, so the Summoner's Rift shares stand (Reconstruction).
+        // Mission.inibin ships no shares: an even split (3.11 replays).
         var rules = MapProgressionRules.Load(GameDataPaths.Default.ForMap(8));
         for (var level = 1; level <= 18; level++)
             TestAssert.Near(26.0, rules.BaseDeathTime(level), 0.0, $"map 8 death time, level {level}");
@@ -265,14 +265,42 @@ public static class MapEconomyChecks
         TestAssert.Near(13717.0, rules.ExperienceThreshold(18), 0.0, "map 8 level-18 threshold");
         TestAssert.Near(1.0, rules.ExperienceToNextLevel(1), 0.0, "map 8's level-1 increment is 1 XP");
         TestAssert.Near(0.55, rules.ChampionKillExperienceBase(1), 1e-12, "map 8 champion-kill base is 55% of that increment");
-        TestAssert.Near(0.92, rules.SoloLaneUnitExperience, 0.0, "map 8 ships no Mission shares: the Summoner's Rift solo share stands");
+        TestAssert.Near(1.0, rules.SoloLaneUnitExperience, 0.0, "map 8 ships no Mission shares: a lone champion takes the whole reward");
+        for (var recipients = 2; recipients <= 5; recipients++)
+            TestAssert.Near(30.0 / recipients, rules.SharedUnitExperience(30.0, recipients), 1e-12, $"map 8 divides evenly between {recipients}");
+    }
+
+    /// <summary>A Crystal Scar wave unit (no barracks) pays the champions within ai_ExpRadius2 (1600), each an even share.</summary>
+    [Check("combat.progression.map-8-wave-xp-is-an-even-split-within-1600")]
+    public static void MapEightWaveExperienceIsAnEvenSplit()
+    {
+        var (combat, world, killer) = CreateMatch(GameMaps.CrystalScar);
+        Entity Ally(uint id, double x)
+        {
+            var ally = new Entity(id, EntityKind.Hero, UnitType.Hero, Team.Order, new Position2(x, 0.0)) { MaxHealth = 500.0, Health = 500.0 };
+            world.Register(ally);
+            return ally;
+        }
+        var near = Ally(3, 1599.0);
+        var far = Ally(4, 1601.0);
+        var unit = new Entity(5, EntityKind.Minion, UnitType.Minion, Team.Chaos, new Position2(0.0, 0.0))
+        {
+            MaxHealth = 10.0, Health = 10.0, ExperienceReward = 13.0,
+        };
+        world.Register(unit);
+        killer.Position = new Position2(0.0, 0.0);
+        var before = (killer.Experience, near.Experience, far.Experience);
+        TestAssert.True(combat.ApplyHit(killer.NetId, unit.NetId, 20.0, DamageType.True), "the killing hit lands");
+        TestAssert.Near(6.5, killer.Experience - before.Item1, 1e-9, "the killer's half of 13");
+        TestAssert.Near(6.5, near.Experience - before.Item2, 1e-9, "the half of an ally 1599 units away");
+        TestAssert.Near(0.0, far.Experience - before.Item3, 1e-9, "nothing at 1601 units");
     }
 
     /// <summary>
     /// Batch 688 ("Kills give way way too much XP on SR - check other modes too"), on the 1.0.0.150 rule: a recipient of a champion kill is owed
     /// the increment into the victim's next level times max(BaseExpMultiple + LevelDifferenceExpMultiple x (victim - recipient level),
     /// MinimumExpMultiple), the three values of the map's own ExpCurve.inibin [ExpGrantedOnDeath] (.55, .08, .15 on every 150 map but
-    /// Map10), and a shared kill splits 110% of each recipient's own amount. Each case is a fresh match on that map: a lone killer, then a
+    /// Map10), and a shared kill divides each recipient's own amount evenly. Each case is a fresh match on that map: a lone killer, then a
     /// killer with an ally inside 1600.
     /// </summary>
     [Check("combat.progression.champion-kill-xp-follows-the-level-delta-curve-on-every-map")]
@@ -295,11 +323,11 @@ public static class MapEconomyChecks
                 TestAssert.Near(expected, Kill(map, killerLevel, victimLevel).Killer, 1e-4,
                     $"map {map}: a lone level-{killerLevel} killer of a level-{victimLevel} champion");
             }
-            // Shared: each recipient's own amount, 110% of it split in two.
+            // Shared: half of each recipient's own amount.
             var shared = Kill(map, killerLevel: 6, victimLevel: 6, allyLevel: 9);
             var even = rules.ChampionKillExperienceBase(6);
-            TestAssert.Near(even * 1.1 / 2.0, shared.Killer, 1e-4, $"map {map}: the even-level killer's half of the 110% pool");
-            TestAssert.Near(even / 0.55 * Factor(-3) * 1.1 / 2.0, shared.Ally, 1e-4, $"map {map}: the level-9 ally's half on its own level difference");
+            TestAssert.Near(even / 2.0, shared.Killer, 1e-4, $"map {map}: the even-level killer's half");
+            TestAssert.Near(even / 0.55 * Factor(-3) / 2.0, shared.Ally, 1e-4, $"map {map}: the level-9 ally's half on its own level difference");
         }
     }
 

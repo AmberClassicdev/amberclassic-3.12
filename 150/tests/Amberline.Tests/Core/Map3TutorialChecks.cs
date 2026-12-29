@@ -24,7 +24,7 @@ public static class Map3TutorialChecks
             { Name = champion, ChampionName = champion, Health = 600, MaxHealth = 600 });
         var ashe = Hero("Ashe", Team.Order);
         var nunu = Hero("Nunu", Team.Order);
-        var yi = Hero("MasterYi", Team.Chaos);
+        var yi = Hero("Trundle", Team.Chaos);
         var buildings = new Dictionary<string, Entity>(StringComparer.Ordinal);
         foreach (var turret in layout.Turrets)
             buildings[turret.Name] = world.Register(new Entity(next++, EntityKind.Turret, UnitType.Turret, turret.Team, turret.Position) { Name = turret.Name });
@@ -81,7 +81,7 @@ public static class Map3TutorialChecks
         var teleport = blocks.First(block => block.Function == "BBTeleportToPosition");
         TestAssert.True(ReferenceEquals(ashe, teleport.Target), "the player is teleported");
         TestAssert.Near(780.75, ((BbTable)teleport.Pos!)["x"] is double x ? x : double.NaN, 1e-9, "to playerStartPoint");
-        TestAssert.True(blocks.Any(block => block.Function == "BBSpellBuffAdd" && ReferenceEquals(block.Target, yi)), "Master Yi (botID) is buffed");
+        TestAssert.True(blocks.Any(block => block.Function == "BBSpellBuffAdd" && ReferenceEquals(block.Target, yi)), "Trundle (botID) is buffed");
         TestAssert.True(blocks.Any(block => block.Function == "BBSpellBuffAdd" && ReferenceEquals(block.Target, nunu)), "Nunu (allyID) is buffed");
         TestAssert.True(calls.Any(call => call.Native == "ToggleFogOfWar"), "the fog is toggled");
         TestAssert.True(calls.Any(call => call.Native == "MoveCameraToPoint" && ReferenceEquals(call.Unit, ashe)), "the camera flies to the start");
@@ -125,6 +125,14 @@ public static class Map3TutorialChecks
         TestAssert.Equal((byte)1, audio[0x85], "callbackType at +0x85");
         TestAssert.Equal(9u, BinaryPrimitives.ReadUInt32LittleEndian(audio[0x86..]), "audioEventNetworkID at +0x86");
         TestAssert.Equal(9u, TutorialPackets.AudioEventFinishedId([0x05, 0, 0, 0, 0, 9, 0, 0, 0]), "C2S 0x05 carries the id at +5");
+
+        // 3.12's tip dialogue, as the client reads it (0xa7a710): title @5, text @0x85, image @0x105, command @0x185, tip id @0x186, 394 bytes.
+        var tip = Patch312Wire.ToClient(LeagueProtocolConstants.CombatChannel,
+            TutorialPackets.Tip(0x40000001, TutorialPackets.ActivateTipDialogue, 7, "title", "body", "image.dds").Plaintext.Span)!;
+        TestAssert.Equal(394, tip.Length, "S2C_HandleTipUpdate");
+        TestAssert.Equal("540100004074", Convert.ToHexString(tip.AsSpan(0, 6)), "opcode, the player's hero, the title");
+        TestAssert.True(tip[0x85] == 'b' && tip[0x105] == 'i' && tip[0x185] == 4 && tip[0x186] == 7, "the text, the image, the command and the id");
+        TestAssert.Equal(TutorialPackets.PopupClosedClientOpcode, Patch312Wire.FromClient(1, [0xCC, 0, 0, 0, 0])[0], "the dialogue's button answers 0xCC");
 
         // Batch 580: EventWelcome's CreateItem grants Cloth Armor and Chain Vest (proto 0.7 pc 0003-0010); EventTheObject highlights the Chaos
         // HQ (proto 0.8 pc 0004-0008) and EventInLoL removes it; EventMoveChampion locks the camera (proto 0.12 pc 0010-0012).
@@ -201,7 +209,7 @@ public static class Map3TutorialChecks
             var report = Amberline.Tools.Diagnostics.HeadlessMatch.Run(new Amberline.Tools.Diagnostics.HeadlessMatchOptions(563, Path.Combine(root, "map3"), 25.0,
                 Amberline.Tools.Diagnostics.HeadlessMatch.TutorialRoster)
             {
-                MapId = GameMaps.Tutorial,
+                MapId = GameMaps.Tutorial, GameMode = GameMaps.TutorialMode,
                 OnStep = runtime =>
                 {
                     level ??= runtime.Waves?.LevelScript;
@@ -232,7 +240,7 @@ public static class Map3TutorialChecks
             var steps = level.TutorialSteps.Select(step => step.Step).ToHashSet(StringComparer.Ordinal);
             foreach (var lesson in new[]
                      {
-                         "EventLevelUpGrats", "EventSummonerHealCongrats", "EventVolleyCast", "EventMoreDamage", "EventGold", "EventPowerEquipment", "EventHighAttackSpeed",
+                         "EventLevelUpGrats", "EventShowKeyboardTipDialog", "EventSummonedAnother", "EventSummonerHealCongrats", "EventVolleyCast", "EventGold", "EventPowerEquipment", "EventHighAttackSpeed",
                          // PostDeathBubble waits for the player's death (UnitKilled). With the 1.0.0.150 curve the player is level 5 by then
                          // and this seeded run does not lose her, so it is not required here; the script around it is the same in 132 and 150.
                          "EventOhNo", "EnemyMinionSetup", "EventMinionAttack", "EventTurnedTide", "EventTurretDeath", "EventLookOut",
@@ -272,7 +280,7 @@ public static class Map3TutorialChecks
             var report = Amberline.Tools.Diagnostics.HeadlessMatch.Run(new Amberline.Tools.Diagnostics.HeadlessMatchOptions(691, Path.Combine(root, "map3"), 25.0,
                 Amberline.Tools.Diagnostics.HeadlessMatch.TutorialRoster)
             {
-                MapId = GameMaps.Tutorial,
+                MapId = GameMaps.Tutorial, GameMode = GameMaps.TutorialMode,
                 // Ends once the wait has fired, or a minute after the prompt without it (stuck).
                 StopWhen = () => level?.TutorialStepRan("EventLevelUpGrats") == true || promptAt is double at && now > at + 60.0,
                 OnStep = runtime =>
@@ -344,7 +352,7 @@ public static class Map3TutorialChecks
             var report = Amberline.Tools.Diagnostics.HeadlessMatch.Run(new Amberline.Tools.Diagnostics.HeadlessMatchOptions(6911, Path.Combine(root, "map3"), 25.0,
                 Amberline.Tools.Diagnostics.HeadlessMatch.TutorialRoster)
             {
-                MapId = GameMaps.Tutorial,
+                MapId = GameMaps.Tutorial, GameMode = GameMaps.TutorialMode,
                 // Ends once the shop lesson's purchase has played, or two minutes after the last step (stuck).
                 StopWhen = () => level is { } script && (script.TutorialStepRan("EventPowerEquipment") ||
                                                          script.TutorialSteps.Count > 0 && now > script.TutorialSteps[^1].At + 120.0),
@@ -388,7 +396,7 @@ public static class Map3TutorialChecks
                 TestAssert.True(tries.GetValueOrDefault(what) > 0, $"the player tried a {what} while its lock held");
             TestAssert.Equal("", string.Join(", ", accepted), "nothing a held input lock covers is accepted");
             TestAssert.True(richest >= 2000.0, "the player could pay for the Thornmail while the shop was locked (the purchase was tried in earnest)");
-            foreach (var lesson in new[] { "EventLevelUpGrats", "EventSummonerHealCongrats", "EventPowerEquipment" })
+            foreach (var lesson in new[] { "EventLevelUpGrats", "EventShowKeyboardTipDialog", "EventSummonedAnother", "EventSummonerHealCongrats", "EventPowerEquipment" })
                 TestAssert.True(steps.Contains(lesson), $"the tutorial reaches {lesson} after its unlock");
             // The stand-in sends the shop's opening (0x60) as soon as EventGold waits for it; the shop lesson starts only after
             // EventSpendGold unlocks the shop (the stock client sends 0x60 only then).
@@ -425,7 +433,7 @@ public static class Map3TutorialChecks
             var report = Amberline.Tools.Diagnostics.HeadlessMatch.Run(new Amberline.Tools.Diagnostics.HeadlessMatchOptions(6912, Path.Combine(root, "map3"), 25.0,
                 Amberline.Tools.Diagnostics.HeadlessMatch.TutorialRoster)
             {
-                MapId = GameMaps.Tutorial,
+                MapId = GameMaps.Tutorial, GameMode = GameMaps.TutorialMode,
                 Reconnects = [new Amberline.Tools.Diagnostics.ReconnectPlan(0, 30.0)],
                 // Runs 3 s past EventLevelUpGrats, so the unlock EventSpendAbilityPoint toggled has reached the client.
                 StopWhen = () => level is { } script && (script.TutorialSteps.Any(entry => entry.Step == "EventLevelUpGrats" && now > entry.At + 3.0) ||
@@ -523,7 +531,7 @@ public static class Map3TutorialChecks
             var report = Amberline.Tools.Diagnostics.HeadlessMatch.Run(new Amberline.Tools.Diagnostics.HeadlessMatchOptions(664, Path.Combine(root, "map3"), 25.0,
                 Amberline.Tools.Diagnostics.HeadlessMatch.TutorialRoster)
             {
-                MapId = GameMaps.Tutorial,
+                MapId = GameMaps.Tutorial, GameMode = GameMaps.TutorialMode,
                 PacketSink = (peer, packet) =>
                 {
                     var bytes = packet.Plaintext.Span;
@@ -549,7 +557,7 @@ public static class Map3TutorialChecks
                     var world = runtime.World;
                     clock = world.Clock.Now();
                     ashe ??= world.Heroes().Single(hero => hero.ChampionName == "Ashe");
-                    yi ??= world.Heroes().Single(hero => hero.ChampionName == "MasterYi");
+                    yi ??= world.Heroes().Single(hero => hero.ChampionName == "Trundle");
                     turret ??= world.Entities.Values.Single(unit => unit.Name == "Turret_T2_L_01");
                     backTower ??= world.Entities.Values.Single(unit => unit.Name == "Turret_T1_C_07");
                     if (backTower.Alive) backLowest = Math.Min(backLowest, backTower.Health);
@@ -615,7 +623,7 @@ public static class Map3TutorialChecks
                 $"midway ({mid.X:0},{mid.Z:0}); Yi freed at ({yiFreed?.X:0},{yiFreed?.Z:0}); wave of {wave.Count} centred ({waveCentre.X:0},{waveCentre.Z:0}); Yi died {yiDiedAt:0.0}, back {yiBackAt:0.0} at ({yiBack?.X:0},{yiBack?.Z:0}) ordered {yiBackOrdered}"));
             // The turret runs the shipped tutorial character, whose CharOnPreDamage spares it from minions
             // (scripting.bb-unit-character-the-tutorial-turrets-hold-at-one-health-against-minions).
-            TestAssert.Equal("ChaosTurretTutorial", turretCharacter, "the Chaos turret is bound to its shipped tutorial character");
+            TestAssert.Equal("HA_AP_ChaosTurretTutorial", turretCharacter, "the Chaos turret is bound to its shipped tutorial character");
             // Batch 675 (owner decision 3 November 2026, "protect it"): the Chaos waves bring the player's own last tower down to one health at
             // most, as in retail (scripting.bb-unit-character-the-tutorial-order-back-tower-holds-at-one-health).
             Console.WriteLine(FormattableString.Invariant($"Order back tower: alive {backTower!.Alive}, lowest {backLowest:0.0} of {backTower.MaxHealth:0}"));

@@ -76,7 +76,9 @@ public sealed partial class ReplicationDelivery
     /// <summary>
     /// Follows the ball units a script spawned (<c>BBSpawnMinion</c> of <c>OriannaBall</c>, announced by <see cref="SetManagedBallProjection"/>):
     /// the projection takes the unit's position, owner, skin and no-render state (its <c>SetNoRender</c> status or the end-game latch), and
-    /// goes when the unit ends, which sends the observers that know it the leave. The ball does not move: a new Q is a new ball.
+    /// goes when the unit ends: every client that holds the ball gets its death (0xA7), as in the 3.12 replay with an Orianna (54bf8f8f: each ball
+    /// has one, about 0.25 s after its flash). A leave alone kept every ball of the match on the clients. The projection stays until the end of
+    /// that step, so no leave goes before the death. The ball does not move: a new Q is a new ball.
     /// </summary>
     private void RefreshManagedBallProjections()
     {
@@ -85,8 +87,10 @@ public sealed partial class ReplicationDelivery
         {
             if (World.Get(netId) is not { Alive: true } ball)
             {
-                Balls.RemoveAll(existing => existing.NetId == netId);
                 _managedBallIds.Remove(netId);
+                if (!Balls.Any(existing => existing.NetId == netId)) continue;
+                _endedBallIds.Add(netId);
+                Enqueue(new TemporaryCasterRetirementMessage(netId));
                 continue;
             }
             var previous = Balls.FirstOrDefault(existing => existing.NetId == netId);
@@ -96,6 +100,17 @@ public sealed partial class ReplicationDelivery
             UpsertBall(projection);
             if (projection.NoRender && !previous.NoRender) QueueBallNoRender(projection);
         }
+    }
+
+    private readonly HashSet<uint> _endedBallIds = new();
+
+    private void DropEndedBalls()
+    {
+        if (_endedBallIds.Count == 0) return;
+        Balls.RemoveAll(ball => _endedBallIds.Contains(ball.NetId));
+        foreach (var observer in _observers)
+            foreach (var netId in _endedBallIds) observer.View.BallStates.Remove(netId);
+        _endedBallIds.Clear();
     }
 
     private void UpsertBall(BallProjection projection)

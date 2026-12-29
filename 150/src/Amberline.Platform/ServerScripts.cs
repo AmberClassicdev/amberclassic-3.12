@@ -17,6 +17,6 @@ public static class ServerScripts
             ? $"Server scripts: {found}."
             : $"Server scripts: NOT FOUND beside {root} (projects/lol_game_client/releases/{GameDataPaths.ServerScriptsRelease}). " +
               "This installation lacks them: the older champions' spells, the items and the masteries have no code. Reinstall from the " +
-              "Amberline 150 client bundle.";
+              "Amberline 312 client bundle.";
     }
 }

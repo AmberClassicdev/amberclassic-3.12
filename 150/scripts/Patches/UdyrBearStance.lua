@@ -4,7 +4,10 @@
 -- The 132 script pushes and never pops. The 150 server's own blocks are not in the client: the id kept in CharVars is a choice.
 -- Bear Stance in 3.12: the speed lasts 2/2.25/2.5/2.75/3 seconds (Effect2, patch notes V3.5; 2.25 at rank 2 in a 3.12 replay); the stance is a buff of type 2 there.
 -- 3.11 (37f85301): Spirit Guard Udyr swings UdyrSpiritBearAttack (extra 5) when the attack will stun, 48 times, and UdyrBearAttack otherwise.
+-- The run of the stance is CharScriptUdyr's (2.25 to 2.5 s, not the whole buff), and his idle is never replaced (3.11 and 3.12 replays, 330 casts).
 Patches = {
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBOverrideAnimation", Where = { ToOverrideAnim = "Idle1" }, Count = 1, Blocks = {} },
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBOverrideAnimation", Where = { ToOverrideAnim = "Run" }, Count = 1, Blocks = {} },
   { Global = "OnBuffActivateBuildingBlocks", Function = "BBPushCharacterData", Where = { SkinName = "Udyr" }, Count = 1, Blocks = {
       { Function = BBPopCharacterData, Params = { TargetVar = "Owner", IDVar = "StanceLayer150", IDVarTable = "CharVars" } },
       { Function = "Matched" },

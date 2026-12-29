@@ -3749,9 +3749,9 @@ public static class CombatChecks
             posthumousSupport.Gold, 1e-9,
             "dead support receives assist gold");
         // Playtest B3 #12 (26 Sept 2026): 154 * 1.10 / 2 (was 140 * 1.261 / 2).
-        TestAssert.Near(84.7, posthumousSupport.Experience, 1e-9,
+        TestAssert.Near(77.0, posthumousSupport.Experience, 1e-9,
             "dead valid assist receives its earned shared champion XP");
-        TestAssert.Near(84.7, posthumousKiller.Experience, 1e-9,
+        TestAssert.Near(77.0, posthumousKiller.Experience, 1e-9,
             "the living killer shares champion XP with the dead assistant");
 
         var indirectWorld = new WorldState();
@@ -3853,9 +3853,9 @@ public static class CombatChecks
         sharedService.ApplyHit(sharedKiller.NetId, sharedVictim.NetId, 20.0,
             DamageType.True);
         // Playtest B3 #12: V1.0.0.113 shared kills add 10% (was 1.261).
-        TestAssert.Near(84.7, sharedKiller.Experience, 1e-9,
-            "shared champion XP uses the 1.10 pool");
-        TestAssert.Near(84.7, sharedNearby.Experience, 1e-9,
+        TestAssert.Near(77.0, sharedKiller.Experience, 1e-9,
+            "shared champion XP is divided evenly (3.12 replays)");
+        TestAssert.Near(77.0, sharedNearby.Experience, 1e-9,
             "living nearby ally receives shared champion XP");
 
         var levelWorld = new WorldState();
@@ -3889,13 +3889,11 @@ public static class CombatChecks
             adjustedWorld.Register(unit);
         adjustedService.ApplyHit(lowRecipient.NetId, adjustedVictim.NetId, 20.0,
             DamageType.True);
-        // 214.5 * 1.10 / 2 = 117.975 each before the level delta; the victim's level sets the base (V1.0.0.120). Batch 688: each share
-        // then takes V1.0.0.75's S curve on its own delta (batch 552 paid both the bare 117.975; before it the invented {1.1, 0.5}).
-        // 1.0.0.150: ExpCurve [ExpGrantedOnDeath] (ProgressionRules.KillExperience): the 2-to-3 increment (390) x the 1.10 pool / 2, times
-        // max(.55 + .08 x (2 - 1), .15) = .63 (132 line: V1.0.0.75's S curve on 117.975).
-        TestAssert.Near(390.0 * 1.10 / 2.0 * 0.63, lowRecipient.Experience, 1e-9,
+        // ExpCurve [ExpGrantedOnDeath] (ProgressionRules.KillExperience): half the 2-to-3 increment (390), times
+        // max(.55 + .08 x (2 - 1), .15) = .63 for the level-one killer.
+        TestAssert.Near(390.0 / 2.0 * 0.63, lowRecipient.Experience, 1e-9,
             "a level-one killer of a level-two champion takes .55 + .08 of the increment");
-        TestAssert.Near(390.0 * 1.10 / 2.0 * 0.15, highRecipient.Experience, 1e-9,
+        TestAssert.Near(390.0 / 2.0 * 0.15, highRecipient.Experience, 1e-9,
             "a level-eighteen ally sixteen levels above the victim takes the .15 floor (MinimumExpMultiple)");
 
         var deadKillerWorld = new WorldState();
@@ -3933,14 +3931,13 @@ public static class CombatChecks
         outsideRadius.Position = new Position2(1250.0001, 0.0);
         dead.Alive = false;
         var minion = new Entity(54, EntityKind.Minion, UnitType.Minion, Team.Chaos,
-            new(0, 0)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 100.0 };
+            new(0, 0)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 100.0, MinionLane = "C" };
         foreach (var unit in new[] { first, second, third, dead, outsideRadius, minion }) world.Register(unit);
         service.ApplyHit(first.NetId, minion.NetId, 20.0, DamageType.True);
-        // 132 LEVELS/Map1/Mission.inibin 0x286CC4F8 is 0.3867 (float32 0.38670000433921814; 126: 0.367). Batch 781: read as the decimal the
-        // file was written with, not rounded to three places (batch 779 pinned the rounded 0.387).
-        TestAssert.Near(38.67, first.Experience, 1e-9, "first shared XP (Mission.inibin three-way share 0.3867 in 132; 0.367 in 126)");
-        TestAssert.Near(38.67, second.Experience, 1e-9, "second shared XP (Mission.inibin three-way share 0.3867 in 132; 0.367 in 126)");
-        TestAssert.Near(38.67, third.Experience, 1e-9, "third shared XP (Mission.inibin three-way share 0.3867 in 132; 0.367 in 126)");
+        // LEVELS/Map1/Mission.inibin 0x286CC4F8 is 0.4 in 3.12.
+        TestAssert.Near(40.0, first.Experience, 1e-9, "first shared XP (Mission.inibin three-way share 0.4)");
+        TestAssert.Near(40.0, second.Experience, 1e-9, "second shared XP (Mission.inibin three-way share 0.4)");
+        TestAssert.Near(40.0, third.Experience, 1e-9, "third shared XP (Mission.inibin three-way share 0.4)");
         TestAssert.Near(0.0, dead.Experience, 1e-9, "dead hero does not share XP");
         TestAssert.Near(0.0, outsideRadius.Experience, 1e-9,
             "hero outside Map1 lane experience radius does not share XP");
@@ -3966,9 +3963,9 @@ public static class CombatChecks
         // alone pays a camp monster's reward (CombatService.NeutralExperienceRecipients). Batch 781: the 126 death-report split this check
         // ran by hand before the kill (LevelScriptHost.ShareNeutralExperience over 800) paid it a second time (155 for 55).
         neutralService.ApplyHit(orderHero.NetId, neutral.NetId, 20.0, DamageType.True);
-        TestAssert.Near(58.0, orderHero.Experience, 1e-9,
-            "neutral XP shares only across living heroes on the credited team (132 two-way share 0.58; 126: 0.55)");
-        TestAssert.Near(58.0, orderNear.Experience, 1e-9,
+        TestAssert.Near(50.0, orderHero.Experience, 1e-9,
+            "neutral XP is divided evenly between living heroes on the credited team");
+        TestAssert.Near(50.0, orderNear.Experience, 1e-9,
             "the credited team receives neutral XP inside the 400-unit radius");
         TestAssert.Near(0.0, chaosHero.Experience, 1e-9,
             "a nearby hero on the other team receives no neutral XP");
@@ -3997,8 +3994,8 @@ public static class CombatChecks
             1e-9, "pet credited neutral XP does not cross to the other team");
 
         // Playtest B3 #12 (26 Sept 2026): V1.0.0.104 gives a lone lane-unit
-        // recipient 92% of the base; two sharers split the pool (132 Mission.inibin
-        // 0x286CC4F7 0.58, 116%; 126: 0.55, 110%); a lone neutral kill keeps its full reward.
+        // recipient 92% of the base; two sharers split the pool (Mission.inibin
+        // 0x286CC4F7 0.6, 120%); a lone neutral kill keeps its full reward.
         var laneWorld = new WorldState();
         var laneService = new CombatService(laneWorld, new TestHooks(), new TestTransport(),
             new FixedRandomSource(0.5));
@@ -4008,9 +4005,9 @@ public static class CombatChecks
         pairFirst.Position = new Position2(5000.0, 5000.0);
         pairSecond.Position = new Position2(5000.0, 5000.0);
         var soloMelee = new Entity(66, EntityKind.Minion, UnitType.Minion, Team.Chaos,
-            new(0, 0)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 64.0 };
+            new(0, 0)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 64.0, MinionLane = "C" };
         var pairMelee = new Entity(67, EntityKind.Minion, UnitType.Minion, Team.Chaos,
-            new(5000, 5000)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 64.0 };
+            new(5000, 5000)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 64.0, MinionLane = "C" };
         var soloNeutral = new Entity(68, EntityKind.Neutral, UnitType.Monster, Team.Neutral,
             new(0, 0)) { Health = 10.0, MaxHealth = 10.0, ExperienceReward = 100.0 };
         foreach (var unit in new[] { soloHero, pairFirst, pairSecond, soloMelee, pairMelee, soloNeutral })
@@ -4019,8 +4016,8 @@ public static class CombatChecks
         TestAssert.Near(58.88, soloHero.Experience, 1e-9,
             "a lone melee-minion recipient receives 92% of 64 XP");
         laneService.ApplyHit(pairFirst.NetId, pairMelee.NetId, 20.0, DamageType.True);
-        TestAssert.Near(37.12, pairFirst.Experience, 1e-9, "two lane sharers split 116% of 64 XP (126: 110%, 35.2)");
-        TestAssert.Near(37.12, pairSecond.Experience, 1e-9, "the second lane sharer gets the same split");
+        TestAssert.Near(38.4, pairFirst.Experience, 1e-9, "two lane sharers split 120% of 64 XP");
+        TestAssert.Near(38.4, pairSecond.Experience, 1e-9, "the second lane sharer gets the same split");
         var soloBeforeNeutral = soloHero.Experience;
         // The lone neutral's kill pays its reward team (the killer's, Order): one recipient, so the full reward.
         laneService.ApplyHit(soloHero.NetId, soloNeutral.NetId, 20.0, DamageType.True);
@@ -4061,9 +4058,8 @@ public static class CombatChecks
         TestAssert.True(service.Kill(assistant), "earned assistant can die before reward");
         TestAssert.True(service.Kill(victim, killer.NetId));
 
-        // Playtest B3 #12 (26 Sept 2026): 154 * 1.10 / 3 (was 140 * 1.261 / 3
-        // = 58.8467).
-        const double earnedExperience = 56.46666666666667;
+        // An even third of 154 (3.12 replays).
+        const double earnedExperience = 154.0 / 3.0;
         TestAssert.Near(earnedExperience, killer.Experience, 1e-12,
             "dead credited killer retains champion XP");
         TestAssert.Near(earnedExperience, assistant.Experience, 1e-12,

@@ -13,7 +13,7 @@ public sealed partial class PlatformGames
     /// <para>
     /// The seats are the map 3 TutorialScript's: the player is the first Order hero (GetTutorialPlayer), Ashe, with Heal on D for its Heal
     /// lesson (Tutorial_Replenish's RegisterOnSpellAvatarCastCallback(0)); the ally and the enemy are found by name, Nunu on Order and
-    /// Master Yi on Chaos (OnTutorialInit, TutorialScript.txt proto 0.3 pc 0044-0053). Reconstruction: the player's second spell is a new
+    /// Trundle on Chaos (3.12, LEVELS/Map12 OnTutorialInit: GetChampionBySkinName("Trundle", TEAM_CHAOS); Master Yi before). Reconstruction: the player's second spell is a new
     /// account's (Ghost, PlatformAccounts), and the bots play at Basic, the difficulty the script's missing bot scripts are named after
     /// (MasterYi_Basic, Nunu_Basic). The game is not offered as a custom-game map (PlatformStoreCalendar.OpenMapIds).
     /// </para>
@@ -37,7 +37,7 @@ public sealed partial class PlatformGames
                 Joined = now, Champion = Champion("Ashe"), Locked = true,
                 Spell1 = AirGameDtos.SpellId("SummonerHeal"), Spell2 = AirGameDtos.SpellId("SummonerHaste"),
             });
-            foreach (var (name, team) in new[] { ("Nunu", Team.Order), ("MasterYi", Team.Chaos) })
+            foreach (var (name, team) in new[] { ("Nunu", Team.Order), ("Trundle", Team.Chaos) })
                 game.Bots.Add(new(Champion(name), team, basic, OfferedBotSeat(PlatformBots.Seat(Champion(name), team, basic, GameMaps.TutorialMode), GameMaps.Tutorial)));
             Launch(game);
             _lobbies.Add(game.Id, game);

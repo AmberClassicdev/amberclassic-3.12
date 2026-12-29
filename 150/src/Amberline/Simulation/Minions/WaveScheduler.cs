@@ -36,7 +36,6 @@ public sealed class WaveScheduler
     private readonly List<PendingMinionSpawn> _pending = new();
     private readonly Dictionary<Team, int> _teamBudget = new();
     private readonly Dictionary<(Team Team, string Lane), IReadOnlyList<Position2>> _routeCache = new();
-    private readonly Dictionary<(Team, string), (IReadOnlyList<Position2> Route, IReadOnlyList<int> At)> _stitchedRoutes = new();
     private readonly double _firstSpawnSeconds;
     private double _intervalSeconds;
     // No fixture override: each wave's own WaveSpawnRate sets the time to the next one (ScheduleWave).
@@ -186,45 +185,54 @@ public sealed class WaveScheduler
         // __NAV_C02, no Chaos one for __NAV_C016, the nodes beside their own markers; the enemy's own is the last one they make for).
         var skipsFirst = Data.GameData.Default.Paths.MapId == GameMaps.HowlingAbyss;
         if (skipsFirst) spine = [.. spine.Where((_, index) => index != (team == Team.Order ? 1 : spine.Count - 2))];
-        var routeKey = skipsFirst ? (team, lane) : (Team.Order, lane);
-        if (!_stitchedRoutes.TryGetValue(routeKey, out var stitched))
-        {
-            var builtRoute = new List<Position2> { spine[0] };
-            var builtAt = new List<int> { 0 };
-            for (var index = 1; index < spine.Count; index++)
-            {
-                // Batch 556, Reconstruction: a lane node the NPC pathing grid refuses is walked to the nearest pathing cell instead (Map4's
-                // __NAV_R015 lies 105 units from Turret_T2_R_01, inside its 140-unit footprint), the correction the Summoner's Rift port made
-                // by hand to three of its points (MapDefinitions' lane note). The spawns stay the barracks markers, as Summoner's Rift's L and
-                // R spawns are (its Order R spawn lies in the HQ stamp too). No Summoner's Rift node is refused, so its routes do not change.
-                var node = index < spine.Count - 1 ? _navigation.ProjectToPathingFloor(spine[index]) : spine[index];
-                var leg = _navigation.FindPath(builtRoute[^1], node).ToList();
-                if (leg.Count == 0) leg = [builtRoute[^1], node];
-                builtRoute.AddRange(leg.Skip(1));
-                builtAt.Add(builtRoute.Count - 1);
-            }
-            stitched = (builtRoute, builtAt);
-            _stitchedRoutes[routeKey] = stitched;
-        }
-        var route = stitched.Route;
-        var at = stitched.At;
-
-        IReadOnlyList<Position2> selected;
         var approach = MapDefinitions.LaneSpawnApproaches[lane];
-        if (team == Team.Order)
+        var nodes = team == Team.Order
+            ? spine.Take(spine.Count - approach.Tail).ToArray()
+            : spine.Skip(approach.Head).Reverse().ToArray();
+        var route = new List<Position2> { nodes[0] };
+        for (var index = 1; index < nodes.Length; index++)
         {
-            var end = at[at.Count - 1 - approach.Tail];
-            selected = route.Take(end + 1).ToArray();
+            // A lane node the pathing grid refuses is walked to the nearest pathing cell instead (3.12 replays: the same).
+            var node = _navigation.ProjectToPathingFloor(nodes[index]);
+            var leg = _navigation.FindPath(route[^1], node).ToList();
+            if (leg.Count == 0) leg = [route[^1], node];
+            AddLeg(route, leg, index < nodes.Length - 1 ? node : null);
         }
-        else
-        {
-            selected = route.Skip(at[approach.Head]).Reverse().ToArray();
-        }
+        IReadOnlyList<Position2> selected = route;
         selected = Geometry.ClientWaypoints(selected,
             new NavigationBounds(_navigation.MinX, _navigation.MaxX,
                 _navigation.MinZ, _navigation.MaxZ));
         _routeCache[(team, lane)] = selected;
         return selected;
+    }
+
+    /// <summary>How far from a lane node a minion already makes for the next one: 450, the median of 87 568 changes in six 3.12 replays (most 440 to 470).</summary>
+    private const double NodeReach = 450.0;
+
+    // The part of the leg walked before the next node is taken up; the whole leg for the last node (null).
+    private static void AddLeg(List<Position2> route, IReadOnlyList<Position2> leg, Position2? node)
+    {
+        for (var index = 1; index < leg.Count; index++)
+        {
+            var (from, to) = (leg[index - 1], leg[index]);
+            if (node is { } end)
+            {
+                var (dx, dz) = (to.X - from.X, to.Z - from.Z);
+                var (ex, ez) = (from.X - end.X, from.Z - end.Z);
+                var c = ex * ex + ez * ez - NodeReach * NodeReach;
+                if (c <= 0.0) return;
+                var a = dx * dx + dz * dz;
+                var b = 2.0 * (ex * dx + ez * dz);
+                var root = b * b - 4.0 * a * c;
+                var at = a > 0.0 && root >= 0.0 ? (-b - Math.Sqrt(root)) / (2.0 * a) : -1.0;
+                if (at is >= 0.0 and <= 1.0)
+                {
+                    if (at > 0.0) route.Add(new Position2(from.X + dx * at, from.Z + dz * at));
+                    return;
+                }
+            }
+            route.Add(to);
+        }
     }
 
     /// <summary>

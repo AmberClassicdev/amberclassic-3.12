@@ -6,6 +6,7 @@
 -- the wiki guesses 225).
 TargetExecuteBuildingBlocks = {
   { Function = BBDestroyMissile, Params = { MissileIDVar = "MissileNetworkID" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "JinxRocketHit", DestVarTable = "CharVars", SrcValue = 1 } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 3, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },

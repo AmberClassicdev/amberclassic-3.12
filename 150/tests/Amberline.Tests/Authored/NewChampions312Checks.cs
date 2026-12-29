@@ -89,6 +89,47 @@ public static class NewChampions312Checks
         }
     }
 
+    // Riot: every dash of Death Mark carries a travel time of 0.35 s (76 of 76), and leaves Zed about 170 from the target, one that runs included; from
+    // closer than that he backs off.
+    [Check("authored312.zed-death-mark-dash-ends-in-its-time-whatever-the-target-does")]
+    public static void ZedDash()
+    {
+        foreach (var (x, run) in new[] { (7060.0, true), (7060.0, false), (7180.0, true), (7180.0, false), (7280.0, true), (7600.0, true), (7600.0, false) })
+        {
+            using var match = Arena("Zed", x);
+            var wire = Observe(match, Team.Order, match.Hero);
+            var what = $"from {x - 7000:0} away, the target {(run ? "running" : "standing")}";
+            var start = match.Now;
+            TestAssert.True(match.Cast(3, match.Foe), $"{what}: R casts");
+            var seen = false;
+            var from = 0.0;
+            while (match.Now - start < 2)
+            {
+                // The target runs straight away from him at 400 units a second.
+                if (run) match.Foe.Position = new Position2(x + 400.0 * (match.Now - start), 7000);
+                match.Advance(1.0 / 30.0);
+                if (match.Hero.ForcedMove is { Completed: false })
+                {
+                    if (!seen) from = match.Now;
+                    seen = true;
+                }
+                else if (seen) break;
+            }
+            TestAssert.True(seen, $"{what}: he dashes");
+            TestAssert.True(match.Now - from <= 0.4, $"{what}: the dash took {match.Now - from:0.00} s");
+            TestAssert.Near(170, match.Foe.Position.X - match.Hero.Position.X, 30, $"{what}: the gap he ends at");
+            // The 0x68 of the internal layout: net id @15, speed data @19, its followed unit at +17 and its travel time at +29.
+            var dash = wire.Packets.Select(sent => sent.Packet.Plaintext.ToArray()).Single(p => p[0] == VisionPackets.DashOpcode &&
+                BitConverter.ToUInt32(p, 15) == match.Hero.NetId);
+            TestAssert.Equal(match.Foe.NetId, BitConverter.ToUInt32(dash, 19 + 17), $"{what}: the followed unit");
+            TestAssert.Near(0.35, BitConverter.ToSingle(dash, 19 + 29), 1e-6, $"{what}: the travel time sent");
+            // As the 3.12 client reads it (0x63): a one-byte entry header @11, net id @12, speed data @16.
+            var sent312 = Patch312Wire.ToClient(LeagueProtocolConstants.LowPriorityChannel, dash)!;
+            TestAssert.Equal(0x63, (int)sent312[0], $"{what}: the 3.12 packet");
+            TestAssert.Near(0.35, BitConverter.ToSingle(sent312, 16 + 29), 1e-6, $"{what}: its travel time");
+        }
+    }
+
     // Mission.inibin names the recall item by mode: 2005 (OdinRecall) in ODIN, 2007, which has no spell, in ARAM.
     [Check("authored312.recall-item-of-each-map", Serial = true)]
     public static void RecallItems()
@@ -582,6 +623,42 @@ public static class NewChampions312Checks
         finally { Amberline.Simulation.Spells.Bb.BbNativeHandlers.EffectCreateTap = null; }
         TestAssert.True(Amberline.Simulation.Spells.Bb.Fx312.HasPowerFlex("Thresh_Lantern_cas_red.troy"), "flag 0x100");
         TestAssert.False(Amberline.Simulation.Spells.Bb.Fx312.HasPowerFlex("Thresh_Lantern.troy"), "not on the others");
+    }
+
+    [Check("authored312.thresh-lantern-is-no-target-and-still-takes-an-ally")]
+    public static void ThreshLanternIsNoTarget()
+    {
+        using (var thresh = Arena("Thresh", 12000))
+        {
+            var turret = thresh.ChaosLaneTurret;
+            thresh.Hero.Position = turret.Position + new Position2(1100, 0);
+            thresh.Ally.Position = turret.Position + new Position2(3000, 0);
+            var minion = LaneMinion(thresh, turret.Position + new Position2(450, 100));
+            TestAssert.True(thresh.Cast(1, at: turret.Position + new Position2(400, 0)), "W casts");
+            TestAssert.True(Until(thresh, () => Standing(thresh, "ThreshLantern").Count == 1, 2) < 2, "the lantern lands");
+            var lantern = Standing(thresh, "ThreshLantern").Single();
+            TestAssert.True(Amberline.Simulation.Combat.CombatService.InRange(turret, lantern), "in the turret's reach");
+            for (var step = 0; step < 90; step++)
+            {
+                thresh.Advance(Step);
+                TestAssert.False(turret.AttackTarget == lantern.NetId, "the turret leaves it alone");
+                TestAssert.False(minion.AttackTarget == lantern.NetId, "so does a minion");
+            }
+            TestAssert.True(lantern.Alive, "it still stands");
+            TestAssert.False(thresh.Runtime.Combat.CanAttack(turret, lantern), "no attack may start on it");
+            TestAssert.False(thresh.Runtime.Combat.IsTargetable(lantern, thresh.Foe), "nor may an enemy champion take it");
+        }
+        using (var thresh = Arena("Thresh", 12000))
+        {
+            thresh.Ally.Position = new Position2(7900, 7000);
+            TestAssert.True(thresh.Cast(1, at: new Position2(7800, 7000)), "W casts");
+            thresh.Advance(1.0);
+            var lantern = Standing(thresh, "ThreshLantern").Single();
+            TestAssert.True(thresh.Runtime.Spells.BeginUseChannel(thresh.Ally, lantern, "LanternWAlly"), "an ally takes it");
+            thresh.Advance(1.0);
+            TestAssert.Equal(0, Standing(thresh, "ThreshLantern").Count, "the lantern is used");
+            TestAssert.True(Math.Abs(thresh.Ally.Position.X - thresh.Hero.Position.X) < 200, "and the ally is with Thresh");
+        }
     }
 
     [Check("authored312.sight-that-lasts-ends-with-its-buff")]

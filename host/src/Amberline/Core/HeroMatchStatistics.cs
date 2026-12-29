@@ -123,6 +123,9 @@ public sealed class HeroMatchStatistics
         _lifeStartedAt = now;
     }
 
+    /// <summary>The seat's player is away: from the lost connection to the accepted reconnect.</summary>
+    internal bool IsDisconnected => _disconnectedSince is not null;
+
     internal void RecordDisconnect(double now)
     {
         if (_disconnectedSince is not null) return;

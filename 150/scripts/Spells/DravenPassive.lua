@@ -19,6 +19,8 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "AdorationBest", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "ShownAxes", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RecallSounds", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "LeftOnly", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "WindDown", SrcValue = 0 } },
 }
 -- How his attacks leave, as in Riot's traffic (1.0.0.151 replays, four games, 1 511 plain attacks and 650 with an axe; Draven unchanged in 151):
 -- * Without an axe the attack is his plain one (BasicAttack packet, slot 0x40 right hand, 0x41 left hand, 0x44 critical). As it leaves,
@@ -29,7 +31,8 @@ OnBuffActivateBuildingBlocks = {
 --   the RiotZed 4.17 kit's reading (no 2012 source).
 -- * A plain attack that finds an axe in hand when it leaves (one caught during its windup) throws it: DravenAttackP_RQ from any slot (73).
 -- * The axe is spent as the attack leaves (0.07 to 0.23 s after the cast, its hit up to 0.55 s later), not at the hit.
--- * On a turret the attack stays the plain one and keeps the axe (80 attacks of 80).
+-- * On a turret the attack stays the plain one and keeps the axe (80 attacks of 80). As it leaves, the axes in hand start their 5.75 s again, on
+--   turrets, inhibitors and the Nexus alike (3.11 replays, every such attack of two games; no attack of this kind in the 3.12 replays).
 -- What a missed attack does with an axe was not seen: it keeps it here.
 BuffOnPreAttackBuildingBlocks = {
   { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Axes", TargetVar = "Owner", CasterVar = "Owner", BuffName = "DravenSpinningAttack" } },
@@ -39,8 +42,14 @@ BuffOnPreAttackBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_TURRET }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Axes", SrcValue = 0 } },
   } },
+  -- While the axe is on its way back his right hand is empty: a plain attack takes the left-hand clips (Riot, four games of 3.11 and 3.12: 438 of
+  -- 459 such attacks, none of the 514 others), until the next attack with the axe back.
+  { Function = BBSetVarInTable, Params = { DestVar = "LeftOnly", SrcValue = 0 } },
   { Function = BBIf, Params = { Src1Var = "Axes", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBRemoveOverrideAutoAttack, Params = { OwnerVar = "Owner", CancelAttack = false } },
+    { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Owner", BuffName = "DravenSpinningReturnCatch" }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "LeftOnly", SrcValue = 1 } },
+    } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "Axes", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
@@ -53,6 +62,17 @@ BuffOnPreAttackBuildingBlocks = {
     } },
     { Function = BBOverrideAutoAttack, Params = { OwnerVar = "Owner", SlotType = ExtraSlots, SpellSlot = 2, CriticalSpellSlot = 4, CancelAttack = false, AutoAttackSpellLevel = 1 } },
   } },
+  { Function = BBIf, Params = { Src1Var = "LeftOnly", Src2Var = "LeftOnly", Src2VarTable = "CharVars", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "LeftOnly", DestVarTable = "CharVars", SrcVar = "LeftOnly" } },
+    { Function = BBIf, Params = { Src1Var = "LeftOnly", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Attack1", OverrideAnim = "Attack2", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Crit", OverrideAnim = "Crit_Left", OwnerVar = "Owner" } },
+    } },
+    { Function = BBElse, Params = {}, SubBlocks = {
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Attack1", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Crit", OwnerVar = "Owner" } },
+    } },
+  } },
 }
 -- AttackSlot (NOT RETAIL, set by the server): the slot of the attack that leaves, 0 to 3 normal, 4 critical, 5 and 6 miss and dodge, -1 when it
 -- was cast with an axe. The right-hand axe leaves with Spell1_RWpn_off, looped and unblended (flags 0x81): one axe in hand, never with
@@ -61,9 +81,15 @@ BuffOnLaunchAttackBuildingBlocks = {
   { Function = BBGetBuffCountFromCaster, Params = { DestVar = "Axes", TargetVar = "Owner", CasterVar = "Owner", BuffName = "DravenSpinningAttack" } },
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_AI }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Axes", SrcValue = 0 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinning", ResetDuration = 5.75 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinningAttack", ResetDuration = 5.75 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinningLeft", ResetDuration = 5.75 } },
   } },
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_TURRET }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Axes", SrcValue = 0 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinning", ResetDuration = 5.75 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinningAttack", ResetDuration = 5.75 } },
+    { Function = BBSpellBuffRenew, Params = { TargetVar = "Owner", BuffName = "DravenSpinningLeft", ResetDuration = 5.75 } },
   } },
   { Function = BBIf, Params = { Src1Var = "AttackSlot", Value2 = 5, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Axes", SrcValue = 0 } },
@@ -110,6 +136,9 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Nothing", BuffName = "Recall" }, SubBlocks = {
       { Function = BBIf, Params = { Src1VarTable = "CharVars", Src1Var = "RecallSounds", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RecallSounds", SrcValue = 1 } },
+        -- His own recall: beam while it lasts, then Beam_Winddown in place of the idle for 2 s (3.11, skins 0 and 1; the third skin's file has no
+        -- Beam_Winddown).
+        { Function = BBPlayAnimation, Params = { AnimationName = "beam", ScaleTime = 0, TargetVar = "Owner", Loop = true, Blend = true, Lock = false } },
         { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "DravenSkin" } },
         { Function = BBIf, Params = { Src1Var = "DravenSkin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
           { Function = BBSpellEffectCreate, Params = { EffectName = "draven_recall_sound_reaper.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "RecallSound", EffectIDVarTable = "CharVars" } },
@@ -123,6 +152,24 @@ BuffOnUpdateActionsBuildingBlocks = {
       { Function = BBIf, Params = { Src1VarTable = "CharVars", Src1Var = "RecallSounds", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RecallSounds", SrcValue = 0 } },
         { Function = BBSpellEffectRemove, Params = { EffectIDVar = "RecallSound", EffectIDVarTable = "CharVars" } },
+        { Function = BBStopCurrentOverrideAnimation, Params = { AnimationName = "beam", TargetVar = "Owner", Blend = true } },
+        { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "DravenSkin" } },
+        { Function = BBIf, Params = { Src1Var = "DravenSkin", Value2 = 2, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+          { Function = BBIf, Params = { Src1VarTable = "CharVars", Src1Var = "ShownAxes", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OverrideAnim = "beam_winddown", OwnerVar = "Owner" } },
+            { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+            { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Value = 2, DestVar = "WindDown", DestVarTable = "CharVars", MathOp = MO_ADD } },
+          } },
+        } },
+      } },
+      { Function = BBElseIf, Params = { Src1VarTable = "CharVars", Src1Var = "WindDown", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+        { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+        { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "WindDown", Src2VarTable = "CharVars", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "WindDown", SrcValue = 0 } },
+          { Function = BBIf, Params = { Src1VarTable = "CharVars", Src1Var = "ShownAxes", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OwnerVar = "Owner" } },
+          } },
+        } },
       } },
     } },
   } },
@@ -162,14 +209,26 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIf, Params = { Src1Var = "Count", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
       { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Joke", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Laugh", OwnerVar = "Owner" } },
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Taunt", OwnerVar = "Owner" } },
     } },
     { Function = BBIf, Params = { Src1Var = "Count", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "run_Rarm_out", OwnerVar = "Owner" } },
       { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OverrideAnim = "idle1_Rarm_out", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OverrideAnim = "Raw_idle1", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Joke", OverrideAnim = "idle1_Rarm_out", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Laugh", OverrideAnim = "idle1_Rarm_out", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Taunt", OverrideAnim = "idle1_Rarm_out", OwnerVar = "Owner" } },
     } },
     { Function = BBIf, Params = { Src1Var = "Count", Value2 = 2, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "run_BothArms", OwnerVar = "Owner" } },
       { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OverrideAnim = "idle1_BothArms", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OverrideAnim = "Idle1", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Joke", OverrideAnim = "idle1_BothArms", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Laugh", OverrideAnim = "idle1_BothArms", OwnerVar = "Owner" } },
+      { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Taunt", OverrideAnim = "idle1_BothArms", OwnerVar = "Owner" } },
     } },
     { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "ShownAxes", SrcVar = "Count" } },
   } },

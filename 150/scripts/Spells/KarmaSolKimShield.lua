@@ -3,7 +3,8 @@
 -- target take Mantra's Effect4 + Coefficient2 x ability power, magic; allied champions within 700 get half that amount as a shield
 -- (tooltip; so did Riot's 4.17 server, where half the shield of Inspire does not fit) and every one, the target included, Effect5 percent
 -- speed (October 2013 wiki, which also gives both distances and says the target's shield is not larger). No replay of 3.11 or 3.12 has
--- Defiance: its two effects come from the client's own list, their places from the 4.17 server's.
+-- Defiance; its effects follow the three of a 3.13 replay (the notes of 3.9 to 4.4 change nothing for Karma): the wave stands where the target
+-- was, and a second one goes with Karma when she is the target or one of the shielded allies; a struck enemy's effect names no bone.
 TargetExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -23,6 +24,12 @@ TargetExecuteBuildingBlocks = {
       IsHiddenOnClient = false } },
   { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Owner", BuffName = "KarmaMantra" }, SubBlocks = {
     { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "KarmaMantra", ResetDuration = 0 } },
+    { Function = BBIf, Params = { Src1Var = "Target", Src2Var = "Owner", CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_soulshield_buf_mantra.troy", BindObjectVar = "Owner",
+          TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+          FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+          FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
+    } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Speed", Effect = 5, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },
     { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 0.01, DestVar = "Haste", DestVarTable = "NextBuffVars",
         MathOp = MO_MULTIPLY } },
@@ -43,33 +50,11 @@ TargetExecuteBuildingBlocks = {
         MathOp = MO_ADD } },
     { Function = BBMath, Params = { Src1Var = "Damage", Src1Value = 0, Src2Value = 0.5, DestVar = "Half", MathOp = MO_MULTIPLY } },
     { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "Middle" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_soulshield_buf_mantra.troy", BindObjectVar = "Nothing",
-        PosVar = "Middle", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
-        UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
-        SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
-    { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Middle", Range = 700,
-        Flags = "AffectFriends AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
-      { Function = BBIf, Params = { Src1Var = "Unit", Src2Var = "Target", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
-        { Function = BBSetVarInTable, Params = { DestVar = "Shield", DestVarTable = "NextBuffVars", SrcVar = "Half" } },
-        { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "KarmaSolKimShieldLocket",
-            BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
-            Duration = 0, DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
-            IsHiddenOnClient = false } },
-        { Function = BBGetSpellEffect, Params = { DestVar = "Speed", Effect = 5, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },
-        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 0.01, DestVar = "Haste",
-            DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },
-        { Function = BBGetSpellEffect, Params = { DestVar = "HasteTime", Effect = 2, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },
-        { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "KarmaQ",
-            BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Haste, MaxStack = 1, NumberOfStacks = 1,
-            Duration = 0, DurationVar = "HasteTime", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
-            IsHiddenOnClient = false } },
-      } },
-    } },
     { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Middle", Range = 600,
         Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
       { Function = BBBreakSpellShields, Params = { TargetVar = "Unit" } },
       { Function = BBSpellEffectCreate, Params = { EffectName = "karma_souldshiled_ult_unit_tar.troy", BindObjectVar = "Unit",
-          BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Unit", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+          TargetObjectVar = "Unit", Flags = 0, SpecificUnitOnlyVar = "Nothing",
           SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
           FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
       { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Unit", Damage = 0,
@@ -87,6 +72,34 @@ TargetExecuteBuildingBlocks = {
             SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
       } },
     } },
+    { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Middle", Range = 700,
+        Flags = "AffectFriends AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Unit", Src2Var = "Target", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+        { Function = BBSetVarInTable, Params = { DestVar = "Shield", DestVarTable = "NextBuffVars", SrcVar = "Half" } },
+        { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "KarmaSolKimShieldLocket",
+            BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
+            Duration = 0, DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
+            IsHiddenOnClient = false } },
+        { Function = BBIf, Params = { Src1Var = "Unit", Src2Var = "Owner", CompareOp = CO_EQUAL }, SubBlocks = {
+          { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_soulshield_buf_mantra.troy", BindObjectVar = "Owner",
+              TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+              FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+              FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
+        } },
+        { Function = BBGetSpellEffect, Params = { DestVar = "Speed", Effect = 5, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },
+        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 0.01, DestVar = "Haste",
+            DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },
+        { Function = BBGetSpellEffect, Params = { DestVar = "HasteTime", Effect = 2, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },
+        { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "KarmaQ",
+            BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Haste, MaxStack = 1, NumberOfStacks = 1,
+            Duration = 0, DurationVar = "HasteTime", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
+            IsHiddenOnClient = false } },
+      } },
+    } },
+    { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_soulshield_buf_mantra.troy", BindObjectVar = "Nothing",
+        PosVar = "Middle", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+        UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+        SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
     { Function = BBGetSpellEffect, Params = { DestVar = "Speed", Effect = 3, SpellName = "KarmaSolKimShield", LevelVar = "Level" } },

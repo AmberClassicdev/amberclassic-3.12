@@ -85,6 +85,18 @@ public static class TutorialPackets
     /// </summary>
     public const byte CloseShopOpcode = 0x0F;
 
+    /// <summary>
+    /// 3.12 S2C_HandleTipUpdate (394 bytes): the unit is the hero of the player who reads it, then two texts @5 and @0x85, an image @0x105 (128 bytes
+    /// each), the command u8 @0x185 and the tip id u32 @0x186. Six 3.11 replays (maps 8 and 12) carry it with the text first and the title second. The
+    /// 3.12.0.258 handler (0xa7a710, jump table 0x9a8ed4) belongs to the hero, so a packet that names no unit is dropped: seen in the real client.
+    /// Command 0 shows a tip, 1 removes it, 4 opens the dialogue, whose button (0x9e27a0) answers C2S_OnTipEvent (0x6C) and, in the tutorial,
+    /// C2S_OnTutorialPopupClosed (0xCC).
+    /// </summary>
+    public const ushort TipUpdate312 = 0x54;
+    public const byte ShowTip = 0;
+    public const byte RemoveTip = 1;
+    public const byte ActivateTipDialogue = 4;
+
     public const int TextBytes = 128;
     public const int AudioNameBytes = 64;
 
@@ -99,6 +111,23 @@ public static class TutorialPackets
         writer.Write(opcode);
         writer.Write(0u);
         ProtocolEncoding.WriteFixedAscii(writer, text, TextBytes, TextBytes - 1);
+        writer.Flush();
+        return Packet(ProtocolEncoding.Finish(stream));
+    }
+
+    public static PlaintextPacket Tip(uint heroNetId, byte command, uint tipId, string first = "", string second = "", string image = "")
+    {
+        using var writer = ProtocolEncoding.Writer(7 + 3 * TextBytes + 5, out var stream);
+        writer.Write(SpellPackets.Extended312Opcode);
+        writer.Write(heroNetId);
+        writer.Write(TipUpdate312);
+        foreach (var part in new[] { first, second, image })
+        {
+            ProtocolEncoding.RequireAsciiLength(part, TextBytes - 1, nameof(part));
+            ProtocolEncoding.WriteFixedAscii(writer, part, TextBytes, TextBytes - 1);
+        }
+        writer.Write(command);
+        writer.Write(tipId);
         writer.Flush();
         return Packet(ProtocolEncoding.Finish(stream));
     }

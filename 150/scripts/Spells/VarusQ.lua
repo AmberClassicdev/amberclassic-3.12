@@ -59,6 +59,10 @@ OnBuffActivateBuildingBlocks = {
   -- client only ever asks for Idle1.
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell1_Walk", OwnerVar = "Owner" } },
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OverrideAnim = "Spell1_Idle", OwnerVar = "Owner" } },
+  -- Riot: the three other idles too, for the whole charge (242 charges of 242, 3.11 and 3.12).
+  { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OverrideAnim = "Spell1_Idle", OwnerVar = "Owner" } },
+  { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle3", OverrideAnim = "Spell1_Idle", OwnerVar = "Owner" } },
+  { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle4", OverrideAnim = "Spell1_Idle", OwnerVar = "Owner" } },
 }
 BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
@@ -91,6 +95,9 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "VarusQLaunch" } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Channel2", EffectIDVarTable = "InstanceVars" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OwnerVar = "Owner" } },
+  { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OwnerVar = "Owner" } },
+  { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle3", OwnerVar = "Owner" } },
+  { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle4", OwnerVar = "Owner" } },
   -- The run is VarusRunSpeed's again: its next pass names the clip of his speed.
   { Function = BBSetVarInTable, Params = { DestVar = "RunAnim", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVar = "Released", SrcVar = "ChargeReleased", SrcVarTable = "CharVars" } },

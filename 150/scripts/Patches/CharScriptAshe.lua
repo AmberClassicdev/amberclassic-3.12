@@ -2,7 +2,8 @@
 -- Focus in 3.12 (patch notes V3.8, V3.10 and the 3.12 tooltip): 3 seconds after her last attack Ashe gains Focus every second, 4 to 8 by level, the first
 -- time with her critical strike chance (in percent) on top; at 100 the stacks turn into AsheCritChanceReady and her next attack is a critical strike.
 -- Patch notes V3.02: an attack on a ward does not use it. 3.12 replays: AsheCritChance (type 1, 25000 s) counts 4, 8, 12...; an attack only pauses the
--- count; the ready buff goes with the attack that used it. BowMasterFocusDisplay is no longer added. The attack counts from its launch here.
+-- count; the ready buff goes with the attack that used it (147 of 147), and an attack on a turret, an inhibitor or the nexus stops the count without using
+-- it (0 of 42). BowMasterFocusDisplay is no longer added. The attack counts from its launch here.
 Patches = {
   -- ArchersMark is hidden from the buff bar (3.12 replays, 1 of 1).
   { Global = "UpdateSelfBuffActionsBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "ArchersMark" }, Count = 1, Set = { IsHiddenOnClient = true } },
@@ -49,6 +50,12 @@ Patches = {
   { Global = "CharOnLaunchAttackBuildingBlocks", New = true, Value = {
     { Function = BBGetTime, Params = { DestVar = "LastAttackTime", DestVarTable = "CharVars" } },
     { Function = BBGetUnitSkinName, Params = { TargetVar = "Target", DestVar = "TargetSkin" } },
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_TURRET }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "TargetSkin", SrcValue = "SightWard" } },
+    } },
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_AI }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "TargetSkin", SrcValue = "SightWard" } },
+    } },
     { Function = BBIf, Params = { Src1Var = "TargetSkin", Value2 = "SightWard", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "TargetSkin", Value2 = "VisionWard", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
       { Function = BBSpellBuffClear, Params = { TargetVar = "Owner", BuffName = "AsheCritChanceReady" } },

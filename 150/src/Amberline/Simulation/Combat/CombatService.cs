@@ -19,6 +19,14 @@ public sealed partial class CombatService : IEndOfGameEngine
     // 1250 units. Champion-kill XP keeps its separate 1600-unit candidate
     // radius because the shipped client exposes that input independently.
     public const double ExperienceShareRadius = 1250.0;
+
+    /// <summary>
+    /// The range a dead lane unit's experience is shared over: the level script's EXP_GIVEN_RADIUS for a barracks minion (Riot's 3.12
+    /// replays cut at 1250), ai_ExpRadius2 for a unit no barracks made, which on The Crystal Scar is the whole wave (3.11 replays: 72
+    /// champions paid between 1500 and 1600 units, none between 1600 and 1700).
+    /// </summary>
+    internal static double UnitExperienceRadiusOf(Entity unit) =>
+        unit.MinionLane is null ? ChampionExperienceShareRadius : ExperienceShareRadius;
     // Map1 Constants.var ai_ExpRadius2 ("Radius for Experience sharing").
     public static readonly double ChampionExperienceShareRadius = Map1Constant("ai_ExpRadius2");
     // Batch 771 (V1.0.0.130): the 1.0.0.132 monster experience range, 400 (the scripts' HERO_EXP_RADIUS 800 is no longer used on
@@ -1005,7 +1013,7 @@ public sealed partial class CombatService : IEndOfGameEngine
                 var recipient = championExperienceRecipients[index];
                 // Batch 688: each recipient's share is cut from its own pool, on its own level difference to the victim (batch 552 paid
                 // every recipient the bare share, so a fed champion took the full reward for kills far below its level).
-                var experience = ProgressionRules.SharedChampionKillExperience(
+                var experience = ProgressionRules.EvenExperienceShare(
                     _progression.ChampionKillExperience(championExperienceVictimLevel, championExperienceRecipientLevels[index]),
                     championExperienceRecipients.Length);
                 var earnedCredit = recipient.NetId == killer?.NetId ||
@@ -1080,20 +1088,21 @@ public sealed partial class CombatService : IEndOfGameEngine
             var neutralRewardTeam = unit.Kind == EntityKind.Neutral
                 ? killer?.Team ?? _world.Get(killerNetId)?.Team
                 : null;
+            var unitRadius = UnitExperienceRadiusOf(unit);
             var experienceRecipients = unit.Kind switch
             {
                 EntityKind.Minion => _world.Heroes()
                     .Where(hero => hero.Alive && WorldState.IsEnemy(hero, unit) &&
-                        DistanceSquared(hero.Position, unit.Position) <= ExperienceShareRadius * ExperienceShareRadius)
+                        DistanceSquared(hero.Position, unit.Position) <= unitRadius * unitRadius)
                     .ToArray(),
                 EntityKind.Neutral => NeutralExperienceRecipients(unit, killer, neutralRewardTeam),
                 _ => Array.Empty<Entity>(),
             };
-            // A single lane-unit recipient gets 92% (V1.0.0.104); neutral
-            // monsters keep their full solo reward.
-            var sharedExperience = _progression.SharedUnitExperience(
-                unit.ExperienceReward, experienceRecipients.Length,
-                unit.Kind == EntityKind.Neutral ? 1.0 : _progression.SoloLaneUnitExperience);
+            // A lane unit pays the map's Mission.inibin shares (a single recipient gets 92%, V1.0.0.104); a camp monster's
+            // reward is divided evenly.
+            var sharedExperience = unit.Kind == EntityKind.Neutral
+                ? ProgressionRules.EvenExperienceShare(unit.ExperienceReward, experienceRecipients.Length)
+                : _progression.SharedUnitExperience(unit.ExperienceReward, experienceRecipients.Length, _progression.SoloLaneUnitExperience);
             // Batch 500 (Reconstruction, BBRedirectGold): a killer whose gold is redirected (Promote's super minion) pays its last hit to the redirect
             // target, whoever the hit credit names. Without a redirect this is the killer, as before.
             var goldRecipient = _world.Get(killerNetId)?.GoldRedirectTarget ?? killer;

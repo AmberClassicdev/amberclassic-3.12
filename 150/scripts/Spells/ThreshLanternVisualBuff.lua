@@ -1,7 +1,9 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Dark Passage's lantern. An ally who clicks it (LanternWAlly, the lantern's
 -- HeroUseSpell) is pulled to Thresh at 2200, who must be within 2200 (Riot, 6 pulls); Thresh can take it back the same way. It goes back to
 -- him when he is more than 1500 from it (wiki). His enemies also see Thresh_Lantern_cas_red on it as long as it stands (Riot, 11 of 11 in
--- the 3.11 game recorded by an enemy of Thresh); what his own team sees there is in no recording, so it is left out.
+-- the 3.11 game recorded by an enemy of Thresh); what his own team sees there is in no recording, so it is left out. No unit can target it
+-- while it stands (Riot, 3.12: 42 of 42 lanterns replicate mIsTargetable 0 and flags 0x1800000, then 1 as they go); taking it is a use,
+-- which that does not stop.
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Attacker", DestVar = "TeamID" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "Thresh_Lantern.troy", BindObjectVar = "Owner",
@@ -25,6 +27,7 @@ OnBuffActivateBuildingBlocks = {
       FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false,
       SpecificTeamOnlyOverrideVar = "Foe" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
 }
 BuffOnUpdateActionsBuildingBlocks = {
   { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
@@ -121,6 +124,7 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx4", EffectIDVarTable = "InstanceVars" } },
   { Function = BBPlayAnimation, Params = { AnimationName = "Lantern_Null", ScaleTime = 0.01, TargetVar = "Attacker", Loop = false,
       Blend = true, Lock = false, Riot150Standup = true } },
+  { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetTargetable } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },
   { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Owner", Damage = 1000000,
       DamageType = TRUE_DAMAGE, SourceDamageType = DAMAGESOURCE_INTERNALRAW, PercentOfAttack = 1, SpellDamageRatio = 0,

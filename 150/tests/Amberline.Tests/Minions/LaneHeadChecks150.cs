@@ -38,8 +38,6 @@ public static class LaneHeadChecks150
             var enemy = runtime.Session.Participants[0].Hero!;
             enemy.Health = enemy.MaxHealth = 1000000.0;
             for (var i = 0; i < 90; i++) runtime.Tick(step);
-            var head = minion.Waypoints.FindIndex(point => Math.Abs(point.X - 11084.0) < 1.0 && Math.Abs(point.Z - 9583.0) < 1.0);
-            TestAssert.True(head >= 0, "the lane passes the point at the turret's foot");
             var laneEnd = minion.Waypoints[^1];
 
             // Where the minion of the bot match lost its target: a fight there, then the enemy leaves.
@@ -50,9 +48,11 @@ public static class LaneHeadChecks150
             TestAssert.True(minion.AttackTarget is not null, "the minion fights the enemy champion");
             enemy.Position = new Position2(1000.0, 7000.0);
             minion.Position = foot;
-            head = minion.LaneWaypoints.FindIndex(point => Math.Abs(point.X - 11084.0) < 1.0 && Math.Abs(point.Z - 9583.0) < 1.0);
-            TestAssert.True(head >= 0, "the saved lane still holds that point");
-            minion.LaneWaypoints = minion.LaneWaypoints.Skip(head).ToList();
+            // The point at the turret's foot was in the lane until its nodes came from the scene; it stays the unreachable head of this check.
+            double Off(Position2 point) => Math.Pow(point.X - foot.X, 2) + Math.Pow(point.Z - foot.Z, 2);
+            var ahead = minion.LaneWaypoints.SkipWhile(point => point != minion.LaneWaypoints.MinBy(Off)).Skip(1).ToList();
+            TestAssert.True(ahead.Count > 0, "the lane goes on past the turret");
+            minion.LaneWaypoints = [new Position2(11084.0, 9583.0), .. ahead];
             for (var i = 0; i < 120; i++) runtime.Tick(step);
 
             var walked = Math.Sqrt(Math.Pow(minion.Position.X - foot.X, 2) + Math.Pow(minion.Position.Z - foot.Z, 2));

@@ -301,12 +301,13 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
     // spells of the LoLReplay replays (AhriFoxFireMissile 1038 packets, DianaOrbsMissile 1506, DianaArcThrow and its Inner/Outer arcs
     // 3166), while the 353 missile and line-missile spells (CastType 1 and 3) carry the record's MissileSpeed. Ours wrote the length of
     // the launch velocity (300, 390, 1680).
-    private bool IsCircleMissile(SpellCastInfo info)
+    // 3.12 sends the record's MissileSpeed there (3.11 and 3.12 replays: AhriFoxFireMissile 900, DianaOrbsMissile 900, DianaArcThrow* 5000).
+    private float WireSpeed(SpellCastInfo info, float speed)
     {
         _spellNamesByHash ??= SpellNamesByHash();
-        if (!_spellNamesByHash.TryGetValue(info.SpellHash, out var name)) return false;
-        try { return Bb.BbChampionModule.CastType(_data.Spell(name)) == 4; }
-        catch (InibinException) { return false; }
+        if (!_spellNamesByHash.TryGetValue(info.SpellHash, out var name)) return speed;
+        try { return _data.Spell(name) is { } spell && Bb.BbChampionModule.CastType(spell) == 4 ? Float(spell.MissileSpeed) : speed; }
+        catch (InibinException) { return speed; }
     }
 
     private Dictionary<uint, string> SpellNamesByHash()
@@ -323,7 +324,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         info = WithSpellNetId150(info);
         info = WithDesignerTimes150(info);
         var speed = Math.Sqrt(velocity.X * velocity.X + velocity.Y * velocity.Y + velocity.Z * velocity.Z);
-        var wireSpeed = IsCircleMissile(info) ? 0f : Float(speed);
+        var wireSpeed = WireSpeed(info, Float(speed));
         var wireCasterPosition = casterPosition ?? position;
         if (_queue is IReplicationIntentQueue typed)
         {
@@ -348,7 +349,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         {
             typed.EnqueueMissile(new MissileReplicationMessage(
                 caster.NetId, position, casterPosition, direction, velocity,
-                startPoint, endPoint, unitPosition, IsCircleMissile(info) ? 0f : speed, lifePercentage, 0, info,
+                startPoint, endPoint, unitPosition, WireSpeed(info, speed), lifePercentage, 0, info,
                 RefreshOnly: true));
         }
     }
@@ -530,7 +531,8 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
 
     public void SendDash(Entity unit, Position2 start, Position2 destination,
         double speed, double gravity, long syncId, uint followNetId = 0,
-        double followDistance = 0.0, double followBackDistance = 0.0, bool keepFacing = false, double pathLead = 0.0)
+        double followDistance = 0.0, double followBackDistance = 0.0, bool keepFacing = false, double pathLead = 0.0,
+        double followTravelTime = 0.0)
     {
         if (unit.ForcedMove is { Completed: false } move &&
             (move.Destination == destination ||
@@ -545,7 +547,8 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         }
         Enqueue(VisionPackets.Dash(unit.NetId, start, destination, checked((float)speed),
             _bounds, checked((uint)syncId), followNetId, checked((float)followDistance),
-            checked((float)gravity), checked((float)followBackDistance), keepFacing, pathLead));
+            checked((float)gravity), checked((float)followBackDistance), keepFacing, pathLead,
+            checked((float)followTravelTime)));
     }
 
     public void SendPushCharacterData(Entity unit, uint changeId, string skinName, bool useSpells = false, int? skinId = null) =>

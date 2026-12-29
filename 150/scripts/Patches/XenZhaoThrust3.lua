@@ -5,7 +5,17 @@
 -- fixed "bonus damage critically striking"), and takes 1 second off Battle Cry, Audacious Charge and Crescent Sweep.
 -- 3.12: the third strike is a Knockup (144 adds, replays of 3.11 and 3.12).
 -- 3.12 effects, from the replays of 3.11: skin 5 has xenziou_wind_chainattack03 on the unit in place of the plain burst.
+-- 3.11 server: no Knockup on a turret (5 third strikes).
 Patches = {
+  { Global = "TargetExecuteBuildingBlocks", Function = "BBIf", Where = { Src1Var = "HitResult", Value2 = HIT_Dodge }, Count = 1, Before = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Struct312", SrcValue = 0 } },
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_TURRET }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "Struct312", SrcValue = 1 } },
+    } },
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_AI }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "Struct312", SrcValue = 1 } },
+    } },
+  } },
   { Global = "TargetExecuteBuildingBlocks", Function = "BBApplyDamage", Where = { DamageVar = "Combo1Damage" },
     Before = {
       { Function = BBMath, Params = { Src1Var = "AttackDmg", Src1Value = 0, Src2Value = 0.2, DestVar = "ComboRatioDamage", MathOp = MO_MULTIPLY } },
@@ -32,5 +42,8 @@ Patches = {
   { Global = "TargetExecuteBuildingBlocks", Append = {
     { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "Skin312" } },
     { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "xenziou_wind_chainattack03.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Target", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+  } },
+  { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "XenZhaoKnockup" }, Count = 1, Blocks = {
+    { Function = BBIf, Params = { Src1Var = "Struct312", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = { { Function = "Matched" } } },
   } },
 }

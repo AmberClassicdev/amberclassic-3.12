@@ -27,6 +27,13 @@ CharOnHitUnitBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "HitResult", Value2 = HIT_Dodge, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 0 } },
   } },
+  -- An attack on a turret, an inhibitor or the nexus gives no Frost Armor (1 of 45 in 3.11 to 3.13, 218 of 244 on the rest).
+  { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_AI }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 0 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_TURRET }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 0 } },
+  } },
   { Function = BBIf, Params = { Src1Var = "Lands", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
     { Function = BBMath, Params = { Src1Var = "FrostArmorEnd", Src1VarTable = "CharVars", Src1Value = 0, Src2Var = "Now", Src2Value = 0,

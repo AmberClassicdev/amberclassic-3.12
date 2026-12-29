@@ -217,7 +217,7 @@ public static class Air312Checks
     }
 
     /// <summary>A custom game's name changes nothing: "[bots]" seats no bot and "[hard]" no harder one; a bot added by hand plays the
-    /// client's spells for the game's mode.</summary>
+    /// client's spells for the game's mode, at the level chosen for it.</summary>
     [Check("server.air312-game-names-and-bot-seats")]
     public static void GameNamesAndBotSeats() => BotSeatsAsync().GetAwaiter().GetResult();
 
@@ -236,17 +236,19 @@ public static class Air312Checks
                 var owner = accounts.RegisterPublic("names" + map, "testing-password", "Names " + map);
                 var mode = Amberline.Core.GameMaps.ModeOf(map);
                 var id = Convert.ToInt32(((AsObject)games.Create(owner, $"Map {map} [bots] [hard]", "", map, size, AirGameDtos.BlindPickConfigId, mode, "NONE"))["id"]);
-                games.AddBot(owner.Id, 1, Amberline.Core.Team.Chaos, 0);
+                foreach (var (champion, level, team) in new[] { (1, 0, Amberline.Core.Team.Chaos), (63, 1, Amberline.Core.Team.Chaos), (22, 2, Amberline.Core.Team.Order) })
+                    games.AddBot(owner.Id, champion, team, level);
                 games.Start(owner.Id, id, (long)(double)((AsObject)games.Get(owner.Id, id))["optimisticLock"]);
                 var game = (AsObject)games.Get(owner.Id, id);
-                TestAssert.Equal((1, 1), (((ArrayCollection)game["teamOne"]).Count, ((ArrayCollection)game["teamTwo"]).Count), $"map {map}: the name seats no bot");
-                games.Pick(owner.Id, 22);
+                TestAssert.Equal((2, 2), (((ArrayCollection)game["teamOne"]).Count, ((ArrayCollection)game["teamTwo"]).Count), $"map {map}: the name seats no bot");
+                games.Pick(owner.Id, 86);
                 games.LockIn(owner.Id);
                 var before = Directory.Exists(folder) ? Directory.GetDirectories(folder) : [];
                 clock.Now = clock.Now.AddMinutes(2);
                 games.Tick();
-                var bot = Amberline.Server.MatchRoster.Read(Path.Combine(Directory.GetDirectories(folder).Except(before).Single(), "roster.json")).Single(seat => seat.IsBot);
-                TestAssert.Equal("normal", bot.BotProfile, $"map {map}: the name sets no profile");
+                var bots = Amberline.Server.MatchRoster.Read(Path.Combine(Directory.GetDirectories(folder).Except(before).Single(), "roster.json")).Where(seat => seat.IsBot).ToDictionary(seat => seat.Champion);
+                var bot = bots["Annie"];
+                TestAssert.Equal("easy normal hard", $"{bot.BotProfile} {bots["Brand"].BotProfile} {bots["Ashe"].BotProfile}", $"map {map}: Beginner, Intermediate, Advanced");
                 TestAssert.Equal(map == 8 ? "SummonerDot,SummonerHaste" : "SummonerDot,SummonerExhaust", $"{bot.SummonerSpell1},{bot.SummonerSpell2}",
                     $"map {map}: AnnieBotSummonerSpells{mode}.inibin");
             }

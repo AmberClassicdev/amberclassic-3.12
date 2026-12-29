@@ -445,10 +445,7 @@ public sealed class PlatformServices
                 case ("gameService", "selectBotChampion"):
                     var botToAdd = Fields(A(1));
                     RequireBotChampion(botToAdd, N(0));
-                    // The client localizes the difficulty name itself; keep its text for the lobby row.
-                    games.AddBot(account.Id, N(0), BotTeam(botToAdd), Integer(Field(botToAdd, "botSkillLevel")),
-                        botToAdd.TryGetValue("botSkillLevelName", out var difficultyName) && difficultyName is string text &&
-                            text.Length is > 0 and <= 32 && !text.Any(char.IsControl) ? text : null);
+                    games.AddBot(account.Id, N(0), BotTeam(botToAdd), Integer(Field(botToAdd, "botSkillLevel")));
                     return null;
                 case ("gameService", "removeBotChampion"):
                     var botToRemove = Fields(A(1));

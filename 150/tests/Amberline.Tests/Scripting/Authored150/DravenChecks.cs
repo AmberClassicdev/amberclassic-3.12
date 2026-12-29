@@ -403,4 +403,76 @@ public static class Authored150DravenChecks
         TestAssert.Equal(1, match.Hero.Buffs.Count(buff => buff.Name == "DravenSpinningReturnCatch"), "one axe in the air");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, $"no script failure ({string.Join(" | ", match.Module.ScriptFailures)})");
     }
+
+    [Check("scripting.authored150-draven-an-axe-bounces-back-from-a-target-that-died-in-its-flight")]
+    public static void AxeBouncesFromACorpse()
+    {
+        // Riot's 3.11 and 3.12 replays: an axe whose target dies in its flight reaches the corpse, draws draven_q_tar there and comes back; no damage.
+        foreach (var champion in new[] { false, true })
+        {
+            using var match = Arena();
+            match.Hero.CritChance = 0.0;
+            match.Foe.Position = champion ? new Position2(7540, 7000) : new Position2(11000, 3000);
+            var target = champion ? match.Foe : Enemy(match, "Minion", new Position2(7540, 7000));
+            var name = champion ? "Foe" : "Minion";
+            var foes = Observe(match, match.Foe.Team, match.Foe);
+            TestAssert.True(match.Cast(0, match.Hero), "Spinning Axe casts");
+            match.Advance(0.1);
+            TestAssert.True(match.Runtime.Combat.QueueBasicAttack(match.Hero, target), "the axe attack starts");
+            for (var i = 0; i < 30 && Buff(match.Hero, "DravenSpinningAttack") is not null; i++) match.Advance(1.0 / 30.0);
+            TestAssert.True(Buff(match.Hero, "DravenSpinningAttack") is null, "the axe has left");
+            TestAssert.Equal(0, HitsOn(match, name).Count, "it has not landed yet");
+            match.Runtime.Combat.Kill(target, match.Ally.NetId);
+            TestAssert.True(!target.Alive, "the target dies in the axe's flight");
+            TestAssert.True(Buff(match.Hero, "DravenSpinningReturnCatch") is null, "no axe comes back yet");
+            for (var i = 0; i < 15 && Buff(match.Hero, "DravenSpinningReturnCatch") is null; i++) match.Advance(1.0 / 30.0);
+            TestAssert.Equal(1, match.Hero.Buffs.Count(buff => buff.Name == "DravenSpinningReturnCatch"), $"{name}: one axe comes back from the corpse");
+            TestAssert.Equal(0, HitsOn(match, name).Count, $"{name}: the corpse takes no damage ({string.Join(" | ", match.Log.Hits)})");
+            TestAssert.Equal(1, foes.Packets.Count(entry => EffectNamed(entry.Packet, "draven_q_tar", "draven_q_tar.troy")), $"{name}: one impact is drawn");
+            match.Advance(1.6);
+            TestAssert.Equal(1, Buff(match.Hero, "DravenSpinningAttack")?.Stacks ?? 0, $"{name}: Draven catches it");
+            TestAssert.Equal(0, match.Module.ScriptFailures.Count, $"no script failure ({string.Join(" | ", match.Module.ScriptFailures)})");
+        }
+    }
+
+    [Check("scripting.authored150-draven-attacks-on-a-structure-keep-and-renew-his-axes")]
+    public static void AxesOnAStructure()
+    {
+        // Riot's 3.11 replays: an attack on a turret stays the plain one, without the axe's damage, and the axes start their 5.75 s again as it leaves.
+        foreach (var axes in new[] { 1, 2 })
+        {
+            using var match = Arena();
+            match.Hero.CritChance = 0.0;
+            match.Foe.Position = new Position2(11000, 3000);
+            var turret = Enemy(match, "Turret", new Position2(7540, 7000), UnitType.Turret);
+            turret.Armor = 0;
+            for (var i = 0; i < axes; i++)
+            {
+                match.Hero.SpellCooldowns[0] = 0;
+                match.Refill();
+                TestAssert.True(match.Cast(0, match.Hero), $"Spinning Axe casts ({i + 1})");
+                match.Advance(0.1);
+            }
+            double lastLaunch = 0;
+            for (var swing = 0; swing < 3; swing++)
+            {
+                match.Advance(3.0);
+                TestAssert.True(match.Runtime.Combat.QueueBasicAttack(match.Hero, turret), $"attack {swing + 1} on the turret");
+                match.Advance(match.Hero.AttackWindup + 0.05);
+                lastLaunch = match.Now;
+                match.Advance(0.5);
+                TestAssert.Equal(axes, Buff(match.Hero, "DravenSpinningAttack")?.Stacks ?? 0, $"{axes} axe(s) still in hand after attack {swing + 1}");
+            }
+            var ad = match.Hero.AttackDamage;
+            TestAssert.Equal(3, HitsOn(match, "Turret").Count, "three hits");
+            TestAssert.True(HitsOn(match, "Turret").All(hit => Math.Abs(hit.Raw - ad) < 2.0), $"plain damage ({string.Join(" | ", match.Log.Hits)})");
+            TestAssert.True(Buff(match.Hero, "DravenSpinningReturnCatch") is null, "no axe bounces off a turret");
+            match.Advance(5.4 - (match.Now - lastLaunch));
+            foreach (var name in axes == 2 ? new[] { "DravenSpinning", "DravenSpinningAttack", "DravenSpinningLeft" } : ["DravenSpinning", "DravenSpinningAttack"])
+                TestAssert.True(Buff(match.Hero, name) is not null, $"{name} lasts 5.75 s from the last attack");
+            match.Advance(0.8);
+            TestAssert.True(Buff(match.Hero, "DravenSpinningAttack") is null, "and then ends");
+            TestAssert.Equal(0, match.Module.ScriptFailures.Count, $"no script failure ({string.Join(" | ", match.Module.ScriptFailures)})");
+        }
+    }
 }

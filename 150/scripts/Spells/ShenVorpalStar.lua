@@ -8,7 +8,13 @@
 -- Sources: the 150 tooltip (game_spell_tooltip_ShenVorpalStar), Shen's patch history on the League of Legends wiki (V1.0.0.134: "If it deals
 -- the killing blow it triggers 33% of the heal effect", "Allied damaging spells can now trigger the heal in addition to Shen's attacks",
 -- "Cannot trigger itself"; the February 2012 hotfix: 1.5% of maximum health) and Shen's wiki page of 5 November 2012 (rev. 1450532).
+-- The impact shows on a target the blade kills and on one that died before it came down (71 of 71 in the 3.11 to 3.13 replays); only the blade's own
+-- kill heals.
 TargetExecuteBuildingBlocks = {
+  { Function = BBSetVarInTable, Params = { DestVar = "Kills", SrcValue = 1 } },
+  { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_DEAD }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Kills", SrcValue = 0 } },
+  } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1 } },
   { Function = BBGetSpellCoefficient, Params = { DestVar = "Ratio" } },
   { Function = BBApplyDamage, Params = { AttackerVar = "Attacker", CallForHelpAttackerVar = "Attacker", TargetVar = "Target", Damage = 0, DamageVar = "Damage",
@@ -24,8 +30,13 @@ TargetExecuteBuildingBlocks = {
   { Function = BBMath, Params = { Src1Var = "HealTotal", Src2Var = "HealBase", Src1Value = 0, Src2Value = 0, DestVar = "HealTotal", MathOp = MO_ADD } },
   { Function = BBMath, Params = { Src1Var = "HealTotal", Src2Var = "HealTicks", Src1Value = 0, Src2Value = 0, DestVar = "LifeTapMod", MathOp = MO_DIVIDE } },
   { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_DEAD }, SubBlocks = {
-    { Function = BBMath, Params = { Src1Var = "HealTotal", Src1Value = 0, Src2Value = 0.33, DestVar = "KillHeal", MathOp = MO_MULTIPLY } },
-    { Function = BBIncHealth, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "KillHeal", HealerVar = "Owner" } },
+    { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "shen_vorpalStar_tar.troy", Flags = 0, EffectIDVar = "Fx",
+      TargetObjectVar = "Target", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+      FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } },
+    { Function = BBIf, Params = { Src1Var = "Kills", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBMath, Params = { Src1Var = "HealTotal", Src1Value = 0, Src2Value = 0.33, DestVar = "KillHeal", MathOp = MO_MULTIPLY } },
+      { Function = BBIncHealth, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "KillHeal", HealerVar = "Owner" } },
+    } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
     { Function = BBGetSpellEffect, Params = { DestVar = "MarkDuration", Effect = 4 } },

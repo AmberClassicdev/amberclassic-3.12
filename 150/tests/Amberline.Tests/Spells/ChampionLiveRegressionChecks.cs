@@ -154,6 +154,52 @@ public static partial class ChampionLiveRegressionChecks
             "Tailwind renewal retains its Janna caster");
     }
 
+    [Check("spells-live-granted-first-rank-reads-one-on-the-client")]
+    public static void GrantedFirstRankReadsOneOnTheClient()
+    {
+        // Karma, Elise and Jayce have R rank 1 from the start and their level-1 point still to spend (3.12 replay with Karma: one raise at
+        // time 0, first point in Q, R rank 2 at level 6). The client's book: 0x18 sets a rank, 0x5F adds one to it.
+        foreach (var champion in new[] { "Karma", "Elise", "Jayce", "Annie" })
+        {
+            var roster = new List<SessionParticipantDefinition> { new(1, 0, "Caster", champion, Team.Order), new(2, 1, "Ally", "Annie", Team.Order) };
+            using var runtime = MatchRuntime.CreateProduction(NavigationGrid.LoadDefault(), GameData.Default, readySettleSeconds: 0, roster: roster);
+            runtime.World.Clock.SetVirtual(0);
+            runtime.Session.CreateWorld();
+            var hero = runtime.Session.Participants[0].Hero!;
+            var books = new[] { new int[4], new int[4] };
+            var points = -1;
+            var captures = new List<Capture>();
+            void Read(int seat, IEnumerable<PlaintextPacket> packets)
+            {
+                foreach (var packet in packets)
+                {
+                    var bytes = packet.Plaintext.Span;
+                    if (bytes.Length < 8 || BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]) != hero.NetId) continue;
+                    if (bytes[0] == 0x18) { books[seat][bytes[5]] = bytes[6]; if (seat == 0) points = bytes[7]; }
+                    else if (bytes[0] == 0x5F) books[seat][BinaryPrimitives.ReadInt32LittleEndian(bytes[5..])]++;
+                }
+            }
+            for (var seat = 0; seat < 2; seat++)
+            {
+                TestAssert.True(runtime.Session.Authenticate(seat + 1, runtime.Session.BuildKeyCheck((ulong)seat + 1)) is not null, "authenticate");
+                Read(seat, runtime.Session.Spawn(seat + 1));
+                TestAssert.True(runtime.Session.MarkReady(seat + 1), "ready");
+                var participant = runtime.Session.Participants[seat];
+                captures.Add(new Capture());
+                runtime.Delivery.AddObserver(new ReplicationObserver((ulong)seat + 1, participant.Team, participant.Hero!.NetId, captures[seat],
+                    ready: true, view: participant.View));
+            }
+            TestAssert.True(runtime.Session.Start(), "start");
+            runtime.Delivery.Flush();
+            for (var seat = 0; seat < 2; seat++) Read(seat, captures[seat].Packets);
+            var granted = champion == "Annie" ? 0 : 1;
+            TestAssert.Equal(new[] { 0, 0, 0, granted }, hero.SpellRanks.Take(4).ToArray(), $"{champion}: server ranks");
+            TestAssert.Equal(new[] { 0, 0, 0, granted }, books[0], $"{champion}: ranks on the player's own client");
+            TestAssert.Equal(granted, books[1][3], $"{champion}: R rank on an ally's client");
+            TestAssert.Equal(1, points, $"{champion}: the level-1 point is left");
+        }
+    }
+
     [Check("spells-live-training-and-level-feedback-protocol")]
     public static void TrainingAndLevelFeedback()
     {
@@ -881,7 +927,7 @@ public static partial class ChampionLiveRegressionChecks
                 new(1, 0, "Caster", champion, team, SkinId: skinId, Masteries: masteries), new(2, 1, "Enemy", enemyChampion, other),
             };
             if (ally) roster.Add(new(3, 2, "Ally", allyChampion, team));
-            if (extraEnemy) roster.Add(new(3, 2, "Secondary", extraEnemyChampion, other));
+            if (extraEnemy) roster.Add(new((ulong)roster.Count + 1, (uint)roster.Count, "Secondary", extraEnemyChampion, other));
             Runtime = MatchRuntime.CreateProduction(NavigationGrid.LoadDefault(), data ?? GameData.Default,
                 readySettleSeconds: 0, roster: roster, random: random);
             Runtime.World.Clock.SetVirtual(0);

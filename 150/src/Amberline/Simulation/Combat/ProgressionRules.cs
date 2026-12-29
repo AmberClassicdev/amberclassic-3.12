@@ -34,13 +34,10 @@ public static class ProgressionRules
     // the dying champion's level"; V1.0.0.138 (18 April 2012) "Champions gain more experience for killing higher level champions
     // (especially 2 or more levels) but less experience for killing lower levels". The 1.0.0.150 ExpCurve.inibin of every map carries the
     // values (section ExpGrantedOnDeath, new since 1.0.0.132): BaseExpMultiple .55, LevelDifferenceExpMultiple .08, MinimumExpMultiple .15
-    // (Map10 .12); MapProgressionRules reads the match's own, these mirror Summoner's Rift for the static helpers. V1.0.0.113 (General,
-    // Experience): "When more than 1 champion is sharing experience, 10% extra experience is split among all targets"; the wiki's
-    // Experience history files that line under minion kills, the patch note itself names no unit type.
+    // (Map10 .12); MapProgressionRules reads the match's own, these mirror Summoner's Rift for the static helpers.
     public const double ChampionKillExperienceFraction = 0.55;
     public const double ChampionKillLevelDifferenceFraction = 0.08;
     public const double ChampionKillMinimumFraction = 0.15;
-    public const double SharedChampionExperiencePool = 1.10;
 
     /// <summary>The three ExpCurve.inibin [ExpGrantedOnDeath] values.</summary>
     public readonly record struct KillExperienceValues(double BaseExpMultiple, double LevelDifferenceExpMultiple, double MinimumExpMultiple);
@@ -184,16 +181,17 @@ public static class ProgressionRules
     }
 
     /// <summary>
-    /// Splits a champion-kill XP pool over a snapshotted recipient set: one recipient takes the base, two or more split 110% evenly
-    /// (V1.0.0.113). Each recipient's pool is its own (<see cref="ChampionKillExperience"/>, on its level difference to the victim).
+    /// The share of a reward that is no barracks minion's: the whole reward divided evenly between its recipients, with no extra pool and no
+    /// solo reduction. Riot's 3.12 replays (Summoner's Rift, 16 spectator recordings of builds 251 and 258): every one of the 697 champion-kill
+    /// shares measured is the recipient's own pool (<see cref="ChampionKillExperience(int, int)"/>) over 1, 2, 3, 4 or 5; the Dragon's 400 pays
+    /// 400, 200, 133.33 and 100; the camp monsters pay half to two. The Crystal Scar's wave units do the same (3.11 replays: 13, 6.5, 4.33, 3.25;
+    /// 30, 15, 10, 7.5). Only a barracks minion's share comes from Mission.inibin (<see cref="SharedUnitExperience"/>).
     /// </summary>
-    public static double SharedChampionKillExperience(double baseExperience, int recipients)
+    public static double EvenExperienceShare(double experience, int recipients)
     {
-        if (!double.IsFinite(baseExperience) || baseExperience < 0.0)
-            throw new ArgumentOutOfRangeException(nameof(baseExperience));
-        if (recipients <= 0) return 0.0;
-        return baseExperience * (recipients == 1 ? 1.0 : SharedChampionExperiencePool) /
-            recipients;
+        if (!double.IsFinite(experience) || experience < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(experience));
+        return recipients <= 0 ? 0.0 : experience / recipients;
     }
 
     private static readonly double[] LevelExperience =

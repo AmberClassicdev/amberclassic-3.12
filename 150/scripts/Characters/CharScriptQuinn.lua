@@ -24,8 +24,11 @@ CharOnActivateBuildingBlocks = {
       BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing",
       SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
       FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  { Function = BBPlayAnimation, Params = { AnimationName = "Respawn", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = false, Riot150Standup = true } },
 }
+-- Riot plays her Respawn clip at the start and at each resurrection (9 of 9, 3.11 and 3.12).
 CharOnResurrectBuildingBlocks = {
+  { Function = BBPlayAnimation, Params = { AnimationName = "Respawn", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = false, Riot150Standup = true } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "Quinn_Respawn.troy", BindObjectVar = "Owner",
       BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing",

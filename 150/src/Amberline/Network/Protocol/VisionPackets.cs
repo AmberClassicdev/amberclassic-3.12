@@ -190,13 +190,13 @@ public static class VisionPackets
     /// <summary>Type 1: a dash as one 0x67 entry, the same bytes <see cref="Dash"/> sends, with the teleport flag and id when given.</summary>
     public static byte[] DashMovementData(uint netId, Position2 start, Position2 destination, float speed, NavigationBounds bounds,
         uint syncId, uint followNetId = 0, float followDistance = 0.0f, float gravity = 0.0f, float followBackDistance = 0.0f,
-        byte? teleportId = null, bool keepFacing = false)
+        byte? teleportId = null, bool keepFacing = false, float followTravelTime = 0.0f)
     {
         using var writer = ProtocolEncoding.Writer(56, out var stream);
         writer.Write(MovementDataRouteWithSpeed);
         writer.Write(syncId);
         WriteDashEntry(writer, netId, start, destination, speed, bounds, followNetId, followDistance, gravity, followBackDistance,
-            teleportId, keepFacing);
+            teleportId, keepFacing, followTravelTime: followTravelTime);
         writer.Flush();
         return ProtocolEncoding.Finish(stream);
     }
@@ -311,7 +311,8 @@ public static class VisionPackets
         float gravity = 0.0f,
         float followBackDistance = 0.0f,
         bool keepFacing = false,
-        double pathLead = 0.0)
+        double pathLead = 0.0,
+        float followTravelTime = 0.0f)
     {
         using var writer = ProtocolEncoding.Writer(61, out var stream);
         writer.Write(DashOpcode);
@@ -319,7 +320,7 @@ public static class VisionPackets
         writer.Write(syncId);
         writer.Write((short)1);
         WriteDashEntry(writer, netId, start, destination, speed, bounds, followNetId, followDistance, gravity, followBackDistance, null,
-            keepFacing, pathLead);
+            keepFacing, pathLead, followTravelTime);
         writer.Flush();
         return Packet(stream, LeaguePacketReliability.Reliable, Hero(netId), channel: LeagueProtocolConstants.LowPriorityChannel);
     }
@@ -333,7 +334,7 @@ public static class VisionPackets
     // RiotZed 4.17 names the field Facing. Before 20 December 2026 the server always sent 0, so the client turned a backward jump around.
     private static void WriteDashEntry(BinaryWriter writer, uint netId, Position2 start, Position2 destination, float speed,
         NavigationBounds bounds, uint followNetId, float followDistance, float gravity, float followBackDistance, byte? teleportId,
-        bool keepFacing = false, double pathLead = 0.0)
+        bool keepFacing = false, double pathLead = 0.0, float followTravelTime = 0.0f)
     {
         if (!float.IsFinite(speed) || speed <= 0.0f)
             throw new ArgumentOutOfRangeException(nameof(speed));
@@ -354,7 +355,7 @@ public static class VisionPackets
         writer.Write(followNetId);
         writer.Write(followDistance);
         writer.Write(followBackDistance);
-        writer.Write(0.0f);
+        writer.Write(followTravelTime);
         WritePath(writer, path, bounds);
     }
 

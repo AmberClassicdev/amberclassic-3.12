@@ -125,6 +125,8 @@ $emu = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $repository = Join-Path $emu $Patch
 # The patch line's facts (patch.json). A 0 -RemotePort or -FirstGamePort (the default) takes the line's port.
 $facts = Get-Content -LiteralPath (Join-Path $repository 'patch.json') -Raw | ConvertFrom-Json
+# The line's number in the invite link, BUILD.json and the player script: the folder's name, or patch.json "line" when they differ (3.12 is built from 150/).
+$line = if ($facts.PSObject.Properties['line']) { [string]$facts.line } else { $Patch }
 $patchVersion = $facts.label -replace ' \(.*\)$', ''
 # Where the line's releases and Join page are (patch.json releasesPage and joinPage; the 1.0.0.150 line publishes in its own repository).
 $releasesPage = if ($facts.PSObject.Properties['releasesPage']) { [string]$facts.releasesPage } else { 'https://github.com/Amberline-Dev/Project-Amberline/releases' }
@@ -141,7 +143,7 @@ if ($RemotePort -eq 0) { $RemotePort = [int]$facts.ports.remote }
 if ($FirstGamePort -eq 0) { $FirstGamePort = [int]$facts.ports.gameFirst }
 if ($RemotePort -in [int]$facts.ports.web, [int]$facts.ports.rtmp, [int]$facts.ports.chat) { throw "-RemotePort must differ from the loopback ports $($facts.ports.web) (management), $($facts.ports.rtmp) (RTMP) and $($facts.ports.chat) (XMPP)." }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$identity = "patch$($Patch)-$Runtime-$stamp"
+$identity = "patch$($line)-$Runtime-$stamp"
 if (-not $Output) { $Output = Join-Path '.artifacts' $(if ($Layout -eq 'Home') { "release-$Version" } else { "build-server-$Runtime-$stamp" }) }
 $destination = if ([IO.Path]::IsPathRooted($Output)) { [IO.Path]::GetFullPath($Output) } else { [IO.Path]::GetFullPath((Join-Path $repository $Output)) }
 $destination = $destination.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
@@ -241,7 +243,7 @@ if ($Layout -eq 'Server') {
     # line's first player-app release, which is then named (the tag only picks the Join page's download; the app fetches this server's tool).
     $first = [string]$facts.firstPlayerRelease
     $release = if ($Version -and [version]$Version -ge [version]$first) { $Version } else { $first }
-    $json = '{"v":1,"line":"' + $Patch + '","tag":"' + $facts.releaseTagPrefix + $release + '","host":"' + $PublicHost + '","port":' + $RemotePort +
+    $json = '{"v":1,"line":"' + $line + '","tag":"' + $facts.releaseTagPrefix + $release + '","host":"' + $PublicHost + '","port":' + $RemotePort +
         ',"pin":"' + $pin.ToUpperInvariant() + '","name":"' + $ServerName + '"}'
     $invite = $joinPage + '#' +
         [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
@@ -274,7 +276,7 @@ if ($PartsFrom) {
     Copy-Item -Path (Join-Path $PartsFrom 'platform/*') -Destination (Join-Path $app 'platform') -Recurse
 } else {
     & dotnet publish (Join-Path $repository 'src/Amberline.Platform/Amberline.Platform.csproj') -c Release -r $Runtime --self-contained true `
-        --artifacts-path (Join-Path $work 'Amberline.Platform') -o (Join-Path $app 'platform') "-p:InformationalVersion=$identity" "-p:AmberlineRuntime=$Runtime"
+        --artifacts-path (Join-Path $work 'Amberline.Platform') -o (Join-Path $app 'platform') "-p:InformationalVersion=$identity" "-p:AmberlineRuntime=$Runtime" -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { throw 'Amberline.Platform publish failed.' }
 }
 
@@ -319,7 +321,7 @@ if ($PartsFrom) {
 } else {
     $companion = Join-Path $work 'companion'
     & dotnet publish (Join-Path $repository 'src/Amberline.AirCompanion/Amberline.AirCompanion.csproj') -c Release -r win-x64 --self-contained true `
-        --artifacts-path (Join-Path $work 'Amberline.AirCompanion') -o $companion -p:AmberlineArchiveInstaller=false "-p:InformationalVersion=$identity"
+        --artifacts-path (Join-Path $work 'Amberline.AirCompanion') -o $companion -p:AmberlineArchiveInstaller=false "-p:InformationalVersion=$identity" -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { throw 'Amberline.AirCompanion publish failed.' }
     if (Test-Path -LiteralPath (Join-Path $companion 'SharpCompress.dll')) { throw 'The companion was published with the client-files installer.' }
     [IO.Compression.ZipFile]::CreateFromDirectory($companion, $companionZip, [IO.Compression.CompressionLevel]::Optimal, $false)
@@ -338,7 +340,7 @@ if ($Layout -eq 'Home') {
     } else {
         & dotnet publish (Join-Path $repository 'src/Amberline.AirCompanion/Amberline.AirCompanion.csproj') -c Release -r win-x64 --self-contained true `
             --artifacts-path (Join-Path $work 'Amberline.AirCompanion.Player') -o $playerOut -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true -p:AmberlinePlayerApp=true -p:AmberlineArchiveInstaller=false "-p:InformationalVersion=$identity"
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:AmberlinePlayerApp=true -p:AmberlineArchiveInstaller=false "-p:InformationalVersion=$identity" -p:DebugType=none
         if ($LASTEXITCODE -ne 0) { throw 'The players'' app publish failed.' }
     }
     $playerApp = Join-Path $playerOut 'Amberline.AirCompanion.exe'
@@ -431,7 +433,7 @@ if ($Layout -eq 'Home') {
     $manifest.Insert(1, 'gameExecutableSha256', (Get-ExpectedExeSha256))
     # The patch line's facts for the zip's guide (tools/guide.ps1 reads them here, as it reads the executable's pin above).
     # Batch 828: home, the line's install name and marker (the guide's pointer, default folder and own-install test).
-    $patchFacts = [ordered]@{ line = $Patch; label = $facts.label; clientZip = $facts.clientZip; gameFolder = $facts.gameFolder;
+    $patchFacts = [ordered]@{ line = $line; label = $facts.label; clientZip = $facts.clientZip; gameFolder = $facts.gameFolder;
         airSwf = $facts.airSwf; ports = $facts.ports; home = $facts.home }
     # Batch 828: the AIR client's entries the line adds (132's 1.52 modules), which the guide counts as the client's own; 126 has none.
     if ($facts.airAddedEntries) { $patchFacts.airAddedEntries = @($facts.airAddedEntries) }
@@ -619,10 +621,13 @@ if ($Layout -eq 'Home') {
     $linuxTag = [string]$facts.releaseTagPrefix + $Version
     $linuxName = "$releaseFile-Player-$Version-linux.sh"
     $linuxPath = Join-Path $destination $linuxName
-    $linuxTokens = [ordered]@{ LINE = $Patch; NAME = "$releaseName Player"; SCHEME = $linuxScheme; INSTALL = $releaseName; PLAYERDIR = "$releaseName Player";
+    $linuxTokens = [ordered]@{ LINE = $line; NAME = "$releaseName Player"; SCHEME = $linuxScheme; INSTALL = $releaseName; PLAYERDIR = "$releaseName Player";
         VERSION = $Version; TAG = $linuxTag; APPFILE = $playerName; APPURL = "$releasesPage/download/$linuxTag/$playerName";
         APPSHA256 = $playerSha.ToLowerInvariant() }
-    $linux = [IO.File]::ReadAllText((Join-Path $emu 'host/src/Amberline.AirCompanion/player/linux.sh')).Replace("`r`n", "`n")
+    # The line's own copy of the script when it has one, else the shared one.
+    $linuxSource = Join-Path $repository 'src/Amberline.AirCompanion/player/linux.sh'
+    if (-not (Test-Path -LiteralPath $linuxSource -PathType Leaf)) { $linuxSource = Join-Path $emu 'host/src/Amberline.AirCompanion/player/linux.sh' }
+    $linux = [IO.File]::ReadAllText($linuxSource).Replace("`r`n", "`n")
     foreach ($token in $linuxTokens.Keys) { $linux = $linux.Replace("@$token@", [string]$linuxTokens[$token]) }
     if ($linux -cmatch '@[A-Z]+@') { throw "The Linux player script has an unrendered token: $($Matches[0])." }
     # The script goes to friends: none of this build machine's names or paths may be in it (the release zip scan's rule).

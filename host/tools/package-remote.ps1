@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Path $runtimeRoot | Out-Null
 $serverDirectory = Join-Path $runtimeRoot 'server'
 # Batch 611: the server is a self-contained folder. Single-file bundling plus the ReadyToRun cross-module flags (batch 573) crashed
 # the published server at its first JSON use (System.Buffers.ProbabilisticMapState); the same publish as a folder passes the preflight.
-& dotnet publish (Join-Path $repository 'src/Amberline.Server/Amberline.Server.csproj') -c Release -r $Runtime --self-contained true --artifacts-path (Join-Path $build 'Amberline.Server') -o $serverDirectory -p:PublishTrimmed=false "-p:InformationalVersion=$BuildIdentity"
+& dotnet publish (Join-Path $repository 'src/Amberline.Server/Amberline.Server.csproj') -c Release -r $Runtime --self-contained true --artifacts-path (Join-Path $build 'Amberline.Server') -o $serverDirectory -p:PublishTrimmed=false "-p:InformationalVersion=$BuildIdentity" -p:DebugType=none
 if ($LASTEXITCODE -ne 0) { throw 'Amberline.Server publish failed.' }
 $serverExecutable = if ($Runtime -eq 'win-x64') { 'Amberline.Server.exe' } else { 'Amberline.Server' }
 # Natives beside the server: the server finds amberline_enet and exehost in its own folder (LeagueEnetTransport.cs, ExeHostProcess.cs).

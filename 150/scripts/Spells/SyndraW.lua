@@ -89,7 +89,7 @@ SelfExecuteBuildingBlocks = {
               FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
         } },
         { Function = BBElse, Params = {}, SubBlocks = {
-          { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar1.troy", Flags = 0, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
+          { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar1.troy", Flags = 0, SendsCaster = true, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
               TargetObjectVar = "Held", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
               FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
           { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar2.troy", Flags = 0, EffectIDVar = "SyndraHeldFx2", EffectIDVarTable = "CharVars",
@@ -110,7 +110,7 @@ SelfExecuteBuildingBlocks = {
               FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
         } },
         { Function = BBElse, Params = {}, SubBlocks = {
-          { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar1.troy", Flags = 0, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
+          { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar1.troy", Flags = 0, SendsCaster = true, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
               TargetObjectVar = "Held", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
               FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
           { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar2.troy", Flags = 0, EffectIDVar = "SyndraHeldFx2", EffectIDVarTable = "CharVars",
@@ -128,7 +128,7 @@ SelfExecuteBuildingBlocks = {
       { Function = BBGetSpellEffect, Params = { DestVar = "Life", SpellName = "SyndraQ", Effect = 2 } },
       { Function = BBSpellBuffRenew, Params = { TargetVar = "Held", BuffName = "SyndraQSpell", ResetDuration = 0, ResetDurationVar = "Life" } },
       { Function = BBIf, Params = { Src1Var = "Level", Value2 = 5, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar1.troy", Flags = 0, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar1.troy", Flags = 0, SendsCaster = true, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
             TargetObjectVar = "Held", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
             FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
         { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W5_tar2.troy", Flags = 0, EffectIDVar = "SyndraHeldFx2", EffectIDVarTable = "CharVars",
@@ -139,7 +139,7 @@ SelfExecuteBuildingBlocks = {
             FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
       } },
       { Function = BBElse, Params = {}, SubBlocks = {
-        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar1.troy", Flags = 0, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
+        { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar1.troy", Flags = 0, SendsCaster = true, EffectIDVar = "SyndraHeldFx1", EffectIDVarTable = "CharVars",
             TargetObjectVar = "Held", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
             FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false, FollowsGroundTilt = false, FacesTarget = false } },
         { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Held", BoneName = "spine", EffectName = "Syndra_W_tar2.troy", Flags = 0, EffectIDVar = "SyndraHeldFx2", EffectIDVarTable = "CharVars",

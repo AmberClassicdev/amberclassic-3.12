@@ -125,7 +125,7 @@ public static class Program
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException) { return false; }
     }
 
-    /// <summary>The AIR client writes in its own folder, so it runs from a copy; only the copy's two .properties files, its sign-up address and its add-bot button (AirLobbyBots) are changed.</summary>
+    /// <summary>The AIR client writes in its own folder, so it runs from a copy; only the copy's two .properties files, its sign-up address, its add-bot button and its bot difficulty menu (AirLobbyBots) are changed.</summary>
     private static void PrepareAir(Folders folders)
     {
         // The copy is made under another name first: an interrupted copy is never taken for a complete one.

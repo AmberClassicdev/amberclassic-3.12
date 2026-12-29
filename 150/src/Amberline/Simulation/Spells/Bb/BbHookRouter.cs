@@ -595,7 +595,13 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// 150 record, the script's own create on the unit): the same pair on every unit hit, 172 of 172 casts in the 1.0.0.151 traffic (12 games,
     /// no 151 change to Evelynn).
     /// </summary>
-    private static readonly HashSet<string> RecordHitBesideScript = new(StringComparer.OrdinalIgnoreCase) { "KatarinaQ", "KatarinaQMis", "EvelynnE" };
+    private static readonly HashSet<string> RecordHitBesideScript = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "KatarinaQ", "KatarinaQMis", "EvelynnE",
+        // 3.12 (3.11 and 3.12 replays): the same pair for Ryze's Overload (186 of 186), Malphite's Seismic Shard (139 of 139, and the plain effect beside
+        // Glacial Malphite's 72 times of 72) and Swain's Torment (25 of 25).
+        "Overload", "SeismicShard", "SwainTorment",
+    };
 
     /// <summary>
     /// 1.0.0.150: spells whose record names a hit effect that Riot's server never sent for them, in the replays of its 1.0.0.150 and 1.0.0.151
@@ -613,14 +619,14 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// Kha'Zix's Void Spike (KhazixW, KhazixWLong) names Nunu's AbsoluteZero_tar.troy: none of the 629 in Riot's replays came from a hit pass.
     /// Spirit Rush's bolts (AhriTumbleMissile): the 132 record's Ahri_SpiritRush_tar.troy is drawn by its patch (Patches/AhriTumbleMissile.lua),
     /// which picks Foxfire Ahri's variant as Riot's server did; the pass would add the base particle beside it.
-    /// Swain's Ravenous Flock and Torment (SwainMetaNuke, SwainTorment): their patches draw swain_ult_tar.troy and the script swain_torment_tar.troy,
-    /// or Grand Admiral Swain's variants; the pass added the base particle beside the skin's.
+    /// Swain's Ravenous Flock (SwainMetaNuke): its patch draws swain_ult_tar.troy or Grand Admiral Swain's variant; the pass added the base particle
+    /// beside the skin's.
     /// </summary>
     private static readonly HashSet<string> RecordHitNotSentByRiot = new(StringComparer.OrdinalIgnoreCase)
     {
         // 3.12: the records of these spells name an effect copied from another champion, and Riot's 3.11 and 3.12 replays never send it at their casts.
         "ZedW2", "ZedR2", "ThreshRPenta", "QuinnRFinale", "QuinnValorQ",
-        "SwainMetaNuke", "SwainTorment",
+        "SwainMetaNuke",
         "GalioRighteousGustMissile", "GalioRGMGatekeeper", "KhazixW", "KhazixWLong", "BlindMonkEOne", "BlindMonkETwo", "BlindMonkWTwo",
         "Pantheon_GrandSkyfall", "Pantheon_GrandSkyfall_Jump", "Pantheon_GrandSkyfall_Fall",
         "EliseR", "EliseRSpider", "EliseRDummy", "AhriTumbleMissile",
@@ -638,6 +644,8 @@ internal sealed partial class BbHookRouter : IBbHookSink
         // 18 casts) send one more InfiniteDuress_tar than bites in 16 of them, each with the script's flags (0x20, bound to the target), and
         // none with the pass's (flags 0); the pass added a seventh 0.23 s after the cast.
         "InfiniteDuress", "InfiniteDuressChannel",
+        // Alistar's Triumphant Roar: its script draws Meditate_eff on each unit healed, and Riot sends no second one (3.11 replays: 157 of 157).
+        "TriumphantRoar",
         // Vladimir's Tides of Blood: the VladimirTidesofBlood record (132 and 150 alike) names VladTidesofBlood_tar.troy as its hit effect and the
         // spell is a self area cast, so the pass drew it at the cast on Vladimir and on every hero around him, allies included. Riot's 1.0.0.151
         // traffic (4 games, 465 casts) sends it only where a VladimirTidesofBloodNuke missile lands (never more creates than missiles, none before
@@ -2096,13 +2104,22 @@ internal sealed partial class BbHookRouter : IBbHookSink
         _ => BbHitResult.HIT_Normal,
     });
 
-    public void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride) =>
+    public void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride, BasicAttackOutcome outcome) =>
         Guard("sink", "OnBasicAttackOnCorpse", () =>
         {
             // The swing's spell is the one it left with (TakeLaunchedAttack): the 132 Ricochet ends its override at the launch.
             var launched = TakeLaunchedAttack(attacker, corpse);
             if (attackOverride && Owns(attacker) && (launched ?? attacker.ScriptAttackOverride) is { } attack &&
                 _scripts.Find(attack.SpellName) is { } script) StartChainAttack(attacker, corpse, attack, script);
+            // NOT RETAIL, patch 3.12: CharOnHitCorpse, the attacker's character script told that its attack reached a corpse (Draven's axe bounces
+            // back from it). An avoided attack is not told, and the corpse takes no damage whatever the hook leaves in DamageAmount.
+            if (outcome is BasicAttackOutcome.Miss or BasicAttackOutcome.Dodge || !Owns(attacker) ||
+                CharacterOf(attacker) is not { } character || character.Event("CharOnHitCorpse") is null) return;
+            var scope = NewScope(attacker, attacker, corpse, attacker, null, CharInstanceVars(attacker));
+            scope.Vars["HitResult"] = HitResultOf(outcome);
+            scope.Vars["DamageAmount"] = 0.0;
+            scope.Vars["DamageType"] = (double)BbDamageType.PHYSICAL_DAMAGE;
+            Run(character, "CharOnHitCorpse", scope, new BbHookFrame("CharOnHitCorpse", character.Name, attacker) { Caster = attacker });
         });
 
     public double OnPreDealDamage(Entity source, Entity target, double amount, DamageType type, DamageSourceKind? kind)

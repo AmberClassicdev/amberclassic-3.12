@@ -61,6 +61,7 @@ internal static class Program
             cancellation.Cancel();
         };
         Console.CancelKeyPress += handler;
+        string? stopReason = null;
         if (options.LauncherControl)
         {
             // The launcher owns this pipe. EOF also shuts down an orphaned server.
@@ -68,8 +69,15 @@ internal static class Program
             {
                 try
                 {
+                    var reason = "launcher-closed";
                     while (await Console.In.ReadLineAsync() is { } command)
-                        if (command.Equals("stop", StringComparison.OrdinalIgnoreCase)) break;
+                    {
+                        if (!command.Equals("stop", StringComparison.OrdinalIgnoreCase) && !command.StartsWith("stop ", StringComparison.OrdinalIgnoreCase)) continue;
+                        // GameManager adds why after the word.
+                        reason = command.Length > 5 ? command[5..].Trim() : "launcher";
+                        break;
+                    }
+                    stopReason = reason;
                     cancellation.Cancel();
                 }
                 catch (Exception exception) when (exception is IOException or ObjectDisposedException) { }
@@ -78,7 +86,7 @@ internal static class Program
         try
         {
             IServerMatchFactory factory = new BuiltinServerMatchFactory();
-            return await ServerApplication.RunAsync(options, factory, cancellation.Token);
+            return await ServerApplication.RunAsync(options, factory, cancellation.Token, () => stopReason);
         }
         finally
         {

@@ -795,7 +795,7 @@ try {
         if ($where -eq 'rented' -and $prebuilt) {
             Finish @('Nothing was changed. This download installs Amberline on the PC you start it on.',
                 'For a Windows server: copy this zip to the server, unzip it there, double-click START-HERE.cmd there and type 1.',
-                'For a Linux server: download the Amberline source code from GitHub on this PC and double-click its START-HERE.cmd. It builds the server package.')
+                "For a Linux server: use the package for Linux (its name ends in linux-x64.tar.gz) from the same releases page.")
         }
         $choice = [pscustomobject]@{ where = $where; gameRoot = $null; airRoot = $null; host = $null; serverName = $null; system = $null
             installFolder = $null; deleteOriginals = $null; packageFolder = $null; clientZip = $null }

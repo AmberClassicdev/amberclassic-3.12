@@ -3,7 +3,11 @@
 -- Effect3 seconds. The counter over the ally goes down as an attack is launched, the effect comes when it lands (Riot). Attacks on
 -- structures count but add nothing (not proven). With the skin Koi Nami the effect has its own name, preloaded by the client's stub of this
 -- spell (never seen in a replay: it takes the place of the plain one, as with Riot's other skins).
+-- An instant cast draws nothing by itself: Riot turns her to the ally and plays Spell3 (252 casts of 252, four 3.12 replays and one of 3.11).
 TargetExecuteBuildingBlocks = {
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "TargetPos" } },
+  { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
+  { Function = BBPlayAnimation, Params = { AnimationName = "Spell3", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = false } },
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Bonus", Effect = 1, SpellName = "NamiE", LevelVar = "Level" } },

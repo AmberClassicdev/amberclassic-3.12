@@ -1,7 +1,11 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Inner Flame's blast: it bursts on the first enemy it touches, and only then
 -- (Riot: 100 bursts, each with a contact). Every enemy within 250 (the V3.8 note; Riot's furthest was 251) takes Effect1 + Coefficient x
 -- ability power, magic, and is slowed by Effect4 percent for 1.5 s (tooltip and Riot).
+-- The burst stands on the missile's path, 50 before the centre of the unit it touched (Riot: 50 on average in 99 bursts, 17 to 80 in most), and
+-- names that unit's point as its target point.
+LineMissileEndsShortOfHit312 = 50
 TargetExecuteBuildingBlocks = {
+  { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "FlameStruck", PositionVarTable = "CharVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "FlameHit", DestVarTable = "CharVars", SrcValue = 1 } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_Qhiteffect_tar.troy", BindObjectVar = "Target",
@@ -16,7 +20,7 @@ SpellOnMissileEndBuildingBlocks = {
         SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
     { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
     { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_Q_Explosion.troy", BindObjectVar = "Nothing",
-        PosVar = "MissileEndPosition", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+        PosVar = "MissileEndPosition", TargetPosVar = "FlameStruck", TargetPosVarTable = "CharVars", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing",
         SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
         FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1, SpellName = "KarmaQ", LevelVar = "Level" } },

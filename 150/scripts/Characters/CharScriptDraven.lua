@@ -1,6 +1,7 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Draven: the passive buff (DravenPassive) and the Spinning Axe on attack hits (Wicked Blades and its bleed, DravenDot, are gone: patch notes V3.9)
--- (one axe spent per attack, as it leaves: Spells/DravenPassive.lua).
+-- (one axe spent per attack, as it leaves: Spells/DravenPassive.lua). draven_passive_tar.troy, the bleed's impact, went with it: none in the
+-- axe hits of the 3.11 and 3.12 replays.
 -- Soul Reaver Draven (skin 1) has his own impacts: the 150 client preloads draven_basicattack_tar_shadow, draven_crit_tar_shadow and draven_q_tar_shadow in the stubs of DravenAttackP_* and
 -- DravenSpinningAttack* beside the base ones and ships the files, drawn
 -- with the skin's own textures.
@@ -62,7 +63,6 @@ CharOnHitUnitBuildingBlocks = {
           { Function = BBIf, Params = { Src1Var = "AxeCaughtInSwing", Src1VarTable = "CharVars", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
             { Function = BBSpellEffectCreate, Params = { EffectName = "draven_q_tar.troy", BindObjectVar = "Target", TargetObjectVar = "Target", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner" } },
           } },
-          { Function = BBSpellEffectCreate, Params = { EffectName = "draven_passive_tar.troy", BindObjectVar = "Target", TargetObjectVar = "Target", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner" } },
           { Function = BBGetSpellEffect, Params = { DestVar = "Flight", Effect = 0, DataField = "MissileFixedTravelTime", SpellName = "DravenSpinningReturn" } },
           { Function = BBPredictUnitPosition, Params = { UnitVar = "Owner", Time = 0, TimeVar = "Flight", PositionVar = "LandPos", MovingVar = "Moving" } },
           { Function = BBIf, Params = { Src1Var = "Moving", Value2 = false, CompareOp = CO_EQUAL }, SubBlocks = {
@@ -85,6 +85,10 @@ CharOnHitUnitBuildingBlocks = {
     } },
   } },
 }
+-- A thrown attack whose target dies before it lands flies on to the corpse, and there it draws its impact and the Spinning Axe bounces back as
+-- from a living unit, without damage (Riot's 3.11 and 3.12 replays, four games: 29 axes of 29).
+-- NOT RETAIL: the hook's name (BbHookRouter.OnBasicAttackOnCorpse).
+CharOnHitCorpseBuildingBlocks = CharOnHitUnitBuildingBlocks
 -- Blood Rush (DravenFury) is Instacast in the 150 record (Flags 0x58804), and the client plays no clip of its own for an instant cast: the
 -- server plays the record's AnimationName (Spell2) as the cast starts. Reconstruction: the RiotZed 4.17 kit (git.riotzed.com/RiotZed/
 -- server-public, MIT) plays it so from the 4.14 traffic (A.castAnimation, blended, not locked); no 2012 source.

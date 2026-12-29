@@ -9,4 +9,6 @@ Patches = {
         { Function = "Matched", Set = { SpellName = "GalioRGMGatekeeper" } },
       } },
     } },
+  -- The gust is cast at level one whatever the rank of the spell: 38 of 38 fly 1100 (3.11 replay), the first entry of the missile's range table; 1175 follows.
+  { Global = "OnBuffActivateBuildingBlocks", Function = "BBSpellCast", Count = 1, Set = { OverrideForceLevel = 1 }, Remove = { "OverrideForceLevelVar", "OverrideForceLevelVarTable" } },
 }

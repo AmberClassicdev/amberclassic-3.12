@@ -11,6 +11,11 @@ OnBuffActivateBuildingBlocks = {
       DistanceVar = "Distance", DistanceVarTable = "InstanceVars", SpeedVar = "Speed", SpeedVarTable = "InstanceVars",
       GravityVar = "Gravity", GravityVarTable = "InstanceVars", DistanceInner = 0, MovementType = FURTHEST_WITHIN_RANGE,
       MovementOrdersType = CANCEL_ORDER, IdealDistance = 0 } },
+  -- Snow Day Ziggs (skin 4), the only one with the clip: his run is SatchelJump in the air (4 of 4 in a 3.11 replay).
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 4, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "SatchelJump", OwnerVar = "Owner" } },
+  } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanCast } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanMove } },
@@ -21,6 +26,10 @@ BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanMove } },
 }
 OnBuffDeactivateBuildingBlocks = {
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 4, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+  } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanCast } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanMove } },

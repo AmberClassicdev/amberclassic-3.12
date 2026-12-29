@@ -6764,7 +6764,7 @@ public sealed partial class UtilityBrain : IBrain
         // same clearance as a retreat: three seconds to settle, then 600 beyond the edge, until the turret is released.
         var requested = point;
         var returning = _rest == Rest.Returning;
-        return MinimalBrain.AvoidTurretsOf(o, point, _turretHeld, (s, edge) =>
+        var clipped = MinimalBrain.AvoidTurretsOf(o, point, _turretHeld, (s, edge) =>
         {
             if (Tt(o) || s.Id != _turretHeld) return false;
             var retreat = _option == Option.Retreat;
@@ -6772,6 +6772,33 @@ public sealed partial class UtilityBrain : IBrain
                 Distance(me.Position, s.Position) > edge - 60.0;
             return (retreat || blocked) && (o.Time - _progressTime > (retreat ? 1.0 : 3.0) || Distance(me.Position, s.Position) > edge + 20.0);
         });
+        return HeldUnderFire(o, point, clipped) ? point : clipped;
+    }
+
+    private const double HeldFor = 2.5, WalkOutFor = 5.0;
+    private Position2 _heldSpot;
+    private double _heldFrom = -100, _heldSeen = -100, _walkOutUntil = -100;
+
+    /// <summary>
+    /// Amber Classic (29 December 2026, a simulated game at 17:12: Sivir going home from an enemy base stood 25 s between the reach of two
+    /// turrets, outside both, under the fire of minions until she died: every way home was clipped back to where she stood). On its way home, a
+    /// bot whose way has been cut by a turret's reach for 2.5 s without moving, and that is still being hit, walks straight on for 5 s.
+    /// </summary>
+    private bool HeldUnderFire(Observation o, Position2 wanted, Position2 clipped)
+    {
+        var me = o.Self.Unit;
+        if (_option != Option.Retreat && _rest != Rest.Returning) return false;
+        if (o.Time < _walkOutUntil) return true;
+        if (Distance(wanted, clipped) < 100.0) return false;
+        if (o.Time - _heldSeen > 1.0 || Distance(me.Position, _heldSpot) > 60.0)
+        {
+            _heldSpot = me.Position;
+            _heldFrom = o.Time;
+        }
+        _heldSeen = o.Time;
+        if (o.Time - _heldFrom < HeldFor || o.Time - _damaged > 1.5 || o.Self.Casting || me.Immobile || me.Recalling) return false;
+        _walkOutUntil = o.Time + WalkOutFor;
+        return true;
     }
 
     /// <summary>The walk from <paramref name="a"/> to <paramref name="b"/> passes within <paramref name="reach"/> of the unit.</summary>

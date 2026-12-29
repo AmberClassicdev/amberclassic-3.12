@@ -515,8 +515,13 @@ public static class VisibilityRules
         if (entity.Team == team || entity.SeenByBothTeams) return true;
         // NOT RETAIL (Amber Classic practice tool, /vision on): this team sees every living unit.
         if (world.PracticeRevealAll.Contains(team)) return true;
-        var specific = SpecificReveal(world, team, entity);
+        return Reveals(environment, providers, revealsStealth, entity, SpecificReveal(world, team, entity));
+    }
 
+    // RevealsEntity past the units a team always sees, with the timed bubble that shows the unit by itself already looked up.
+    private static bool Reveals(IVisionEnvironment environment, IEnumerable<VisionProvider> providers, Func<Position2, bool> revealsStealth,
+        Entity entity, TimedVisionBubble? specific)
+    {
         var isBuilding = IsBuilding(entity);
         // Sonic Wave's mark reveals its unit through the script's perception bubbles (BlindMonkQOne: 400 and a 50 unit true sight,
         // BBAddUnitPerceptionBubble, WorldState.TimedVisionBubbles), so the unit is inside a provider of the marker's team.
@@ -587,6 +592,58 @@ public static class VisibilityRules
         // Each provider's brush area is scanned once per pass, not per target.
         var passEnvironment = new PassBrushCache(environment, globalVision);
 
+        // The practice reveal (/vision on) shows the units the sight index finds around the team's own sight, so it keeps that index.
+        if (world.PracticeRevealAll.Contains(team))
+            return RawVisibilityAround(world, team, passEnvironment, providers, revealsStealth);
+
+        // NOT RETAIL (server time, 29 December 2026): the team's own units need no test, and every other unit is tested against the providers
+        // that can reach it. The spatial query per provider this replaces cost far more than the tests
+        // themselves, and only narrowed the units to test: a unit out of reach of every provider fails the same test.
+        // A timed bubble shows a unit by itself only when it names the unit or follows it (SpecificReveal), so the others need not look for one.
+        var named = new HashSet<uint>();
+        foreach (var bubble in world.TimedVisionBubbles)
+            if (bubble.Team == team) named.Add(bubble.RevealUnitNetId != 0 ? bubble.RevealUnitNetId : bubble.AnchorNetId);
+        var visible = new HashSet<uint>();
+        var near = new List<VisionProvider>();
+        foreach (var entity in world.Entities.Values)
+        {
+            if (entity.UnitType == UnitType.Missile || !entity.Alive) continue;
+            if (entity.Team == team || entity.SeenByBothTeams)
+            {
+                visible.Add(entity.NetId);
+                continue;
+            }
+            ProvidersInReach(providers, entity.Position, near);
+            if (Reveals(passEnvironment, near, revealsStealth, entity, named.Contains(entity.NetId) ? SpecificReveal(world, team, entity) : null))
+                visible.Add(entity.NetId);
+        }
+        if (world.VisibilityLinks.Count > 0) AddLinkedUnits(world, visible);
+        return visible;
+    }
+
+    /// <summary>
+    /// The providers that can reach a unit at <paramref name="at"/>, in their order. The full tests, a building's too, drop a provider farther than
+    /// its radius; a unit of margin keeps every provider they could keep.
+    /// </summary>
+    public static void ProvidersInReach(IReadOnlyList<VisionProvider> providers, Position2 at, List<VisionProvider> near)
+    {
+        ArgumentNullException.ThrowIfNull(providers);
+        ArgumentNullException.ThrowIfNull(near);
+        near.Clear();
+        for (var index = 0; index < providers.Count; index++)
+        {
+            var provider = providers[index];
+            var dx = provider.Position.X - at.X;
+            var dz = provider.Position.Z - at.Z;
+            var reach = provider.Radius + 1.0;
+            if (dx * dx + dz * dz <= reach * reach) near.Add(provider);
+        }
+    }
+
+    // The raw visibility of a team under the practice reveal: every unit the index finds within a provider's radius (whole cells of it) is tested.
+    private static HashSet<uint> RawVisibilityAround(WorldState world, Team team, IVisionEnvironment passEnvironment,
+        IReadOnlyList<VisionProvider> providers, Func<Position2, bool> revealsStealth)
+    {
         var index = world.IndexUnits(world.Entities.Values.Where(entity => entity.UnitType != UnitType.Missile));
         var candidates = new HashSet<Entity>();
         foreach (var provider in providers)

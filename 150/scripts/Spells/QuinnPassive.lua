@@ -216,8 +216,13 @@ BuffOnHitUnitBuildingBlocks = {
       } },
     } },
   } },
-  { Function = BBGetGameTime, Params = { SecondsVar = "QuinnHitAt", SecondsVarTable = "CharVars" } },
-  { Function = BBSetVarInTable, Params = { DestVar = "QuinnHitOn", DestVarTable = "CharVars", SrcVar = "Target" } },
+  -- A turret is never marked (0 of 346 marks, 117 attacks on structures).
+  { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_AI }, SubBlocks = {
+      { Function = BBGetGameTime, Params = { SecondsVar = "QuinnHitAt", SecondsVarTable = "CharVars" } },
+      { Function = BBSetVarInTable, Params = { DestVar = "QuinnHitOn", DestVarTable = "CharVars", SrcVar = "Target" } },
+    } },
+  } },
 }
 BuffOnDealDamageBuildingBlocks = {
   { Function = BBGetGameTime, Params = { SecondsVar = "QuinnFought", SecondsVarTable = "CharVars" } },

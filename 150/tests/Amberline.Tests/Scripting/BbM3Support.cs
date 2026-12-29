@@ -43,13 +43,13 @@ internal static class BbM3
         /// <c>GameData.ConfigureDefault</c> of its paths for its layout, and its own <paramref name="navigation"/>.
         /// </summary>
         public Match(string champion, string allyChampion = "Annie", string foeChampion = "Orianna", Team team = Team.Order,
-            NavigationGrid? navigation = null, int mapId = GameMaps.Normal, bool foeIsBot = false)
+            NavigationGrid? navigation = null, int mapId = GameMaps.Normal, bool foeIsBot = false, int skin = 0)
         {
             Champion = champion;
             var other = team == Team.Order ? Team.Chaos : Team.Order;
             var roster = new List<SessionParticipantDefinition>
             {
-                new(1, 0, "Hero", champion, team), new(2, 1, "Ally", allyChampion, team),
+                new(1, 0, "Hero", champion, team, SkinId: skin), new(2, 1, "Ally", allyChampion, team),
                 new(3, 2, "Enemy", foeChampion, other, IsBot: foeIsBot), new(4, 3, "FarEnemy", "Ezreal", other),
             };
             Runtime = MatchRuntime.CreateProduction(navigation ?? NavigationGrid.LoadDefault(), GameData.Default, readySettleSeconds: 0, roster: roster,

@@ -150,13 +150,15 @@ public static class LauncherChecks
             try
             {
                 ready.Task.WaitAsync(TimeSpan.FromSeconds(20)).GetAwaiter().GetResult();
-                if (stopCommand) { process.StandardInput.WriteLine("stop"); process.StandardInput.Flush(); }
+                if (stopCommand) { process.StandardInput.WriteLine("stop operator"); process.StandardInput.Flush(); }
                 else process.StandardInput.Close();
                 TestAssert.True(process.WaitForExit(10_000), "owned server must exit after Stop or launcher pipe EOF");
                 TestAssert.Equal(0, process.ExitCode, stderr.GetAwaiter().GetResult());
                 output.GetAwaiter().GetResult();
                 var sessionLog = Directory.GetFiles(logDirectory, "session.jsonl", SearchOption.AllDirectories).Single();
-                TestAssert.True(File.ReadAllLines(sessionLog).Any(line => line.Contains("server.stop", StringComparison.Ordinal)), "graceful stop must flush the final log record");
+                TestAssert.True(File.ReadAllLines(sessionLog).Any(line => line.Contains("server.stop", StringComparison.Ordinal) &&
+                    line.Contains(stopCommand ? "\"reason\":\"operator\"" : "\"reason\":\"launcher-closed\"", StringComparison.Ordinal)),
+                    "graceful stop must flush the final log record, with who asked for it");
             }
             finally
             {

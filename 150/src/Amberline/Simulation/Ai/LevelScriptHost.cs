@@ -475,7 +475,7 @@ public sealed partial class LevelScriptHost : IEndOfGameScript
     /// <summary>
     /// The split of <c>GiveExpToNearHeroesFromNeutral(unit, exp, team, radius)</c> (Reconstruction, see the native's registration): the
     /// living heroes of the team within the radius share <paramref name="experience"/> with
-    /// <see cref="ProgressionRules.SharedUnitExperience"/> (solo factor 1.0), each paid through <paramref name="award"/>. Internal, visible
+    /// <see cref="ProgressionRules.EvenExperienceShare"/>, each paid through <paramref name="award"/>. Internal, visible
     /// to the test assembly, so the combat checks run this split with the production awarder (<c>CombatService.AwardHeroProgress</c>)
     /// and no Lua state.
     /// </summary>
@@ -488,7 +488,7 @@ public sealed partial class LevelScriptHost : IEndOfGameScript
         var recipients = world.Heroes().Where(hero => hero.Alive && hero.Team == team &&
             (hero.Position.X - monster.Position.X) * (hero.Position.X - monster.Position.X) +
             (hero.Position.Z - monster.Position.Z) * (hero.Position.Z - monster.Position.Z) <= radius * radius).ToArray();
-        var share = ProgressionRules.SharedUnitExperience(experience, recipients.Length, 1.0);
+        var share = ProgressionRules.EvenExperienceShare(experience, recipients.Length);
         foreach (var hero in recipients) award(hero, share);
     }
 
@@ -1069,7 +1069,7 @@ public sealed partial class LevelScriptHost : IEndOfGameScript
         // Reconstruction: GiveExpToNearHeroesFromNeutral(unit, exp, team, radius) pays inside the script, as retail's does
         // (NeutralMinionSpawn.luaobj NeutralMinionDeath, proto 0.4). Its split is unrecoverable: the client's body is a bare `ret`
         // and the debug data names only the script helper's wrapper (batch 310). The living heroes of the team within the radius share the
-        // experience with ProgressionRules.SharedUnitExperience (solo factor 1.0), the split the kill path paid before batch 219.
+        // experience evenly (ProgressionRules.EvenExperienceShare), as the kill path does for a camp monster.
         // Batch 771: in 1.0.0.132 only the Twisted Treeline's NeutralMinionDeath (LEVELS/Map4) still calls it; the Summoner's Rift scripts
         // (Map1, Map2, Map6) dropped the call and the kill path pays the monster's own reward (CombatService.NeutralExperienceRecipients).
         _state.Register("GiveExpToNearHeroesFromNeutral", (_, args) =>

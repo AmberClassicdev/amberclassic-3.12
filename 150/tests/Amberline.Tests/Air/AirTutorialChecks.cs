@@ -391,11 +391,11 @@ public static class AirTutorialChecks
             var mine = selections.Single(s => !((string)s["summonerInternalName"]).StartsWith("bot_", StringComparison.Ordinal));
             TestAssert.Equal(22, mine["championId"], "Ashe");
             TestAssert.Equal((double)AirGameDtos.SpellId("SummonerHeal"), mine["spell1Id"], "Heal on D for the Heal lesson");
-            TestAssert.Equal(new[] { "bot_MasterYi_200", "bot_Nunu_100" },
+            TestAssert.Equal(new[] { "bot_Nunu_100", "bot_Trundle_200" },
                 selections.Select(s => (string)s["summonerInternalName"]).Where(name => name.StartsWith("bot_", StringComparison.Ordinal))
                     .OrderBy(name => name, StringComparer.Ordinal).ToArray());
 
-            // The match the TutorialScript expects: its player first on Order, Nunu on Order and Master Yi on Chaos, found by name.
+            // The match the TutorialScript expects: its player first on Order, Nunu on Order and Trundle on Chaos, found by name.
             var roster = MatchRoster.Read(Path.Combine(Directory.EnumerateDirectories(Path.Combine(root, "games")).Single(), "roster.json"));
             TestAssert.Equal(3, roster.Length);
             TestAssert.False(roster[0].IsBot);
@@ -403,7 +403,7 @@ public static class AirTutorialChecks
             TestAssert.Equal(Team.Order, roster[0].Team);
             TestAssert.Equal("SummonerHeal", roster[0].SummonerSpell1);
             TestAssert.True(roster[1] is { IsBot: true, Champion: "Nunu", Team: Team.Order }, "Nunu bot on Order");
-            TestAssert.True(roster[2] is { IsBot: true, Champion: "MasterYi", Team: Team.Chaos }, "Master Yi bot on Chaos");
+            TestAssert.True(roster[2] is { IsBot: true, Champion: "Trundle", Team: Team.Chaos }, "Trundle bot on Chaos");
             var handoff = JsonSerializer.Deserialize<PlatformPendingMatch>(File.ReadAllText(
                 Path.Combine(root, "accounts", "match-handoffs", (int)(double)game["id"] + ".json")), MatchRoster.JsonOptions)!;
             TestAssert.Equal(0, handoff.QueueId, "no queue");

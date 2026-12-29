@@ -1,5 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Inner Flame (Q), 3.12.0.258, and the haste of Inspire, which Riot names
--- KarmaQ. The missile leaves at the end of the cast and flies its whole range; with Mantra it is KarmaQMissileMantra and Mantra ends as it
+-- KarmaQ. The missile leaves at the end of the cast and flies its whole range, 1050 at every rank and 950 with Mantra: Riot sends both
+-- at level one (207 of 207), which is the first entry of their range table; with Mantra it is KarmaQMissileMantra and Mantra ends as it
 -- leaves (Riot).
 SelfExecuteBuildingBlocks = {
   { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
@@ -11,7 +12,7 @@ SelfExecuteBuildingBlocks = {
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0,
         PositionVar = "End" } },
     { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "End", EndPosVar = "End",
-        OverrideCastPosition = false, SlotNumber = 3, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+        OverrideCastPosition = false, SlotNumber = 3, SlotType = ExtraSlots, OverrideForceLevel = 1,
         OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
         UpdateAutoAttackTimer = false } },
     { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "KarmaMantra", ResetDuration = 0 } },
@@ -21,7 +22,7 @@ SelfExecuteBuildingBlocks = {
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0,
         PositionVar = "End" } },
     { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "End", EndPosVar = "End",
-        OverrideCastPosition = false, SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+        OverrideCastPosition = false, SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1,
         OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
         UpdateAutoAttackTimer = false } },
   } },

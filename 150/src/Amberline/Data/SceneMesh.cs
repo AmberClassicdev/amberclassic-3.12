@@ -45,18 +45,21 @@ public static class SceneMesh
     }
 
     /// <summary>
-    /// A scene object's world position. Maps 10 and 12: the middle of its mesh's box plus the <c>Move</c> of its ObjectCFG section, since there the
-    /// .SCB's CentralPoint is a corner of the mesh. In three 3.11 replays of the Howling Abyss every packet that names a building, a turret or a
-    /// health relic by its position holds this value (15 objects of 15 to a tenth of a unit: the Chaos nexus 10935.8, 10719.6, where the CentralPoint
-    /// is 10630.4, 10676.6). The .sco's CentralPoint is the mean of the vertices, the same point only for a symmetrical mesh without a <c>Move</c>:
-    /// it is on none of those three buildings nor of the three moved turrets. Map 10, by the same rule: no 3.12 replay to check it.
-    /// Maps 1 and 8 keep the .SCB point (<see cref="CentralPoint"/>), which already is that sum.
+    /// A scene object's world position: the middle of its mesh's box plus the <c>Move</c> of its ObjectCFG section. The .SCB's CentralPoint is a
+    /// corner of the mesh for the lane nodes of map 1 (50 units off both ways) and for the buildings of maps 10 and 12, and leaves out part of
+    /// the <c>Move</c> of three turrets of map 1. In a 3.12 replay the packets that name the turrets of map 1 by their position hold this value
+    /// (20 of the 24, the three moved ones among them), and the minions make for this middle of the lane nodes; so do three 3.11 replays of the
+    /// Howling Abyss (15 objects of 15). Map 10, by the same rule: no replay to check it. Map 8 keeps the .SCB point (<see cref="CentralPoint"/>):
+    /// its two crystals differ and no packet of the replays names them by position.
     /// </summary>
     public static Position3 PlacementPoint(string scbPath, int mapId, Position3 move = default)
     {
-        if (mapId is not (10 or 12)) return CentralPoint(scbPath);
+        if (mapId is not (1 or 2 or 10 or 12)) return CentralPoint(scbPath);
         var middle = BoxMiddle(scbPath);
-        return new Position3(middle.X + move.X, middle.Y + move.Y, middle.Z + move.Z);
+        var placed = new Position3(middle.X + move.X, middle.Y + move.Y, middle.Z + move.Z);
+        // A mesh whose CentralPoint is that middle keeps it to the last bit (the box is a corner and a size: the sum rounds).
+        var central = CentralPoint(scbPath);
+        return Math.Abs(placed.X - central.X) < 0.01 && Math.Abs(placed.Y - central.Y) < 0.01 && Math.Abs(placed.Z - central.Z) < 0.01 ? central : placed;
     }
 
     /// <summary>The middle of the header's bounding box: its low corner, then its size.</summary>

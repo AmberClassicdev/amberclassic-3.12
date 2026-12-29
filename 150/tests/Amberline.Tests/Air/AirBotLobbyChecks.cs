@@ -59,7 +59,7 @@ public static class AirBotLobbyChecks
             TestAssert.Equal("bot_Annie_100", bot["summonerInternalName"]);
             TestAssert.Equal("100", bot["teamId"]);
             TestAssert.Equal(0d, bot["botSkillLevel"]);
-            TestAssert.Equal("Basic", bot["botSkillLevelName"], "the client's own difficulty text is echoed back");
+            TestAssert.Equal("Beginner", bot["botSkillLevelName"], "the menu's first level, whatever text the client sent");
             TestAssert.True(bot["champion"] is null, "the stock client fills the champion from its registry");
             TestAssert.Equal(0, bot["pickMode"]);
             var selection = ((ArrayCollection)afterAdd["playerChampionSelections"]).Cast<AsObject>()
@@ -70,11 +70,11 @@ public static class AirBotLobbyChecks
             TestAssert.Equal(3d, selection["spell2Id"]);
 
             games.Join(accounts.RegisterPublic("botlate", "testing-password", "Bot Late"), id, "");
-            TestAssert.True(rpc.Route("owner", "gameService", "selectBotChampion", [63d, ClientBot(63, "200", "Beginner")]) is null);
+            TestAssert.True(rpc.Route("owner", "gameService", "selectBotChampion", [63d, ClientBot(63, "200", "Beginner", 1d)]) is null);
             var afterSecond = LastGame(pushed, owner.Id);
             var chaosBot = ((ArrayCollection)afterSecond["teamTwo"]).Cast<AsObject>().Single(p => p.TypeName == BotAlias);
             TestAssert.Equal("bot_Brand_200", chaosBot["summonerInternalName"]);
-            TestAssert.Equal("Beginner", chaosBot["botSkillLevelName"], "a localized difficulty name survives the round trip");
+            TestAssert.Equal(("Intermediate", 1d), ((string)chaosBot["botSkillLevelName"], (double)chaosBot["botSkillLevel"]), "the menu's second level");
             var brand = ((ArrayCollection)afterSecond["playerChampionSelections"]).Cast<AsObject>()
                 .Single(s => (string)s["summonerInternalName"] == "bot_Brand_200");
             TestAssert.Equal(13d, brand["spell1Id"], "BrandBotSummonerSpellsCLASSIC.inibin (eNEWBIE): SummonerMana then SummonerExhaust");
@@ -347,7 +347,7 @@ public static class AirBotLobbyChecks
                     (played.SummonerSpell1, played.SummonerSpell2), $"{played.Champion}'s pair");
                 TestAssert.Equal(played.Champion != "MasterYi", played.RedRunes is null && played.YellowRunes is null && played.BlueRunes is null &&
                     played.BlackRunes is null && played.Masteries is null, $"{played.Champion}: the Basic section ships no page, the jungler has its own");
-                TestAssert.Equal("normal", played.BotProfile);
+                TestAssert.Equal("easy", played.BotProfile, "Beginner");
             }
             TestAssert.Equal(10, MatchRoster.ToParticipants(roster).Length);
             TestAssert.Equal(9, MatchRoster.ToParticipants(roster).Count(p => p.IsBot));
@@ -715,6 +715,43 @@ public static class AirBotLobbyChecks
             "no jungler on the Howling Abyss");
     }
 
+    /// <summary>At Intermediate and Advanced a champion without pages of the client takes those of a client bot of its class; the client's bots, Beginner and the tutorial are unchanged.</summary>
+    [Check("server.air-bot-pages-of-the-other-champions")]
+    public static void BotsWithoutClientPagesTakeTheRolePages()
+    {
+        static bool Bare(MatchPlayer p) => p is { RedRunes: null, YellowRunes: null, BlueRunes: null, BlackRunes: null, Masteries: null };
+        foreach (var skill in new[] { 0, 1, 2 })
+            foreach (var champion in ChampionCatalog.Playable)
+            {
+                var seat = PlatformBots.Seat(champion.Id, Team.Order, skill);
+                var lobby = new PlatformGames.Lobby(1, "Pages", "", 1, 10) { Bots = [new PlatformGames.BotSeat(champion.Id, Team.Order, skill, seat)] };
+                var played = PlatformBotPages.Give(lobby, [seat]).Single();
+                TestAssert.Equal(PlatformBots.IsClientBot(champion.Id), PlatformBotPages.ModelOf(champion.Id) is null, $"{champion.Name}: the client's page or ours");
+                if (PlatformBots.IsClientBot(champion.Id) || skill == 0)
+                {
+                    TestAssert.Equal(seat, played, $"{champion.Name} at level {skill} is unchanged");
+                    TestAssert.Equal(skill == 0, Bare(played), $"{champion.Name} at level {skill}: Beginner alone has no page");
+                    continue;
+                }
+                TestAssert.Equal((5, 5, 5, 1, 15), (played.RedRunes!.Length, played.YellowRunes!.Length, played.BlueRunes!.Length, played.BlackRunes!.Length,
+                    played.Masteries!.Values.Sum()), $"{champion.Name} at level {skill} has a page of the client's size");
+                var model = PlatformBots.Seat(ChampionCatalog.ByName(PlatformBotPages.ModelOf(champion.Id)!)!.Id, Team.Order, skill);
+                TestAssert.Equal(string.Join(",", model.RedRunes!.Concat(model.YellowRunes!).Concat(model.BlueRunes!).Concat(model.BlackRunes!)),
+                    string.Join(",", played.RedRunes.Concat(played.YellowRunes).Concat(played.BlueRunes).Concat(played.BlackRunes)), $"{champion.Name}'s runes");
+                TestAssert.True(model.Masteries!.OrderBy(m => m.Key).SequenceEqual(played.Masteries!.OrderBy(m => m.Key)), $"{champion.Name}'s masteries");
+                TestAssert.Equal((seat.SummonerSpell1, seat.SummonerSpell2), (played.SummonerSpell1, played.SummonerSpell2), $"{champion.Name} keeps its spells");
+                _ = MatchRoster.ToParticipants([new MatchPlayer("Player", "Garen", Team.Chaos, "SummonerFlash", "SummonerDot"), played]);
+                lobby.Mode = GameMaps.TutorialMode;
+                TestAssert.Equal(seat, PlatformBotPages.Give(lobby, [seat]).Single(), "the tutorials are unchanged");
+            }
+        // The bot that jungles keeps the jungle page.
+        var team = new[] { "Garen", "LeeSin", "Orianna", "Vayne", "Thresh" }.Select(name => ChampionCatalog.ByName(name)!.Id).ToArray();
+        var five = new PlatformGames.Lobby(2, "Jungle", "", 1, 10) { Bots = [.. team.Select(id => new PlatformGames.BotSeat(id, Team.Order, 1, PlatformBots.Seat(id, Team.Order, 1)))] };
+        var bots = PlatformBotPages.Give(five, PlatformGames.JunglerSmite(GameMaps.Normal, GameMaps.ClassicMode, [], [.. five.Bots.Select(bot => bot.Loadout)]));
+        TestAssert.Equal(1, bots[1].Masteries!.GetValueOrDefault(611), "Lee Sin jungles with the jungle masteries");
+        TestAssert.True(bots.All(bot => !Bare(bot)), "every Intermediate bot has a page");
+    }
+
     /// <summary>
     /// A champion with no shipped &lt;X&gt;Bot*.inibin gets batch 160's reconstructed loadout, never an
     /// empty one (the 29 September 2026 bot cards showed empty summoner spells): the platform default
@@ -780,12 +817,12 @@ public static class AirBotLobbyChecks
 
     // What the stock TeamSelectionController sends: BotParticipant with the picked champion and
     // teamId "100" (blue/order) or "200" (purple/chaos).
-    private static AsObject ClientBot(int champion, string teamId, string difficulty = "Basic")
+    private static AsObject ClientBot(int champion, string teamId, string difficulty = "Basic", double level = 0d)
     {
         var name = AirGameDtos.ChampionNames[champion];
         var dto = ((ArrayCollection)AirDtos.Champions()).Cast<AsObject>().Single(c => Convert.ToInt32(c["championId"]) == champion);
         return AirWire.Object(BotAlias, ("summonerName", name + " bot"), ("summonerInternalName", $"bot_{name}_{teamId}"),
-            ("teamId", teamId), ("botSkillLevel", 0d), ("botSkillLevelName", difficulty), ("champion", dto));
+            ("teamId", teamId), ("botSkillLevel", level), ("botSkillLevelName", difficulty), ("champion", dto));
     }
 
     private static AsObject LastGame(List<(long Account, AsObject Body)> pushed, long account) =>

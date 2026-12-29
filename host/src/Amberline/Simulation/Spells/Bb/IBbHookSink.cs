@@ -162,7 +162,7 @@ public interface IBbHookSink
     /// A hero's attack missile reached the corpse of its target (it died in flight). Nothing is hit, but a chain attack
     /// (<paramref name="attackOverride"/>, the launch-time flag) goes on from there like the client's chain missile.
     /// </summary>
-    void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride) { }
+    void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride, BasicAttackOutcome outcome) { }
 
     /// <summary>A hero is about to deal damage, before mitigation (CharOnPreDealDamage); returns the amount to use.</summary>
     double OnPreDealDamage(Entity source, Entity target, double amount, DamageType type, DamageSourceKind? kind);

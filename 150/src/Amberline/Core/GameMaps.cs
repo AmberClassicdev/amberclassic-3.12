@@ -87,7 +87,7 @@ public static partial class GameMaps
     /// <summary>
     /// The mode string of both tutorials at the Platform: AIR <c>GameMode.TUTORIAL</c> = "TUTORIAL". The client compares the
     /// SynchVersion mode case-blind with "Tutorial" and then loads <c>Data\LoadingScreen\TutorialModeSettings.ini</c>, Battle Training's
-    /// screen; the Basic Tutorial's client is told CLASSIC (<see cref="ClientModeOf"/>, batch 674).
+    /// screen. In 3.12 the Basic Tutorial's client is told TUTORIAL too (<see cref="ClientModeOf"/>).
     /// </summary>
     public const string TutorialMode = "TUTORIAL";
 
@@ -115,15 +115,11 @@ public static partial class GameMaps
         : (platformMapId, mode ?? ModeOf(platformMapId));
 
     /// <summary>
-    /// Batch 674: the mode string the game client is sent (SynchVersion; the hero-stats file the client reads, <c>DATA\Globals\&lt;mode&gt;_Stats</c>).
-    /// The client loads <c>Data\LoadingScreen\TutorialModeSettings.ini</c> (Battle Training's advanced_tutorial_loadscreen.dds and title) for a
-    /// mode equal, case-blind, to "Tutorial", and for any other mode <c>LEVELS\&lt;map&gt;\Mission.ini [LoadScreen] Default</c>, which on Map3 is
-    /// "Tutorial": <c>TutorialSettings.ini</c>, basic_tutorial_loadscreen.dds and the TutorialLoadScreen class. So
-    /// the Basic Tutorial's own screen shows only in a mode other than TUTORIAL, and the client ships three (CLASSIC, ODIN, TUTORIAL _Stats and
-    /// RecItems files; RecItemsTUTORIAL only for Battle Training's ten champions). Reconstruction: the Basic Tutorial's client is told CLASSIC.
-    /// The Platform's mode (AIR GameMode.TUTORIAL, the results, recent games and the reward rule) stays TUTORIAL.
+    /// The mode string the game client is sent (SynchVersion; the hero-stats file the client reads, <c>DATA\Globals\&lt;mode&gt;_Stats</c>): the match's own.
+    /// The Basic Tutorial's was CLASSIC on Map3, for its loading screen. In 3.12 it plays on Map12, and the client compares the mode with "TUTORIAL"
+    /// (0x92c680) for all its tutorial rules, among them the close of a tip dialogue (0x9e284d), without which the script stops at the keyboard tip.
     /// </summary>
-    public static string ClientModeOf(int mapId, string mode) => mapId == Tutorial && mode == TutorialMode ? ClassicMode : mode;
+    public static string ClientModeOf(int mapId, string mode) => mode;
 
     /// <summary>
     /// Whether a map id names a map this line's server loads: Summoner's Rift, the Proving Grounds (Map3), The Crystal Scar, the line's

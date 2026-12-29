@@ -140,9 +140,9 @@ public static class NavigationChecks
         TestAssert.Equal(24, MapDefinitions.Turrets.Count);
         TestAssert.Equal(6, MapDefinitions.Inhibitors.Count);
         TestAssert.Equal(2, MapDefinitions.Nexuses.Count);
-        TestAssert.Equal(19, MapDefinitions.LanePaths["L"].Count);
-        TestAssert.Equal(19, MapDefinitions.LanePaths["C"].Count);
-        TestAssert.Equal(19, MapDefinitions.LanePaths["R"].Count);
+        TestAssert.Equal(18, MapDefinitions.LanePaths["L"].Count);
+        TestAssert.Equal(17, MapDefinitions.LanePaths["C"].Count);
+        TestAssert.Equal(18, MapDefinitions.LanePaths["R"].Count);
         TestAssert.Equal(0xFFF97DB5u, MapDefinitions.BuildingNetId("HQ_T1"));
         TestAssert.Equal(0xFFF02C0Fu, MapDefinitions.BuildingNetId("HQ_T2"));
         TestAssert.Equal(Team.Order, MapDefinitions.Turrets[0].Team);
@@ -159,9 +159,9 @@ public static class NavigationChecks
             MapDefinitions.Turrets.Single(turret => turret.Name == "Turret_OrderTurretShrine").Tier);
         TestAssert.Equal(0xFFD23C3Eu, MapDefinitions.Inhibitors.Single(i => i.Name == "Barracks_T1_L1").NetId);
         TestAssert.Equal(0xFFFF8F1Fu, MapDefinitions.Inhibitors.Single(i => i.Name == "Barracks_T2_C1").NetId);
-        TestAssert.Equal(new LaneSpawnApproach(2, 1), MapDefinitions.LaneSpawnApproaches["L"]);
-        TestAssert.Equal(new LaneSpawnApproach(2, 2), MapDefinitions.LaneSpawnApproaches["C"]);
-        TestAssert.Equal(new LaneSpawnApproach(1, 2), MapDefinitions.LaneSpawnApproaches["R"]);
+        TestAssert.Equal(new LaneSpawnApproach(1, 1), MapDefinitions.LaneSpawnApproaches["L"]);
+        TestAssert.Equal(new LaneSpawnApproach(1, 1), MapDefinitions.LaneSpawnApproaches["C"]);
+        TestAssert.Equal(new LaneSpawnApproach(1, 1), MapDefinitions.LaneSpawnApproaches["R"]);
         TestAssert.Near(91.4874,
             MapDefinitions.MidLaneMinClearanceFromData(type => type == MinionType.Melee ? 35.7437 : 55.7437),
             1e-9);

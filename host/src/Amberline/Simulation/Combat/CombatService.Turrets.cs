@@ -98,7 +98,8 @@ public sealed partial class CombatService
     {
         ArgumentNullException.ThrowIfNull(turret);
         var candidates = _world.Entities.Values
-            .Where(candidate => eligible(candidate) && InAcquisitionRange(turret, candidate) &&
+            // The distance first: it turns most units away, and what is eligible (a hidden unit's detection) costs far more to ask.
+            .Where(candidate => InAcquisitionRange(turret, candidate) && eligible(candidate) &&
                 TurretSeesTarget(turret, candidate))
             .Select(candidate => (Entity: candidate,
                 Distance: DistanceSquared(turret.Position, candidate.Position)))

@@ -3724,6 +3724,36 @@ public static partial class BrainChecks
         TestAssert.Near(6000 + edge + 600, Goal(retreat: true, still: 2.0).X, 1.0, "a stuck retreat aims 600 beyond it");
     }
 
+    [Check("brain.utility-held-under-fire")]
+    public static void UtilityHeldUnderFireWalksOut()
+    {
+        // Amber Classic, 29 December 2026 (simulated game, 17:12): Sivir on her way home stood 25 s at the reach of the turrets under minion fire.
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        double Last(bool hit, bool retreat = true, bool moves = false)
+        {
+            var brain = new UtilityBrain(0, NoHand);
+            void Set(string name, object value) => typeof(UtilityBrain).GetField(name, Private)!.SetValue(brain, value);
+            var x = 0.0;
+            for (var i = 0; i < 8; i++)
+            {
+                var o = Rift(hp: 0.4, at: 7100 + (moves ? 100 * i : 0));
+                o.Time += 0.5 * i;
+                o.Structures.Add(Turret(700, Team.Chaos, 6000));
+                o.Structures[0].AttackRange = 775;
+                Set("_turretHeld", 700u);
+                Set("_progressTime", o.Time);
+                Set("_damaged", hit ? o.Time - 0.2 : -100.0);
+                if (retreat) { var option = typeof(UtilityBrain).GetField("_option", Private)!; option.SetValue(brain, Enum.ToObject(option.FieldType, 4)); }
+                x = ((Position2)typeof(UtilityBrain).GetMethod("AvoidTurrets", Private)!.Invoke(brain, [o, new Position2(3000, 0)])!).X;
+            }
+            return x;
+        }
+        TestAssert.Near(3000, Last(hit: true), 1.0, "held at the edge and hit for 2.5 s: it walks on home");
+        TestAssert.True(Last(hit: false) > 6000, "not hit: it keeps out of the turret's reach");
+        TestAssert.True(Last(hit: true, retreat: false) > 6000, "not on its way home: it keeps out of the turret's reach");
+        TestAssert.True(Last(hit: true, moves: true) > 6000, "still moving: it keeps out of the turret's reach");
+    }
+
     [Check("brain.utility-returning-clears-a-held-edge")]
     public static void UtilityReturningWalkClearsAHeldTurretEdge()
     {

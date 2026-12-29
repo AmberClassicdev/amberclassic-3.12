@@ -32,7 +32,15 @@ BuffOnUpdateActionsBuildingBlocks = {
         CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBSetVarInTable, Params = { DestVar = "JinxBoostAt", DestVarTable = "CharVars", SrcValue = -1 } },
       { Function = BBMissileEffect312, Params = { EffectName = "Jinx_R_Booster.troy", MissileIDVar = "JinxFlying",
-          MissileIDVarTable = "CharVars", BoneName = "Root", OnTarget = true } },
+          MissileIDVarTable = "CharVars", BoneName = "Root", OnTarget = true, EffectIDVar = "JinxBooster",
+          EffectIDVarTable = "CharVars" } },
     } },
+  } },
+  -- The booster goes one frame after a rocket hits, be it a later rocket (27 of 27 in 3.12 and 3.13); one that hits nobody keeps it.
+  { Function = BBIf, Params = { Src1Var = "JinxRocketHit", Src1VarTable = "CharVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "JinxRocketHit", DestVarTable = "CharVars", SrcValue = 0 } },
+    { Function = BBSetVarInTable, Params = { DestVar = "JinxBoostAt", DestVarTable = "CharVars", SrcValue = -1 } },
+    { Function = BBSpellEffectRemove, Params = { EffectIDVar = "JinxBooster", EffectIDVarTable = "CharVars" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "JinxBooster", DestVarTable = "CharVars", SrcValue = 0 } },
   } },
 }

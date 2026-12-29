@@ -39,6 +39,8 @@ public sealed class GameManager : IAsyncDisposable
         public Dictionary<int, string> Claims = [];
         public ManagedMatchStatus Status = new(false, false, [], []);
         public CancellationTokenSource Stop = new();
+        /// <summary>NOT RETAIL: who or what ended the match, written with the server's own last line (server.stop).</summary>
+        public string StopReason = "";
         public Task Runner = Task.CompletedTask;
         public TaskCompletionSource Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -284,14 +286,15 @@ public sealed class GameManager : IAsyncDisposable
         return found;
     }
 
-    public async Task StopAsync(HostGuest guest, Guid id)
+    /// <param name="reason">Why, for the match's own log: a stop left no trace of who asked for it. One line.</param>
+    public async Task StopAsync(HostGuest guest, Guid id, string? reason = null)
     {
         Task runner;
         lock (_gate)
         {
             var game = Find(id);
             if (!guest.Admin && guest.Id != game.Owner.Id) throw new RemoteFault(403, "Only the creator or host can stop this game.");
-            if (!IsTerminal(game.State)) { game.State = "Stopping"; game.Stop.Cancel(); }
+            if (!IsTerminal(game.State)) { game.StopReason = reason ?? (guest.Admin ? "operator" : "creator"); game.State = "Stopping"; game.Stop.Cancel(); }
             runner = game.Runner;
         }
         await runner;
@@ -369,6 +372,7 @@ public sealed class GameManager : IAsyncDisposable
                 game.Stop.Token.ThrowIfCancellationRequested();
                 if (game.Finished.Task.IsCompleted)
                 {
+                    game.StopReason = "finished";
                     await Task.Delay(TimeSpan.FromSeconds(_settings.FinishedGraceSeconds), game.Stop.Token);
                     break;
                 }
@@ -376,7 +380,7 @@ public sealed class GameManager : IAsyncDisposable
                 {
                     var elapsed = DateTimeOffset.UtcNow - startedAt;
                     if ((!game.Status.Started && elapsed.TotalMinutes >= _settings.WaitingTimeoutMinutes) || elapsed.TotalHours >= _settings.MaxGameHours)
-                    { game.Error = "Game stopped after the host time limit."; break; }
+                    { game.Error = "Game stopped after the host time limit."; game.StopReason = "time-limit"; break; }
                 }
                 await Task.WhenAny(exit, Task.Delay(500, game.Stop.Token));
             }
@@ -408,7 +412,7 @@ public sealed class GameManager : IAsyncDisposable
                     {
                         try
                         {
-                            await process.StandardInput.WriteLineAsync("stop");
+                            await process.StandardInput.WriteLineAsync(game.StopReason.Length == 0 ? "stop" : $"stop {game.StopReason}");
                             await process.StandardInput.FlushAsync();
                             process.StandardInput.Close();
                             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -437,7 +441,7 @@ public sealed class GameManager : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Task[] pending;
-        lock (_gate) { _closing = true; foreach (var g in _games.Values) g.Stop.Cancel(); pending = _games.Values.Select(g => g.Runner).ToArray(); }
+        lock (_gate) { _closing = true; foreach (var g in _games.Values.Where(g => !g.Runner.IsCompleted)) { if (g.StopReason.Length == 0) g.StopReason = "host-shutdown"; g.Stop.Cancel(); } pending = _games.Values.Select(g => g.Runner).ToArray(); }
         await Task.WhenAll(pending);
         lock (_gate) foreach (var g in _games.Values) g.Stop.Dispose();
     }

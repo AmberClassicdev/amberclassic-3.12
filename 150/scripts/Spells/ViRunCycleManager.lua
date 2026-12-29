@@ -8,6 +8,14 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "RunStep", DestVarTable = "CharVars", SrcValue = 1 } },
 }
 BuffOnUpdateActionsBuildingBlocks = {
+  -- ViE's other clip, 6 s after the cast (Riot: 5.99 to 6.21).
+  { Function = BBIf, Params = { Src1Var = "OtherPunch", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "OtherPunch", Src2VarTable = "CharVars", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+      { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Spell2", OwnerVar = "Owner" } },
+      { Function = BBSetVarInTable, Params = { DestVar = "OtherPunch", DestVarTable = "CharVars", SrcValue = 0 } },
+    } },
+  } },
   { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "ViR" }, SubBlocks = {
     { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "ViQ" }, SubBlocks = {
       { Function = BBGetStat, Params = { Stat = GetMovementSpeed, TargetVar = "Owner", DestVar = "MS" } },

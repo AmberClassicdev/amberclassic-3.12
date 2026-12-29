@@ -216,6 +216,54 @@ public static class Rework312Checks
         for (var slot = 0; slot < 3; slot++) TestAssert.Near(3.0, match.Hero.SpellCooldowns[slot], 0.1, $"slot {slot} keeps 30%");
     }
 
+    [Check("authored312.master-yi-the-blade-of-his-chosen-skin-follows-wuju-style")]
+    public static void MasterYiChosenBlade()
+    {
+        foreach (var skin in new[] { 0, 1, 2, 3, 4, 5 })
+        {
+            using var match = new Match("MasterYi", skin: skin);
+            match.Hero.Position = new Position2(7000, 7000);
+            match.Foe.Position = new Position2(7400, 7000);
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            string Shown() => string.Join(",", match.Log.EffectCalls.Where(call => call.Name.StartsWith("MasterYi_Skin02_Glow_Sword_", StringComparison.OrdinalIgnoreCase) &&
+                !match.Log.Killed.Contains(call.Id)).Select(call => call.Name[27..^5]));
+            match.Advance(0.3);
+            if (skin != 2)
+            {
+                match.Hero.SpellRanks[2] = 1;
+                match.Advance(0.3);
+                TestAssert.Equal("", Shown(), $"skin {skin} has its sword in its mesh");
+                continue;
+            }
+            TestAssert.Equal("Blue", Shown(), "Wuju Style not learned");
+            for (var slot = 0; slot < 4; slot++) match.Hero.SpellRanks[slot] = 1;
+            match.Refill();
+            match.Advance(0.3);
+            TestAssert.Equal("Green", Shown(), "ready");
+            TestAssert.True(match.Cast(0, match.Foe), "Q accepted");
+            var hidden = false;
+            for (var step = 0; step < 60; step++)
+            {
+                match.Advance(0.033);
+                hidden |= Shown() == "";
+                TestAssert.False(Shown().Contains(','), "never two blades");
+            }
+            TestAssert.True(hidden, "no blade while Alpha Strike hides him");
+            TestAssert.Equal("Green", Shown(), "back with him");
+            TestAssert.True(match.Cast(2, match.Hero), "E accepted");
+            match.Advance(0.5);
+            TestAssert.Equal("Red", Shown(), "active");
+            match.Advance(5.5);
+            TestAssert.Equal("Blue", Shown(), "on cooldown");
+            match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
+            match.Advance(1.0);
+            TestAssert.Equal("Blue", Shown(), "he keeps it when he dies");
+            match.Hero.SpellCooldowns[2] = 0.0;
+            match.Advance(0.3);
+            TestAssert.Equal("Green", Shown(), "and it still follows Wuju Style");
+        }
+    }
+
     [Check("authored312.sejuani-arctic-assault-stops-at-the-first-champion")]
     public static void SejuaniArcticAssault()
     {
@@ -362,5 +410,43 @@ public static class Rework312Checks
         TestAssert.True(Buff(match.Ally, "KarmaSolKimShield") is not null, "the target's shield");
         TestAssert.True(Buff(match.Hero, "KarmaSolKimShieldLocket") is not null, "Karma's, half of the damage");
         TestAssert.Near(60.0, Hits(match)[0].Raw, 0.5, "60 at rank one");
+    }
+
+    /// <summary>Riot's replays of 3.11 and 3.12: the burst 50 before the centre of the unit struck, on the missile's path (99 bursts); the missile's 1050 at
+    /// every rank (161 of 161).</summary>
+    [Check("authored312.karma-inner-flame-bursts-on-its-path-and-flies-1050-at-every-rank")]
+    public static void KarmaInnerFlamePlace()
+    {
+        foreach (var rank in new[] { 1, 5 })
+        {
+            using var match = Arena("Karma", rank, 1020.0);
+            match.Foe.Position = new Position2(8020, 7040);
+            TestAssert.True(match.Cast(0, at: new Position2(8020, 7000)), "Q accepted");
+            match.Advance(1.2);
+            var burst = match.Log.EffectCalls.Where(call => call.Name.Equals("tempkarma_Q_Explosion.troy", StringComparison.OrdinalIgnoreCase)).ToList();
+            TestAssert.Equal(1, burst.Count, $"rank {rank}: a unit 1020 away is struck");
+            TestAssert.Near(7970.0, burst[0].Source!.Value.X, 2.0, "50 before its centre");
+            TestAssert.Near(7000.0, burst[0].Source!.Value.Z, 2.0, "on the path");
+        }
+    }
+
+    /// <summary>The three Defiances of a 3.13 replay: one wave where the target was, one that goes with Karma.</summary>
+    [Check("authored312.karma-defiance-draws-a-wave-on-the-target-and-one-on-karma")]
+    public static void KarmaDefianceWaves()
+    {
+        foreach (var self in new[] { false, true })
+        {
+            using var match = Arena("Karma", distance: 700.0);
+            match.Ally.Position = new Position2(7300, 7000);
+            TestAssert.True(match.Cast(3), "Mantra accepted");
+            match.Advance(0.1);
+            TestAssert.True(match.Cast(2, self ? match.Hero : match.Ally), "E accepted");
+            match.Advance(0.2);
+            var waves = match.Log.EffectCalls.Where(call => call.Name.Equals("tempkarma_soulshield_buf_mantra.troy", StringComparison.OrdinalIgnoreCase)).ToList();
+            TestAssert.Equal(2, waves.Count, "two waves");
+            TestAssert.Equal(match.Hero.NetId, waves[0].Bind, "one goes with Karma");
+            TestAssert.Equal(0u, waves[1].Bind, "one stays");
+            TestAssert.Near(self ? 7000.0 : 7300.0, waves[1].Source!.Value.X, 2.0, "where the target was");
+        }
     }
 }

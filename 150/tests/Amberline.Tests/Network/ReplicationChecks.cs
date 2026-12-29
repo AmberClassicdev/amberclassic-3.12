@@ -350,6 +350,38 @@ public static class ReplicationChecks
         TestAssert.False(orderObserver.View.Visible.Contains(foe.NetId), "the effect reveals nothing");
     }
 
+    // A kept effect bound to a unit is given to whoever sees that unit later, as long as the unit is there: once it has left the world, sight of the
+    // place where it stood shows nothing (shyvana_flameBreath_reignite, which no script removes, came back on minions long gone).
+    [Check("replication.kept-effect-ends-with-a-unit-that-left-the-world")]
+    public static void KeptEffectEndsWithAUnitThatLeftTheWorld()
+    {
+        foreach (var leaves in new[] { false, true })
+        {
+            var clock = new GameClock();
+            clock.SetVirtual(100);
+            var world = new WorldState(clock);
+            var hero = world.Register(new Entity(1, EntityKind.Hero, UnitType.Hero, Team.Order, new(3000, 3000)) { ChampionName = "Shyvana" });
+            var minion = world.Register(new Entity(2, EntityKind.Minion, UnitType.Minion, Team.Chaos, new(3300, 3000)) { ChampionName = "Red_Minion_Basic", Name = "Minion" });
+            var delivery = new ReplicationDelivery(world, Services(), new OpenVisionEnvironment(),
+                _ => Array.Empty<VisionProvider>(), (_, _) => false);
+            var observer = new ReplicationObserver(1, Team.Order, hero.NetId, new CaptureReplicationTransport());
+            delivery.AddObserver(observer);
+            delivery.Flush();
+            hero.Position = new Position2(11000, 11000);
+            delivery.Flush();
+            TestAssert.True(observer.View.Known.Contains(minion.NetId) && !observer.View.Visible.Contains(minion.NetId), "the minion is held but fogged");
+            delivery.Enqueue(new EffectCreateReplicationMessage(FxPackets.CreateGroup(1, 0x9201, minion.Position, new NavigationBounds(0, 0, 0, 0), (_, _) => 0,
+                targetNetId: minion.NetId, bindNetId: minion.NetId), 0x9201, minion.Position, Persistent: true, BindNetId: minion.NetId));
+            delivery.Flush();
+            TestAssert.False(observer.View.Effects.Contains(0x9201), "the effect needs sight of its minion");
+            if (leaves) world.Remove(minion.NetId);
+            hero.Position = new Position2(3000, 3000);
+            delivery.Flush();
+            TestAssert.Equal(!leaves, observer.View.Effects.Contains(0x9201),
+                leaves ? "nothing is drawn where a gone minion stood" : "late sight of the minion shows its effect");
+        }
+    }
+
     // Batch 306 (owner decision, 26 October 2026; batch 264's open question 1): a script unit (BBSpawnMinion, EntityKind.Monster) without a
     // VisibilitySize sees its own perception bubble, (percent + 1) * CharacterData PerceptionBubbleRadius + flat, the bubble the client's
     // shared minion creation handler makes for it. Before: no sight.
@@ -986,6 +1018,8 @@ public static class ReplicationChecks
         });
         runtime.Delivery.SetManagedBallProjection(new BallProjection(9, hero.NetId, hero.Team, ball.Position));
 
+        var client = new CaptureReplicationTransport();
+        runtime.Delivery.AddObserver(new ReplicationObserver(1, Team.Order, hero.NetId, client));
         runtime.Delivery.Flush();
         ball.Position = new Position2(ball.Position.X + 120.0, ball.Position.Z + 80.0);
         runtime.Delivery.Flush();
@@ -1001,6 +1035,10 @@ public static class ReplicationChecks
         ball.Alive = false;
         runtime.Delivery.Flush();
         TestAssert.False(runtime.Delivery.Balls.Any(projection => projection.NetId == 9), "the projection goes with the unit");
+        var ofBall = client.Packets.Where(packet => packet.EntityReferences.Any(reference => reference.NetId == 9)).ToArray();
+        TestAssert.Equal((byte)0xA7, ofBall[^1].Plaintext.Span[0], "the ball's last packet is its death (3.12 replay 54bf8f8f), so the client drops it");
+        TestAssert.Equal(1, ofBall.Count(packet => packet.Plaintext.Span[0] == 0xA7), "one death for one ball");
+        TestAssert.False(ofBall.Any(packet => packet.Plaintext.Span[0] is 0x55 or 0x3A), "no leave before the death");
     }
 
     [Check("replication.death-brush-lifecycle")]

@@ -122,14 +122,11 @@ public sealed record MapLayout(
     /// Reconstruction: the turret order (the create order, and the Order turrets' perception bubble ids) follows the Summoner's Rift table's
     /// rule: Order before Chaos, the fountain shrine last, the rest by name.
     /// </summary>
-    public static MapLayout FromScene(GameDataPaths paths) => FromScene(paths, null, null);
+    public static MapLayout FromScene(GameDataPaths paths) => FromScene(paths, null);
 
     /// <param name="paths">The map.</param>
     /// <param name="place">Where a scene mesh stands (by its file name); its CentralPoint when null.</param>
-    /// <param name="detours">Per lane, the waypoints after the Order barracks marker and before the Chaos one. Each team's route leaves out
-    /// the other end's marker and detours (the approach), so it still ends at the last __NAV marker before the enemy's barracks.</param>
-    private static MapLayout FromScene(GameDataPaths paths, Func<string, Position2>? place,
-        IReadOnlyDictionary<string, (Position2[] Order, Position2[] Chaos)>? detours)
+    private static MapLayout FromScene(GameDataPaths paths, Func<string, Position2>? place)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var scene = new SceneFiles(paths);
@@ -183,13 +180,10 @@ public sealed record MapLayout(
         // positions, behind the inhibitor. Its two-underscore markers lie on the inhibitors.
         string BarracksMarker(string side, string lane) =>
             scene.Mesh($"____P_{side}_Spawn_Barracks__{lane}01") ?? scene.Required($"__P_{side}_Spawn_Barracks__{lane}01");
-        (Position2[] Order, Position2[] Chaos) Detours(string lane) =>
-            detours is not null && detours.TryGetValue(lane, out var found) ? found : ([], []);
         IReadOnlyList<Position2> Spine(string lane)
         {
-            List<Position2> spine = [place(BarracksMarker("Order", lane)), .. Detours(lane).Order];
+            List<Position2> spine = [place(BarracksMarker("Order", lane))];
             for (var node = 2; scene.Mesh($"__NAV_{lane}0{node}") is { } marker; node++) spine.Add(place(marker));
-            spine.AddRange(Detours(lane).Chaos);
             spine.Add(place(BarracksMarker("Chaos", lane)));
             return spine;
         }
@@ -197,43 +191,24 @@ public sealed record MapLayout(
             At("__Spawn_T1"), At("__Spawn_T2"), orderShop, place(orderShop), chaosShop, place(chaosShop),
             lanes, new ReadOnlyDictionary<string, IReadOnlyList<Position2>>(lanes.ToDictionary(lane => lane, Spine, StringComparer.Ordinal)),
             new ReadOnlyDictionary<string, LaneSpawnApproach>(lanes.ToDictionary(lane => lane,
-                lane => new LaneSpawnApproach(1 + Detours(lane).Order.Length, 1 + Detours(lane).Chaos.Length), StringComparer.Ordinal)));
+                _ => new LaneSpawnApproach(1, 1), StringComparer.Ordinal)));
     }
 
     /// <summary>
-    /// Summoner's Rift (map 1) and the Harrowing rift (map 2, batch 601): <see cref="FromScene"/> applied to the map's own scene, every
-    /// mesh at its exact CentralPoint (batch 599, owner decision: the batch-595 rule that kept the old tables' rounding is gone), with an
-    /// earlier port's lane additions kept as rules (the same names and offsets on both maps, whose scenes name the same markers):
-    /// <list type="bullet">
-    /// <item>Reconstruction (the earlier ports of 20 and 29 July 2026), lane detours: one waypoint beside an inhibitor on the Order L and C exits and
-    /// the Chaos C and R ones, each fixing one measured tight leg (a 3.7-unit margin by Barracks_T1_L1, an inhibitor detour on the centre
-    /// lane, 82.8 units of clearance on the last R leg); they make the approaches 2/1 (L), 2/2 (C) and 1/2 (R).</item>
-    /// <item>Reconstruction (the same ports), nudges: the centre lane's two spawns stand off their barracks markers (a detour off the HQ),
-    /// and __NAV_L015, __NAV_R04 and __NAV_R07 are moved off the 260-unit turret path stamp (<see cref="MapDefinitions.TurretPathStampRadius"/>)
-    /// by a perpendicular sidestep. The batch-556 node correction (WaveScheduler.LaneRoute) leaves the nudged nodes alone: each is pathing
-    /// floor (<c>map4.summoners-rift-lanes-unchanged</c>).</item>
-    /// </list>
-    /// The offsets are the port's own adjustments, not values of the game's files.
+    /// Summoner's Rift (map 1) and the Harrowing rift (map 2): <see cref="FromScene"/> applied to the map's own scene. The minions make for the
+    /// scene's own lane nodes and nothing else (twelve 3.12 replays). The two Order barracks beside the nexus put their minions a little further
+    /// out than their marker: (1450, 1675) for the centre lane and (1554, 1319) for the right one, measured on 1 015 and 1 026 spawns.
     /// </summary>
     private static MapLayout SummonersRift(GameDataPaths paths)
     {
         var scene = new SceneFiles(paths);
         var nudges = new Dictionary<string, Position2>(StringComparer.Ordinal)
         {
-            ["__P_Order_Spawn_Barracks__C01"] = new(58.73, 63.33),
-            ["__P_Chaos_Spawn_Barracks__C01"] = new(-25.39, -68.29),
-            ["__NAV_L015"] = new(-0.1, 10.0),
-            ["__NAV_R04"] = new(-0.56, -40.0),
-            ["__NAV_R07"] = new(-0.92, 9.96),
+            ["__P_Order_Spawn_Barracks__C01"] = new(31.6, -11.4),
+            ["__P_Order_Spawn_Barracks__R01"] = new(66.9, 16.9),
         };
         Position2 Place(string mesh) => nudges.TryGetValue(mesh, out var nudge) ? scene.Central(mesh) + nudge : scene.Central(mesh);
-        Position2 Beside(string inhibitor, double x, double z) => scene.Central(inhibitor) + new Position2(x, z);
-        return FromScene(paths, Place, new Dictionary<string, (Position2[] Order, Position2[] Chaos)>(StringComparer.Ordinal)
-        {
-            ["L"] = ([Beside("Barracks_T1_L1", 410.7418, 41.355)], []),
-            ["C"] = ([Beside("Barracks_T1_C1", -218.1754, 288.8053)], [Beside("Barracks_T2_C1", 155.2999, -280.6791)]),
-            ["R"] = ([], [Beside("Barracks_T2_R1", -458.7539, 75.8262)]),
-        });
+        return FromScene(paths, Place);
     }
 
     /// <summary>How far outside its nexus's pathfinding circle a lane spawn that stood inside it is put (<see cref="TwistedTreeline2012"/>).</summary>
@@ -274,7 +249,7 @@ public sealed record MapLayout(
             }
         if (nudges.Count == 0) return plain;
         Position2 Place(string mesh) => nudges.TryGetValue(mesh, out var nudge) ? scene.Central(mesh) + nudge : scene.Central(mesh);
-        return FromScene(paths, Place, null);
+        return FromScene(paths, Place);
     }
 
     /// <summary>

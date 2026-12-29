@@ -173,7 +173,7 @@ public static class HostUpdateNowChecks
         // The seam (PlatformLine): 126 asks for the latest release with v tags; another line lists the releases and has its own prefix.
         var line = PlatformLine.PatchName["patch-".Length..];
         TestAssert.Equal(line == "126" ? "v" : $"p{line}-v", PlatformLine.ReleaseTagPrefix, "the line's tag prefix");
-        TestAssert.Equal((line is "150" or "312" ? $"https://api.github.com/repos/AmberClassicdev/amberclassic-{line}/releases" : "https://api.github.com/repos/Amberline-Dev/Project-Amberline/releases") + (line == "126" ? "/latest" : "?per_page=100"),
+        TestAssert.Equal((line is "150" or "312" ? $"https://api.github.com/repos/AmberClassicdev/amberclassic-{(line == "312" ? "3.12" : line)}/releases" : "https://api.github.com/repos/Amberline-Dev/Project-Amberline/releases") + (line == "126" ? "/latest" : "?per_page=100"),
             PlatformLine.ReleaseQuery, "the line's query");
 
         static object Release(string tag, string version, bool draft = false)

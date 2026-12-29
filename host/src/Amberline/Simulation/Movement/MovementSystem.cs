@@ -1177,7 +1177,8 @@ public sealed partial class MovementSystem
             var arrivalDistance = _settings.FollowDashEndsInContact
                 ? Math.Max(0.0, entity.Radius) + Math.Max(0.0, target.Radius) + _settings.Collision.SkinHighCollider
                 : Math.Max(0.0, move.DashFollowBackDistance);
-            if (targetDistance <= arrivalDistance + 1e-9)
+            var timed = move.DashFollowTravelTime > 0.0;
+            if (!timed && targetDistance <= arrivalDistance + 1e-9)
             {
                 entity.Position = FollowingLanding(entity, entity.Position);
                 move.Destination = entity.Position;
@@ -1192,10 +1193,16 @@ public sealed partial class MovementSystem
             // goes onto floor (FollowingLanding, batch 736).
             var followDx = target.Position.X - entity.Position.X;
             var followDz = target.Position.Z - entity.Position.Z;
+            if (targetDistance <= 1e-9) (followDx, followDz, targetDistance) = (entity.Facing.X, entity.Facing.Z, 1.0);
             move.Destination = ClientWaypoints([new Position2(
                 target.Position.X - followDx / targetDistance * arrivalDistance,
                 target.Position.Z - followDz / targetDistance * arrivalDistance)])[0];
             Geometry.FaceTowards(entity, target.Position);
+            if (timed)
+            {
+                AdvanceTimedFollow(entity, move, dt);
+                return;
+            }
         }
 
         // Fear's C1 waypoint is ordinary walking. Its segment target stays
@@ -1237,6 +1244,31 @@ public sealed partial class MovementSystem
             entity.ForcedMoveGrace = 0.5;
             ResetMinionForcedMoveAnchor(entity);
         }
+    }
+
+    /// <summary>
+    /// A follow dash with a travel time: it lasts that long and ends at its back distance, whether the target runs or stood nearer than that (the unit
+    /// then backs off). Riot's Death Mark: about 170 left at the end from every distance, over targets that ran up to 180 meanwhile.
+    /// Reconstruction: the announced speed, raised when it would not arrive in time; how the retail server spread the way is not known.
+    /// </summary>
+    private void AdvanceTimedFollow(Entity entity, ForcedMoveState move, double dt)
+    {
+        var step = Math.Min(dt, move.Remaining);
+        var dx = move.Destination.X - entity.Position.X;
+        var dz = move.Destination.Z - entity.Position.Z;
+        var distance = Math.Sqrt(dx * dx + dz * dz);
+        var travel = move.Remaining - step <= 1e-9 ? distance
+            : Math.Min(distance, Math.Max(move.Speed, distance / move.Remaining) * step);
+        if (distance > 1e-9)
+            entity.Position = new Position2(entity.Position.X + dx / distance * travel, entity.Position.Z + dz / distance * travel);
+        move.Remaining = Math.Max(0.0, move.Remaining - step);
+        if (move.Remaining > 1e-9) return;
+        entity.Position = FollowingLanding(entity, entity.Position);
+        move.Destination = entity.Position;
+        move.Completed = true;
+        move.Succeeded = true;
+        entity.ForcedMoveGrace = 0.5;
+        ResetMinionForcedMoveAnchor(entity);
     }
 
     /// <summary>

@@ -4,6 +4,7 @@
 -- The ground is tried every 50 units beyond the target: 8 pushes stopped after 0, 50, 150, 150, 200, 250, 250 and 350 units, and stunned there. The 4 pushes
 -- that met nothing carried the target 315, 329, 344 and 362 units, Poppy ending 75 behind it. Read from that, not stated by any source: the ground is tried
 -- up to 400 and a free push is 350.
+-- Her run is Spell1 while she charges (13 of 13).
 -- Her own buff of the charge is never announced (13 casts): an internal buff.
 Patches = {
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { DurationVar = "Duration" }, Count = 1, Set = { BuffType = BUFF_Internal } },
@@ -11,6 +12,8 @@ Patches = {
     { Function = BBSetVarInTable, Params = { DestVar = "SlashSpeed", SrcValue = 1600 } },
   } },
   { Global = "OnBuffActivateBuildingBlocks", Function = "BBMove", Count = 1, Set = { Riot150PathLead = 0.05 } },
+  { Global = "OnBuffActivateBuildingBlocks", Append = { { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell1", OwnerVar = "Owner" } }, } },
+  { Global = "OnBuffDeactivateBuildingBlocks", Append = { { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } }, } },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBIfNotHasBuff", Where = { BuffName = "PoppyHeroicChargePart2" }, Count = 1, Set = { BuffName = "PoppyEPushSelf" } },
   { Global = "BuffOnMoveSuccessBuildingBlocks", Function = "BBGetPointByUnitFacingOffset", Count = 1, Blocks = {
     { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "PoppyPos" } },
@@ -45,6 +48,8 @@ Patches = {
         PositionVarTable = "NextBuffVars" } },
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "VictimEnd", OffsetAngle = 0, PositionVar = "NewTargetPos" } },
   } },
+  -- The clash looks at the unit she carries (12 of 12).
+  { Global = "BuffOnMoveSuccessBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "HeroicCharge_tar.troy" }, Set = { TargetObjectVar = "Caster" } },
   { Global = "BuffOnMoveSuccessBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "PoppyHeroicChargePart2", TargetVar = "Caster" }, Count = 1,
     Set = { BuffName = "PoppyEPushEnemy", BuffType = BUFF_Knockback, IsHiddenOnClient = false } },
   { Global = "BuffOnMoveSuccessBuildingBlocks", Function = "BBIfHasBuff", Where = { BuffName = "PoppyHeroicChargePart2" }, Count = 1, Set = { BuffName = "PoppyEPushEnemy" } },

@@ -182,7 +182,7 @@ internal sealed class BbScriptMoves
         var dx = target.Position.X - origin.X;
         var dz = target.Position.Z - origin.Z;
         var distance = Math.Sqrt(dx * dx + dz * dz);
-        var destination = distance <= arrival + 1e-9
+        var destination = distance <= (timeOverride > 0.0 ? 0.0 : arrival) + 1e-9
             ? origin
             : movement.ClientAnchor(new Position2(target.Position.X - dx / distance * arrival, target.Position.Z - dz / distance * arrival));
         var track = maxTrackDistance > 0.0 ? maxTrackDistance : double.PositiveInfinity;
@@ -192,6 +192,7 @@ internal sealed class BbScriptMoves
         var (source, effect) = Origin(unit);
         var move = new ForcedMoveState(destination, speed, remaining, source, effect, firstCollision: false, target.NetId, track);
         move.DashFollowBackDistance = arrival;
+        move.DashFollowTravelTime = Math.Max(0.0, timeOverride);
         var postponed = postpone && unit.UnitType == UnitType.Hero ? PostponedHeroOrders.Capture(unit) : null;
         if (faceMovement) Geometry.FaceTowards(unit, target.Position);
         Supersede(unit);
@@ -199,7 +200,8 @@ internal sealed class BbScriptMoves
         movement.StartForcedMove(unit.NetId, move, cancelOrder: true);
         if (spells.Effects.IsReferenceReady(unit))
             spells.Effects.SendDash(unit, origin, move.Destination, speed, gravity, spells.World.Clock.SyncId(), followNetId: target.NetId,
-                followDistance: double.IsFinite(track) ? track : 0.0, followBackDistance: arrival, keepFacing: !faceMovement);
+                followDistance: double.IsFinite(track) ? track : 0.0, followBackDistance: arrival, keepFacing: !faceMovement,
+                followTravelTime: move.DashFollowTravelTime);
         return Track(unit, move, RunningBuffOf(unit), postponed);
     }
 

@@ -238,6 +238,12 @@ internal sealed partial class BbHookRouter
             attacker.Mana = Math.Max(0.0, attacker.Mana - cost);
             _host.Spells.SendChampionStats(attacker);
         }
+        // The character script's own hook: Ashe's Focus (an attack stops the count and spends the certain critical strike), Udyr's run.
+        if (CharacterOf(attacker) is { } own && own.Event("CharOnLaunchAttack") is not null && Owns(attacker))
+        {
+            Run(own, "CharOnLaunchAttack", NewScope(attacker, attacker, target, attacker, null, CharInstanceVars(attacker)),
+                new BbHookFrame("CharOnLaunchAttack", own.Name, attacker) { Caster = attacker });
+        }
         foreach (var instance in Buffs.WithHook(attacker, "CharOnLaunchAttack"))
         {
             if (!attacker.Buffs.Contains(instance.State)) continue;

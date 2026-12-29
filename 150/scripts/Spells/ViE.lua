@@ -11,7 +11,25 @@ CanCastBuildingBlocks = {
     } },
   } },
 }
+-- Riot (seven games of 3.11 to 3.13, 664 casts): each cast draws one of the two clips of the attack, Spell2 or Spell2_A, as often one as the other;
+-- the choice holds 6 s (ViRunCycleManager clears it). Neon Strike Vi (skin 1) shakes her gloves (268 of 268).
+-- Heads or tails: the side of a random point around her.
 SelfExecuteBuildingBlocks = {
+  { Function = BBGetRandomPointInAreaUnit, Params = { TargetVar = "Owner", Radius = 200, InnerRadius = 100, ResultVar = "Toss" } },
+  { Function = BBGetOffsetAngle, Params = { UnitVar = "Owner", OffsetPointVar = "Toss", OutputAngleVar = "TossSide" } },
+  { Function = BBIf, Params = { Src1Var = "TossSide", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Spell2", OverrideAnim = "Spell2_A", OwnerVar = "Owner" } },
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Value = 6, DestVar = "OtherPunch", DestVarTable = "CharVars", MathOp = MO_ADD } },
+  } },
+  { Function = BBElseIf, Params = { Src1Var = "OtherPunch", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Spell2", OwnerVar = "Owner" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "OtherPunch", DestVarTable = "CharVars", SrcValue = 0 } },
+  } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBPlayAnimation, Params = { AnimationName = "Shake_Gloves", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = false } },
+  } },
   { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
       SlotNumber = 2, Src = 0, BroadcastEvent = false } },
   { Function = BBSetVarInTable, Params = { DestVar = "WasFull", SrcValue = 0 } },

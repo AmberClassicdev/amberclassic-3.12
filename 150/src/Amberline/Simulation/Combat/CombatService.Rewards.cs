@@ -150,8 +150,7 @@ public sealed partial class CombatService
     /// its DefaultNeutralMinionValues column through GiveExpToNearHeroesFromNeutral, HERO_EXP_RADIUS 800), so the death award pays it: the
     /// living champions of the reward team within the monster's own range (<see cref="NeutralExperienceRadiusOf"/>; 400 for the camps, V1.0.0.130:
     /// "reduced the experience range of monsters to 400 from 800"), and the champion credited with the kill wherever it stands (V1.0.0.130: the killer always receives
-    /// experience). Reconstruction: the server's award is not in the shipped files; the share is the map's shared-unit table with the solo
-    /// factor 1.0, the split GiveExpToNearHeroesFromNeutral pays (LevelScriptHost.ShareNeutralExperience).
+    /// experience). The share is even, 1/n (<see cref="ProgressionRules.EvenExperienceShare"/>, measured in the 3.12 replays).
     /// </summary>
     private Entity[] NeutralExperienceRecipients(Entity monster, Entity? killer, Team? rewardTeam)
     {

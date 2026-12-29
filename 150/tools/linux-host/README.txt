@@ -4,7 +4,7 @@ This package holds no game or AIR client file. Copy your own 3.12 game folder an
 
 Needs: x86-64, glibc 2.28 or newer, libstdc++6, OpenSSL 3, ICU (libicu), python3, curl and systemd. Made for Ubuntu 24.04.
 
-  sudo sh amberline.sh install  /opt/amberline-312 --game <game folder> --air <AIR client folder> --host play312.example.org --ip 203.0.113.5
+  sudo sh amberline.sh install  /opt/amberline-312 --game <game folder> --air <AIR client folder> --host game.example.org --ip 203.0.113.5
   sudo sh amberline.sh update   /opt/amberline-312      from the new package; accounts and settings stay
   sudo sh amberline.sh rollback /opt/amberline-312      back to the version before
   sudo sh amberline.sh page     /opt/amberline-312      a new link to the host's page, good for 2 minutes

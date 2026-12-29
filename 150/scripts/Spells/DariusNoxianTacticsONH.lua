@@ -16,6 +16,11 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OverrideAnim = "Spell2_Idle", OwnerVar = "Owner" } },
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OverrideAnim = "Spell2_Idle", OwnerVar = "Owner" } },
   { Function = BBOverrideAnimation, Params = { ToOverrideAnim = "Run", OverrideAnim = "Spell2_Run", OwnerVar = "Owner" } },
+  -- Bioforge Darius (skin 2): the tubes fill, then drain, and are empty 2 s later (42 of 42 in a 3.11 replay).
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+  { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBPlayAnimation, Params = { AnimationName = "Tubefull", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true, Lock = false } },
+  } },
   -- darius_W_weapon_02.troy, the one weapon effect the 1.0.0.150 stub preloads instead of naming it among its AutoBuffActivateEffects
   -- (01, 03 and 04 the client draws itself), on BuffBone_Glb_Weapon_1 aimed at Weapon (RiotZed kit.darius.w-traffic: the bones of its 4.17
   -- successor), while the strike is held.
@@ -39,6 +44,12 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle1", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Idle2", OwnerVar = "Owner" } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+  { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBPlayAnimation, Params = { AnimationName = "TubeDraining", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true, Lock = false } },
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Value = 2, DestVar = "TubesEmpty", DestVarTable = "CharVars", MathOp = MO_ADD } },
+  } },
   { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
   { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, MathOp = MO_ADD, DestVar = "Multiplier" } },
   { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 1, DestVar = "Level" } },

@@ -2068,7 +2068,7 @@ public static class BotControllerChecks
         for (var index = 0; index < bots.Length; index++)
         {
             var bot = bots[index];
-            bot.Position = MapDefinitions.LanePaths["L"][2 * index + 2];
+            bot.Position = MapDefinitions.LanePaths["L"][2 * index + 1];
             ClearBotOrders(bot);
             fixtures[bot] = AddBotMinionTarget(runtime, bot);
             MoveOutOfShrineRange(runtime, fixtures[bot]);

@@ -61,6 +61,8 @@ TargetExecuteBuildingBlocks = {
       { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownMod" } },
       { Function = BBMath, Params = { Src1Var = "CooldownMod", Src1Value = 0, Src2Value = 1, DestVar = "AidDuration", MathOp = MO_ADD } },
       { Function = BBMath, Params = { Src1Var = "AidDuration", Src1Value = 0, Src2Value = 10, DestVar = "AidDuration", MathOp = MO_MULTIPLY } },
+      -- 3.11 and 3.12 servers: half a second less than that cooldown (10 and 9.5, 8 and 7.5, 6.75 and 6.25; 17 of 17).
+      { Function = BBMath, Params = { Src1Var = "AidDuration", Src1Value = 0, Src2Value = 0.5, DestVar = "AidDuration", MathOp = MO_SUBTRACT } },
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "LuluFaerieAttackAid",
           BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
           Duration = 0, DurationVar = "AidDuration", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,

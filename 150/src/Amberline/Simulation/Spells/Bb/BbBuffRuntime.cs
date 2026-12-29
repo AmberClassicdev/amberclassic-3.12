@@ -2553,18 +2553,22 @@ internal sealed class BbBuffRuntime
     /// </summary>
     public BbBuffInstance[] WithHook(Entity unit, string hook)
     {
-        var found = _instances.Values.Where(item => ReferenceEquals(item.Owner, unit) && item.Script.Event(hook) is not null &&
-                                                    unit.Buffs.Contains(item.State)).ToArray();
-        if (found.Length > 1) Array.Sort(found, (first, second) => unit.Buffs.IndexOf(first.State).CompareTo(unit.Buffs.IndexOf(second.State)));
-        return found;
+        // Read from the unit's own buffs, not the match's whole instance table: every hook of every unit asks this.
+        List<BbBuffInstance>? found = null;
+        foreach (var buff in unit.Buffs)
+            if (_instances.TryGetValue(buff, out var item) && ReferenceEquals(item.Owner, unit) && item.Script.Event(hook) is not null)
+                (found ??= new()).Add(item);
+        return found?.ToArray() ?? [];
     }
 
     /// <summary>Every script buff the unit holds now (a snapshot, in the order of the unit's buff list).</summary>
     public BbBuffInstance[] OfUnit(Entity unit)
     {
-        var found = _instances.Values.Where(item => ReferenceEquals(item.Owner, unit) && unit.Buffs.Contains(item.State)).ToArray();
-        if (found.Length > 1) Array.Sort(found, (first, second) => unit.Buffs.IndexOf(first.State).CompareTo(unit.Buffs.IndexOf(second.State)));
-        return found;
+        List<BbBuffInstance>? found = null;
+        foreach (var buff in unit.Buffs)
+            if (_instances.TryGetValue(buff, out var item) && ReferenceEquals(item.Owner, unit))
+                (found ??= new()).Add(item);
+        return found?.ToArray() ?? [];
     }
 
     /// <summary>

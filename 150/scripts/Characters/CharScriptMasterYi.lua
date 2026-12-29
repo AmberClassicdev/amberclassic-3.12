@@ -4,7 +4,8 @@
 -- is not hidden by Alpha Strike (Riot). Tooltips: Alpha Strike's @f1@ is what a critical strike adds; Wuju Style's @f1@ is Effect1 percent
 -- of his attack damage without that part and @f2@ the attack damage part of the true damage, a whole number (Riot: 14.16 and 31 for 155.8).
 -- Highlander's passive: a champion kill or assist leaves 30 percent of the remaining cooldown of Q, W and E, while Highlander lasts or not
--- (Riot). Not used: MasterYiBladeManager, MasterYiTauntManager and MeditateDefense, which the 3.12 client names and no replay shows.
+-- (Riot). MasterYiBladeManager holds the blade of skin 2. Not used: MasterYiTauntManager and MeditateDefense, which the 3.12 client names
+-- and no replay shows.
 CharOnActivateBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "MasterYiPassive",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 1, NumberOfStacks = 1,
@@ -18,6 +19,12 @@ CharOnActivateBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ChampionChampionDelta",
       BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
       Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "YiSkin" } },
+  { Function = BBIf, Params = { Src1Var = "YiSkin", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "MasterYiBladeManager",
+        BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+        Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
+  } },
 }
 CharOnSpellCastBuildingBlocks = {
   { Function = BBGetCastInfo, Params = { DestVar = "SpellName", Info = GetSpellName } },

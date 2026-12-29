@@ -166,13 +166,12 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     /// lobby members: they hold no account, so every member-based consumer (credentials,
     /// receipts, rewards, presence) stays human-only. The match seats them after the humans.
     /// </summary>
-    public sealed class BotSeat(int champion, Team team, int skillLevel, MatchPlayer loadout, string? skillLevelName = null)
+    public sealed class BotSeat(int champion, Team team, int skillLevel, MatchPlayer loadout)
     {
         public int Champion = champion;
         public Team Team = team;
         public int SkillLevel = skillLevel;
-        /// <summary>The client's own localized difficulty text, echoed back so its lobby row matches.</summary>
-        public string SkillLevelName = skillLevelName ?? PlatformBots.SkillName(skillLevel);
+        public string SkillLevelName => PlatformBots.SkillName(SkillLevel);
         /// <summary>Retail or default spells and pages; the match name is fixed at launch.</summary>
         public MatchPlayer Loadout = loadout;
     }
@@ -1330,14 +1329,16 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
 
     /// <summary>
     /// The bots' brain profile (the game server's BotTuning; Riot's own bot brain is not in the client): in Co-op vs. AI, Beginner plays
-    /// normal and Intermediate hard; else normal.
+    /// normal and Intermediate hard; in a custom game, each bot plays the level its owner chose (<see cref="PlatformBots.ProfileName"/>),
+    /// Battle Training aside, whose bots play normal.
     /// </summary>
     internal static MatchPlayer[] BotProfiles(Lobby game, MatchPlayer[] bots)
     {
         var skills = game.Bots.Select(bot => bot.SkillLevel).ToList();
         return bots.Select((bot, i) => bot with
         {
-            BotProfile = game.IsMatchmade && i < skills.Count && skills[i] >= 1 ? "hard" : "normal",
+            BotProfile = i >= skills.Count || game.ConfigId == AirGameDtos.BattleTrainingConfigId ? "normal"
+                : !game.IsMatchmade ? PlatformBots.ProfileName(skills[i]) : skills[i] >= 1 ? "hard" : "normal",
         }).ToArray();
     }
 
@@ -1536,7 +1537,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     }
 
     /// <summary>gameService.selectBotChampion: the owner adds one bot to a team in the team-select lobby.</summary>
-    public void AddBot(long owner, int champion, Team team, int skillLevel, string? skillLevelName = null)
+    public void AddBot(long owner, int champion, Team team, int skillLevel)
     {
         lock (_gate)
         {
@@ -1552,7 +1553,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
                 game.Members.Any(m => m.Team == team && m.Champion == champion))
                 throw new ArgumentException("That team already has this champion.");
             game.Bots.Add(new(champion, team, skillLevel,
-                OfferedBotSeat(PlatformBots.Seat(champion, team, skillLevel, game.GameMode), game.MapId), skillLevelName));
+                OfferedBotSeat(PlatformBots.Seat(champion, team, skillLevel, game.GameMode), game.MapId)));
             // DIAGNOSTICS (20 December 2026): which bot each lobby call added or removed; the call's own log line names no champion.
             Console.WriteLine($"AIR game={game.Id} bot added champion={champion} ({AirGameDtos.ChampionNames[champion]}) team={team} level={skillLevel}");
             Changed(game);
@@ -1793,7 +1794,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
                         // TERMINATED_IN_ERROR: a client still in the game flow goes home with the stock error notice instead of
                         // waiting on the end-of-game screen for results that never come; one already home ignores it.
                         AbortMatch(game);
-                        _ = manager.StopAsync(owner, hostId).ContinueWith(static stop => _ = stop.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                        _ = manager.StopAsync(owner, hostId, "players-left").ContinueWith(static stop => _ = stop.Exception, TaskContinuationOptions.OnlyOnFaulted);
                         continue;
                     }
                     if (!game.CredentialsSent && remote.State == "Waiting for players")
@@ -2132,6 +2133,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             return bot.Loadout with { Name = name, CanCheat = false };
         }).ToArray();
         bots = JunglerSmite(LaunchMap(game).MapId, game.GameMode, humans, bots);
+        bots = PlatformBotPages.Give(game, bots);
         bots = BotProfiles(game, bots);
         bots = BotSkins(game, bots);
         // NOT RETAIL (batch 751): while the host's skins switch is off (PlatformControls.PaidContentOff) every seat, a human's skin chosen
@@ -2304,7 +2306,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             remote.Seats.Any(seat => !seat.Player.IsBot && seat.Connected))
         { game.PlayerConnected = true; return; }
         AbortMatch(game, pushMembers: false);
-        _ = manager.StopAsync(owner, hostId).ContinueWith(static stop => _ = stop.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        _ = manager.StopAsync(owner, hostId, "never-joined").ContinueWith(static stop => _ = stop.Exception, TaskContinuationOptions.OnlyOnFaulted);
     }
 
     private readonly Queue<GameFailure> _failures = new();

@@ -12,6 +12,8 @@ internal static class Fx312
     private static readonly HashSet<string> ScriptPoint = new(StringComparer.OrdinalIgnoreCase)
     {
         "Lucian_Q_laser.troy", "Lucian_Q_laser_red.troy", "Nami_R_tar.troy", "Thresh_E_Warn_green.troy", "Thresh_E_Warn_red.troy",
+        // The unit Karma's Inner Flame touched (99 of 99).
+        "tempkarma_Q_Explosion.troy",
         // The walls of The Box and what goes with them end at the next corner. Riot's server names a unit standing there; the point is the same.
         "Thresh_R_wall.troy", "Thresh_R_wall_barbs_green.troy", "Thresh_R_wall_barbs_red.troy", "Thresh_R_wall_break.troy",
         "Thresh_R_warning_green.troy", "Thresh_R_warning_red.troy", "Thresh_Skin02_R_Sparks.troy",
@@ -67,6 +69,10 @@ internal static class Fx312
         "pantheon_spearShot_tar_02.troy", "permission_dark_matter_cas.troy", "permission_dark_matter_tar.troy", "permission_desecrate_green_cas.troy",
         "powerFist_Blitzcrank_skin08.troy", "powerFist_Blitzcrank_skin08_02.troy", "Powerfist_buf.troy", "shyvana_doubleAttack_tar.troy",
         "shyvana_flameBreath_dragon_burn.troy", "shyvana_flameBreath_indicator.troy", "shyvana_flameBreath_reignite.troy", "shyvana_flameBreath_tar_02.troy",
+        "Quinn_Q_tar.troy", "volibear_E_tar.troy", "volibear_E_aoe_indicator.troy", "Volibear_Q_tar.troy", "Volibear_R_tar.troy", "Volibear_R_tar_02.troy",
+        "volibear_R_chain_lighting_01.troy", "permission_desecrate_red_cas.troy", "permission_desecrate_green_cas.troy",
+        "NocturneUnspeakableHorror_fear.troy", "NocturneUnspeakableHorror_break.troy", "Oriana_Ghost_bind.troy", "Jayce_Wall_Accel_Buf.troy",
+        "Katarina_shadowStep_XMas_return.troy", "jinx_hurricane_tar_unit.troy", "Khazix_P_Damage_buf_R_R.troy", "Khazix_P_Damage_buf_L_R.troy",
         "shyvana_frostshyvana_flameBreath_tar_02.troy", "shyvana_scorchedEarth_dragon_01_trail.troy", "shyvana_ult_tar.troy", "Shyvana_W_tar.troy",
         "soraka_infuse_ally_tar.troy", "soraka_infuse_enemy_tar.troy", "SowTheWind_tar.troy", "Summoner_Boost.troy", "Syndra_Orbs_Death_JusticarAlly.troy",
         "Syndra_R3_Spheres_Q5.troy", "talon_ult_cas.troy", "TEMP_AkaliPoof2.troy", "Trundle_E_PlagueBlock.troy", "Trundle_W_Green_Ring.troy",
@@ -117,6 +123,49 @@ internal static class Fx312
         "Jinx_W_Beam.troy", "Lissandra_E_End.troy", "Lucian_W_blowup.troy", "Quinn_E_end.troy", "Thresh_R_wall_teeth.troy",
         "Thresh_R_warning_green.troy", "Thresh_R_warning_red.troy",
     };
+
+    // The bone (and the target's bone) of an effect where the shipped script or the one written here names another, or none: every create of each name in the
+    // replays of 3.11 and 3.12 (the pelts of Udyr 263 of 263, Graves's pellets 685 and shots 1 238, Leblanc's chain 126 and 6, Nocturne 23,
+    // Zilean's bomb 35, Kayle's R 18, Vladimir's R 6 of 6, Nasus's Siphoning Strike 463, Kog'Maw's critical hits 84, Lissandra's R 21). An empty name is no bone.
+    private static readonly Dictionary<string, (string? Bone, string? TargetBone)> Bones = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["TigerPelt.troy"] = ("C_BUFFBONE_GLB_HEAD_LOC", null), ["TurtlePelt.troy"] = ("C_BUFFBONE_GLB_HEAD_LOC", null),
+        ["NocturneUnspeakableHorror_tar.troy"] = ("C_BUFFBONE_GLB_HEAD_LOC", null), ["VladHemoplague_tar.troy"] = ("C_BUFFBONE_GLB_CHEST_LOC", null),
+        ["eyeforaneye_cas.troy"] = ("C_BUFFBONE_GLB_CENTER_LOC", null), ["TimeBomb_green.troy"] = ("root", "root"), ["TimeBomb_red.troy"] = ("root", "root"),
+        ["leBlanc_shackle_chain_beam.troy"] = ("L_hand", "C_BUFFBONE_GLB_CHEST_LOC"),
+        ["leBlanc_shackle_chain_beam_ult.troy"] = ("R_hand", "C_BUFFBONE_GLB_CHEST_LOC"),
+        ["Graves_Base_BA_tar.troy"] = ("C_BUFFBONE_GLB_CHEST_LOC", null), ["Graves_Base_BA_tar_crit.troy"] = ("C_BUFFBONE_GLB_CHEST_LOC", null),
+        ["Graves_ClusterShot_Tar.troy"] = ("C_BUFFBONE_GLB_CHEST_LOC", null), ["VarusW_counter_01.troy"] = ("", null), ["VarusW_counter_02.troy"] = ("", null),
+        ["VarusW_counter_03.troy"] = ("", null), ["Varus_R_secondary_beam.troy"] = ("", null), ["nassus_siphonStrike_buf.troy"] = (null, "weapon_b1"),
+        ["Syndra_Q5_dialogue.troy"] = ("root", ""), ["Syndra_W5_dialogue.troy"] = ("root", ""), ["Syndra_E5_dialogue.troy"] = ("root", ""),
+        ["KogMawSpatter_crit.troy"] = ("C_BUFFBONE_GLB_CHEST_LOC", null),
+        ["Lissandra_R_stun.troy"] = (null, "Bird_head"), ["Lissandra_R_stun_Shatter.troy"] = (null, "Bird_head"),
+    };
+
+    // The target object is the unit the effect is bound to, though the script names none (Quinn's passive 20, 19, 129, 181 and 59, Nasus 463, Summoner_Flash 1 462).
+    private static readonly HashSet<string> AimsAtItsUnit = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Quinn_passive_speed_buf.troy", "Quinn_passive_speed_remove.troy", "Quinn_Q_tar.troy", "nassus_siphonStrike_buf.troy", "summoner_flash.troy",
+        "Quinn_W_cas_passive.troy", "Quinn_W_Enhanced.troy",
+        "Lulu_Faerie_Idle_passive_team_ID_ally.troy", "Lulu_Faerie_Idle_passive_team_ID_enemy.troy",
+    };
+
+    // No target object, though the script names one: Graves's shots 1 238 of 1 238, Zyra's enraged plants 120 of 120, Nidalee's pounce 594 of 594, the
+    // Equalizer's burn 42 of 42.
+    private static readonly HashSet<string> NoTarget = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Graves_Base_BA_tar.troy", "Graves_Base_BA_tar_crit.troy", "zyra_plant_enrage.troy", "Nidalee_cougarPounce_land.troy",
+        "rumble_ult_impact_burn_teamID_green.troy", "rumble_ult_impact_burn_teamID_red.troy",
+    };
+
+    internal static string? BoneOf(string effect, string? named) => Bones.TryGetValue(effect, out var at) && at.Bone is { } bone ? (bone.Length == 0 ? null : bone) : named;
+
+    internal static string? TargetBoneOf(string effect, string? named) =>
+        Bones.TryGetValue(effect, out var at) && at.TargetBone is { } bone ? (bone.Length == 0 ? null : bone) : named;
+
+    internal static bool TargetsItsUnit(string effect) => AimsAtItsUnit.Contains(effect);
+
+    internal static bool HasNoTarget(string effect) => NoTarget.Contains(effect);
 
     internal static bool OnlyTurned(string effect) => Turned.Contains(effect);
 

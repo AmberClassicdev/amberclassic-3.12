@@ -180,9 +180,9 @@ internal sealed class BbHookFanout : IBbHookSink
         return damage;
     }
 
-    public void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride)
+    public void OnBasicAttackOnCorpse(Entity attacker, Entity corpse, bool attackOverride, BasicAttackOutcome outcome)
     {
-        foreach (var sink in _sinks) sink.OnBasicAttackOnCorpse(attacker, corpse, attackOverride);
+        foreach (var sink in _sinks) sink.OnBasicAttackOnCorpse(attacker, corpse, attackOverride, outcome);
     }
 
     public double OnPreDealDamage(Entity source, Entity target, double amount, DamageType type, DamageSourceKind? kind)

@@ -56,8 +56,15 @@ public static class SessionPolishControlChecks
         runtime.Movement.Tick(0.1);
         TestAssert.True(DistanceSquared(hero.Position, beforeMove) > 0.0,
             "the immediate movement order escapes the turret landing");
+        // The client's movement code may cut the corner of a stamped cell on the way (seen round every middle turret), never the turret's body.
+        for (var step = 0; step < 10; step++)
+        {
+            TestAssert.True(DistanceSquared(hero.Position, turret.Position) >= turretClearance * turretClearance,
+                "the escape keeps clear of the turret's body");
+            runtime.Movement.Tick(0.1);
+        }
         TestAssert.True(runtime.Navigation.IsMovementWalkable(hero.Position),
-            "the escape step remains on the movement grid");
+            "the escape ends on the movement grid");
     }
 
     [Check("session-polish-teleport-completion-revalidates-body-clearance")]

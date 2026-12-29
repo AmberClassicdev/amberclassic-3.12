@@ -9,6 +9,12 @@ SetVarsByLevelBuildingBlocks = {
     SrcValueByLevel = { 12, 12, 15, 15, 18, 18, 21, 21, 24, 24, 27, 27, 30, 30, 33, 33, 33, 36 } } },
 }
 CharOnActivateBuildingBlocks = {
+  -- Bioforge Darius (skin 2): empty tubes (Spells/DariusNoxianTacticsONH.lua fills and drains them).
+  { Function = BBSetVarInTable, Params = { DestVar = "TubesEmpty", DestVarTable = "CharVars", SrcValue = 0 } },
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+  { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBPlayAnimation, Params = { AnimationName = "TubeDrained", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true, Lock = false } },
+  } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "DariusHemoMarker",
     BuffAddType = BUFF_REPLACE_EXISTING, BuffType = BUFF_Aura, Duration = 25000, MaxStack = 1, NumberOfStacks = 1,
     StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
@@ -96,6 +102,13 @@ PreLoadBuildingBlocks = {
 -- attack damage (the ratio DariusExecute uses) and @f3@ = its maximum, (base + that) doubled by five stacks of Hemorrhage (Effect3 x 5).
 -- Without these writes the client shows +0 whatever Darius owns.
 UpdateSelfBuffActionsBuildingBlocks = {
+  { Function = BBIf, Params = { Src1Var = "TubesEmpty", Src1VarTable = "CharVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBIf, Params = { Src1Var = "Now", Src2Var = "TubesEmpty", Src2VarTable = "CharVars", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "TubesEmpty", DestVarTable = "CharVars", SrcValue = 0 } },
+      { Function = BBPlayAnimation, Params = { AnimationName = "TubeDrained", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true, Lock = false } },
+    } },
+  } },
   -- Honed Blade shows in his buff bar from the first pass after Apprehend is learnt, once per game (Riot's 1.0.0.150/151 replays: 16 adds, type
   -- Aura, 25000 s, 0.24 s after the rank).
   { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 2, DestVar = "ApprehendRank" } },

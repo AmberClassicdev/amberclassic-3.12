@@ -741,7 +741,7 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
     {
         if (hit.SourceKind != DamageSourceKind.Basic || Sinks is null ||
             World.Get(hit.SourceNetId) is not { } source || !ScriptsHandle(source)) return;
-        Sinks.OnBasicAttackOnCorpse(source, corpse, hit.AttackOverride);
+        Sinks.OnBasicAttackOnCorpse(source, corpse, hit.AttackOverride, hit.Outcome);
     }
 
     public void OnPendingBasicAttackCanceled(PendingHit hit)

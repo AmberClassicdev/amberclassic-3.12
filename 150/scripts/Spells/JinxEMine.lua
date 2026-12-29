@@ -95,7 +95,7 @@ OnBuffDeactivateBuildingBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "Level", DestVarTable = "NextBuffVars", SrcVar = "Level",
         SrcVarTable = "InstanceVars" } },
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Attacker", BuffName = "JinxEFireBurn",
-        BuffAddType = BUFF_STACKS_AND_OVERLAPS, StacksExclusive = false, BuffType = BUFF_Damage, MaxStack = 3, NumberOfStacks = 1,
+        BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_Damage, MaxStack = 1, NumberOfStacks = 1,
         Duration = 1.5, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = false } },
   } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetInvulnerable } },

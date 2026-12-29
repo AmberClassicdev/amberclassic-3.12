@@ -1,5 +1,5 @@
 @echo off
-title Amberline 150 setup
+title Amberline 312 setup
 rem Double-click this file. It starts the Amberline setup guide (tools\guide.ps1) in Windows PowerShell.
 rem Batch 797: in the repository the guide is ..\host\tools\guide.ps1 (both patch lines share it); the release zip has it in tools\.
 set "GUIDE=%~dp0tools\guide.ps1"

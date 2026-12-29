@@ -233,7 +233,7 @@ public static class HeadlessMatch
     /// its enemy by <c>GetChampionBySkinName('Nunu', TEAM_ORDER)</c> and <c>('MasterYi', TEAM_CHAOS)</c> (TutorialScript.txt proto 0.3 pc
     /// 0044-0053) and teaches Ashe's kit (EventMoveAshe, EventUseVolley; Characters/Ashe/defaults/RecItemsTUTORIAL.inibin).
     /// </summary>
-    public static readonly IReadOnlyList<string> TutorialRoster = ["Ashe", "Nunu", "MasterYi"];
+    public static readonly IReadOnlyList<string> TutorialRoster = ["Ashe", "Nunu", "Trundle"];
 
     /// <summary>The Order seats of a roster: the first half, or two of the tutorial's three.</summary>
     internal static int OrderSeats(int seats) => seats == TutorialRoster.Count ? 2 : seats / 2;

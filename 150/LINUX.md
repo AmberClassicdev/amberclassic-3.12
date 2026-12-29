@@ -1,9 +1,9 @@
-# Amberline 150 on Linux (test)
+# Amberline 312 on Linux (test)
 
 Linux support is a test. It is new, and it has been tried on only a few setups. If something goes wrong, tell the person who
 invited you. Include the log file from [Sending logs](#sending-logs).
 
-This page is for the 1.0.0.150 server (Amberline 150 Player). The 1.0.0.132 server has its own guide.
+This page is for the 3.12 server (Amberline 312 Player). The 1.0.0.132 server has its own guide.
 
 The player runs Windows programs with Wine. The game and its AIR client are the same files as on Windows: the player downloads
 them from the host, as on Windows.
@@ -12,7 +12,7 @@ them from the host, as on Windows.
 
 - An x86-64 Linux desktop, or a Steam Deck in Desktop Mode.
 - Python 3.
-- About 18 GB of free disk space.
+- About 14 GB of free disk space.
 - An internet connection.
 
 Do not run the setup as root. It installs for your user only and asks for no administrator password.
@@ -21,31 +21,31 @@ Do not run the setup as root. It installs for your user only and asks for no adm
 
 ### With the AppImage (recommended)
 
-1. Download `Amberline-150-Player-<version>-x86_64.AppImage` from the invite page: open the invite link in your browser on the Linux PC and choose the Linux download.
+1. Download `Amberline-312-Player-<version>-x86_64.AppImage` from the invite page: open the invite link in your browser on the Linux PC and choose the Linux download.
 2. Allow it to run. Linux asks this for every downloaded program:
    - Steam Deck and KDE: right-click the file, then **Properties**, **Permissions**, and tick **Is executable** (Plasma 6: **Allow executing file as program**).
    - GNOME (Ubuntu, Fedora): right-click the file, then **Properties**, and turn on **Executable as Program**.
 3. Double-click the file. A window shows a progress bar and the time left. The first run downloads about 540 MB, then
    prepares Windows compatibility (a few minutes the first time).
 4. The player's window opens. Go back to the invite page and choose **Join**, or paste the invite link in the player's window.
-   The player then downloads the game (about 2.6 GB), as on Windows.
+   The player then downloads the game (about 3.1 GB), as on Windows.
 
 Open the AppImage again at any time to repair the install or to open the player. If a double-click does nothing, your
-system may lack FUSE: run `./Amberline-150-Player-<version>-x86_64.AppImage --appimage-extract-and-run` in a terminal in
+system may lack FUSE: run `./Amberline-312-Player-<version>-x86_64.AppImage --appimage-extract-and-run` in a terminal in
 the folder of the file.
 
 ### With the script
 
 The invite page offers the AppImage. The script is the same setup in a terminal, without the window.
 
-1. Download `Amberline-150-Player-<version>-linux.sh` from the [releases page](https://github.com/AmberClassicdev/amberclassic-150/releases) to your Downloads folder.
+1. Download `Amberline-312-Player-<version>-linux.sh` from the [releases page](https://github.com/AmberClassicdev/amberclassic-3.12/releases) to your Downloads folder.
 2. Open a terminal and run this command:
 
    ```
-   sh ~/Downloads/Amberline-150-Player-<version>-linux.sh
+   sh ~/Downloads/Amberline-312-Player-<version>-linux.sh
    ```
 
-   The first run downloads about 1.3 GB and takes several minutes.
+   The first run downloads about 1 GB and takes several minutes.
 3. Go back to the invite page and choose **Join**. Allow the browser to open the player.
 4. Continue in the player's window, as on Windows.
 
@@ -66,7 +66,7 @@ The client zip is not changed.
 
 ## Where the files go
 
-- The player and its Windows files: `~/.local/share/amberline-150` (the 1.0.0.132 server uses `~/.local/share/amberline-132`; both
+- The player and its Windows files: `~/.local/share/amberline-312` (the 1.0.0.132 server uses `~/.local/share/amberline-132`; both
   can be installed side by side).
 - Menu entries and the desktop icon for each server, and the link handler that opens the invite.
 - The setup file (the script or the AppImage) stays in your Downloads folder.
@@ -76,7 +76,7 @@ The client zip is not changed.
 Run this command:
 
 ```
-sh ~/.local/share/amberline-150/kit.sh --uninstall
+sh ~/.local/share/amberline-312/kit.sh --uninstall
 ```
 
 The command asks first and shows how much space it will free. It removes the Windows files, including the game files, the
@@ -87,7 +87,7 @@ downloads, the menu entries and the link handler. The client zip you used stays 
 Run this command:
 
 ```
-sh ~/.local/share/amberline-150/kit.sh --collect-logs
+sh ~/.local/share/amberline-312/kit.sh --collect-logs
 ```
 
 It puts one zip file in your Downloads folder. The zip holds the logs of the script, the player and the game. It replaces the

@@ -63,30 +63,24 @@ public static class Map4LaneChecks
         TestAssert.True(ReferenceEquals(literal.LanePaths, scar.LanePaths) && ReferenceEquals(literal.Lanes, scar.Lanes) &&
             ReferenceEquals(literal.LaneSpawnApproaches, scar.LaneSpawnApproaches), "map 8 keeps Summoner's Rift's lane tables");
         TestAssert.Equal("L,C,R", string.Join(",", literal.Lanes), "Summoner's Rift's three lanes");
-        foreach (var lane in literal.Lanes) TestAssert.Equal(19, literal.LanePaths[lane].Count, $"Summoner's Rift lane {lane} spine");
-        TestAssert.Equal(new LaneSpawnApproach(2, 1), literal.LaneSpawnApproaches["L"], "L approaches");
-        TestAssert.Equal(new LaneSpawnApproach(2, 2), literal.LaneSpawnApproaches["C"], "C approaches");
-        TestAssert.Equal(new LaneSpawnApproach(1, 2), literal.LaneSpawnApproaches["R"], "R approaches");
+        // The minions of twelve 3.12 replays make for the scene's own nodes: the two barracks and what lies between, no point of this port's own.
+        TestAssert.Equal("18,17,18", string.Join(",", literal.Lanes.Select(lane => literal.LanePaths[lane].Count)), "Summoner's Rift's lane spines");
+        foreach (var lane in literal.Lanes) TestAssert.Equal(new LaneSpawnApproach(1, 1), literal.LaneSpawnApproaches[lane], $"{lane} approaches");
+        TestAssert.True(Distance(literal.LanePaths["L"].Single(node => Distance(node, new Position2(3952.4, 13376.9)) < 1.0), new Position2(3952.4, 13376.9)) < 0.1,
+            "__NAV_L012 is where the replays' minions make for: the middle of its mesh");
+        TestAssert.True(Distance(literal.LanePaths["C"][0], new Position2(1450, 1675)) < 1.0, "the Order centre spawn, measured on 1 015 minions");
+        TestAssert.True(Distance(literal.LanePaths["R"][0], new Position2(1554, 1319)) < 1.0, "the Order right spawn, measured on 1 026 minions");
 
-        // The generic scene reader is the rule Summoner's Rift's lanes follow: on Map1 it gives back the centre lane's __NAV_C02..C016 (exactly since
-        // batch 599), and the L and R
-        // spawns, which are the barracks markers themselves (the Order R one lies inside the HQ_T1 stamp, like Map4's Order markers).
+        // The generic scene reader is the rule Summoner's Rift's lanes follow.
         var scene = MapLayout.FromScene(map1);
         TestAssert.Equal("L,C,R", string.Join(",", scene.Lanes), "Map1's scene ships barracks on all three lanes");
         var centre = literal.LanePaths["C"];
         var markers = scene.LanePaths["C"];
-        TestAssert.Equal(centre.Count - 2, markers.Count, "the scene's centre lane is the literal minus its two retained base approaches");
-        for (var index = 1; index < markers.Count - 1; index++)
-        {
-            TestAssert.Near(centre[index + 1].X, markers[index].X, 1e-3, $"__NAV_C0{index + 1} X");
-            TestAssert.Near(centre[index + 1].Z, markers[index].Z, 1e-3, $"__NAV_C0{index + 1} Z");
-        }
-        foreach (var lane in new[] { "L", "R" })
-        foreach (var (from, to) in new[] { (literal.LanePaths[lane][0], scene.LanePaths[lane][0]), (literal.LanePaths[lane][^1], scene.LanePaths[lane][^1]) })
-            TestAssert.True(Distance(from, to) < 0.01, $"Summoner's Rift lane {lane} spawns at its barracks marker (to the literal's two decimals)");
+        TestAssert.Equal(centre.Count, markers.Count, "the scene's centre lane is the literal's");
+        for (var index = 1; index < markers.Count; index++)
+            TestAssert.True(Distance(centre[index], markers[index]) < 0.01, $"centre lane point {index}");
 
-        // No interior node of a Summoner's Rift lane, on map 1 or map 2, is refused by the NPC pathing grid, so the batch-556 node correction
-        // (WaveScheduler.LaneRoute) leaves its routes exactly as they were.
+        // An interior node the pathing grid refuses is walked to the nearest pathing cell (WaveScheduler.LaneRoute): never far off.
         foreach (var mapId in new[] { GameMaps.Normal })
         {
             var paths = GameDataPaths.Default.ForMap(mapId);
@@ -96,7 +90,7 @@ public static class Map4LaneChecks
             {
                 var spine = layout.LanePaths[lane];
                 for (var index = 1; index < spine.Count - 1; index++)
-                    TestAssert.True(grid.IsPathingWalkable(spine[index]), $"map {mapId} lane {lane}[{index}] is on pathing floor");
+                    TestAssert.True(Distance(grid.ProjectToPathingFloor(spine[index]), spine[index]) <= 100.0, $"map {mapId} lane {lane}[{index}] is on or beside pathing floor");
             }
         }
 

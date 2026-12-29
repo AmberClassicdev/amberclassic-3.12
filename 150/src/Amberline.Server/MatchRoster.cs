@@ -25,7 +25,7 @@ public sealed record MatchPlayer(
     // DIAGNOSTICS: the playtest cheat commands and the cheat packet answer only seats that may cheat. AIR matches give them to no seat
     // (owner, 20 December 2026: the practice tool is out of the 150 build); GameManager.Create (the checks; batch 825 retired the Host API) allows a seat only in a game created on the host PC; other rosters keep every seat (tools, developer matches).
     bool CanCheat = true,
-    // NOT RETAIL (Amber Classic): a bot seat's brain profile, from the lobby's [easy]/[hard] tag or the Co-op difficulty; null: normal.
+    // NOT RETAIL (Amber Classic): a bot seat's brain profile, from the level chosen in the lobby or the Co-op difficulty; null: normal.
     string? BotProfile = null,
     // What the 3.12 loading screen shows beside the player: the rank of its frame, the summoner icon and the Honor crest bits (LoadingCard312).
     // Set when a match starts, never kept in an account's loadout.

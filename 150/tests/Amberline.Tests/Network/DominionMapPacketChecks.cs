@@ -45,9 +45,8 @@ public static class DominionMapPacketChecks
         var training = LoadingPackets.SynchVersionS2C(mapId: GameMaps.Normal, mode: GameMaps.TutorialMode);
         TestAssert.Equal(1, MapIdOf(training), "Summoner's Rift");
         TestAssert.Equal("TUTORIAL", ModeOf(training));
-        // Batch 674: the Basic Tutorial, TUTORIAL at the Platform too, tells its client CLASSIC, so the client reads Map3's own loading screen
-        // (Mission.ini LoadScreen "Tutorial", TutorialSettings.ini) and not Battle Training's (GameMaps.ClientModeOf).
-        TestAssert.Equal("CLASSIC", ModeOf(LoadingPackets.SynchVersionS2C(mapId: GameMaps.Tutorial, mode: GameMaps.TutorialMode)),
+        // 3.12: the Basic Tutorial's client needs the mode for its tutorial rules (GameMaps.ClientModeOf).
+        TestAssert.Equal("TUTORIAL", ModeOf(LoadingPackets.SynchVersionS2C(mapId: GameMaps.Tutorial, mode: GameMaps.TutorialMode)),
             "the Basic Tutorial's client mode");
         TestAssert.Equal("TUTORIAL", ServerOptions.Parse(["--map-id", "1", "--game-mode", "TUTORIAL"]).GameMode);
         TestAssert.True(ServerOptions.Parse(["--map-id", "1"]).GameMode is null, "no --game-mode: the map's own");

@@ -133,8 +133,11 @@ OnBuffDeactivateBuildingBlocks = {
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ZacRebirthEnd",
         BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
         Duration = 0.1, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
-    { Function = BBApplyDamage, Params = { AttackerVar = "Killer", CallForHelpAttackerVar = "Killer", TargetVar = "Owner", Damage = 99999,
-        DamageType = TRUE_DAMAGE, SourceDamageType = DAMAGESOURCE_RAW, PercentOfAttack = 1, SpellDamageRatio = 0, PhysicalDamageRatio = 0,
+    { Function = BBGetPAROrHealth, Params = { DestVar = "Last", OwnerVar = "Owner", Function = GetHealth, PARType = PAR_MANA } },
+    -- INTERNALRAW: his end, credited to the killer, is not damage the killer dealt (CombatService leaves it out
+    -- of the damage totals): the health he has left, no more.
+    { Function = BBApplyDamage, Params = { AttackerVar = "Killer", CallForHelpAttackerVar = "Killer", TargetVar = "Owner", Damage = 0, DamageVar = "Last",
+        DamageType = TRUE_DAMAGE, SourceDamageType = DAMAGESOURCE_INTERNALRAW, PercentOfAttack = 1, SpellDamageRatio = 0, PhysicalDamageRatio = 0,
         IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
   } },
 }

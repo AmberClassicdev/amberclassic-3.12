@@ -102,6 +102,8 @@ internal sealed class BbMissileFlight
     /// ground (51 of 55), the lines without one 100 above it.
     /// </summary>
     public double EndHeightAugment { get; init; }
+    /// <summary>How much of <see cref="EndHeightAugment"/> the end has: all of it, but for a line stopped short of a unit (BbLineMissile.ShortOf).</summary>
+    internal double EndHeightShare { get; set; } = 1.0;
     public bool Launched { get; private set; }
     /// <summary>
     /// The missile's own <c>SpellVars</c>, kept from launch to end (batch 772). The client runs a missile's hooks on the cast data the missile

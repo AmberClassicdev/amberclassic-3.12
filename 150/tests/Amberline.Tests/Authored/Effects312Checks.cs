@@ -72,7 +72,9 @@ public static class Effects312Checks
             match.Advance(3.0);
             var bursts = match.Log.EffectCalls.Where(call => Named(call.Name, name)).ToList();
             TestAssert.True(bursts.Count >= 2, $"{champion}: a burst for each attack, got {bursts.Count}");
-            TestAssert.True(bursts.All(call => call.Bind == match.Foe.NetId && call.Target == match.Foe.NetId), $"{champion}: on the unit hit");
+            // Graves's burst names no target object (1 238 of 1 238 in the 3.11 to 3.13 replays).
+            var target = champion == "Graves" ? 0u : match.Foe.NetId;
+            TestAssert.True(bursts.All(call => call.Bind == match.Foe.NetId && call.Target == target), $"{champion}: on the unit hit");
         }
     }
 

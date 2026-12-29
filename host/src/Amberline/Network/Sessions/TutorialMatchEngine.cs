@@ -31,6 +31,9 @@ internal sealed class TutorialMatchEngine(ReplicationDelivery delivery, Func<dou
             case "HideAuxiliaryText": Send(TutorialPackets.Header(TutorialPackets.HideAuxiliaryTextOpcode)); break;
             case "CloseShop": Send(TutorialPackets.Header(TutorialPackets.CloseShopOpcode)); break;
             case "OpenTutorialPopup": Send(TutorialPackets.Text(TutorialPackets.OpenTutorialPopupOpcode, call.Text ?? "")); break;
+            case "ActivateTipDialog" when call.Unit is { } reader && call.Texts is [var title, var text, var image]:
+                Send(TutorialPackets.Tip(reader.NetId, TutorialPackets.ActivateTipDialogue, call.Id, title, text, image));
+                break;
             case "PlayTutorialAudioEvent": Send(TutorialPackets.PlayVoAudioEvent(AudioFolder, call.Text ?? "", call.Flag, call.Id)); break;
             // Case 0x82 of the 126 packet handler flips the client's fog switch (the fog flag toggles between 1 and 0).
             case "ToggleFogOfWar": Send(SpawnPackets.ToggleFow()); break;

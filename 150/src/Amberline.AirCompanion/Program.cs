@@ -325,7 +325,7 @@ public static class Program
         if (stage.RemoteInvitation is null && stage.AirSource is null) return;
         GameLanguage.AccountKept = stage.RemoteInvitation is not null && StaySignedInFile.Exists(Path.Combine(stage.Root, "connections"));
         GameLanguage.Apply(Path.GetDirectoryName(Path.GetFullPath(stage.StockExecutable))!, stage.AirRoot, GameLanguage.Ask);
-        // 3.12 line (owner, 27 December 2026: strictly as Riot): the AIR client's files stay stock but for the sign-up address and the add-bot button
+        // 3.12 line (owner, 27 December 2026: strictly as Riot): the AIR client's files stay stock but for the sign-up address, the add-bot button and the bot difficulty menu
         // (AirOverlay.SetSignUpUrl, AirLobbyBots). The 150 line changed its login label and map names here, and downloaded the autumn and winter rifts.
     }
 

@@ -51,10 +51,10 @@ BuffOnUpdateActionsBuildingBlocks = {
             FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false,
             FacesTarget = false } },
         { Function = BBGetSpellEffect, Params = { DestVar = "Stun", SpellName = "SyndraE", Effect = 2, LevelVar = "ELevel" } },
-        -- Riot's 3.11 server, 142 hits: SyndraEMarker for 2 s, the stun, then SyndraEBump, a hop away from Syndra (gravity 20, most often 100 long in 0.24 s).
+        -- Riot's 3.11 server, 142 hits: SyndraEMarker (hidden, like the hop) for 2 s, the stun, then SyndraEBump, a hop away from Syndra (gravity 20, most often 100 long in 0.24 s).
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Attacker", BuffName = "SyndraEMarker",
             BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatDehancer, MaxStack = 1, NumberOfStacks = 1, Duration = 2,
-            BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+            BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
         { Function = BBApplyStun, Params = { AttackerVar = "Attacker", TargetVar = "Unit", Duration = 0, DurationVar = "Stun" } },
         { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
           { Function = BBGetUnitPosition, Params = { UnitVar = "Attacker", PositionVar = "From" } },
@@ -66,7 +66,7 @@ BuffOnUpdateActionsBuildingBlocks = {
               OffsetAngleVar = "Angle", PositionVar = "Destination", PositionVarTable = "NextBuffVars" } },
           { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Attacker", BuffName = "SyndraEBump",
               BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Knockback, MaxStack = 1, NumberOfStacks = 1, Duration = 0.25,
-              BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+              BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
         } },
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Attacker", BuffName = "SyndraEImmunity",
             BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 1,

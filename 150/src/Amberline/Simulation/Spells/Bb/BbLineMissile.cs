@@ -75,6 +75,9 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
     private Position2 _position;
     // The centre of the unit whose hit destroyed the line: where it ends (Strike, batch 909).
     private Position2? _struckEnd;
+    // NOT RETAIL (150/scripts), LineMissileEndsShortOfHit312: a line destroyed on a hit ends on its own path, this far before the struck unit's
+    // centre, instead of at the centre. Karma's Inner Flame in the replays of 3.11 and 3.12 (99 bursts). The shipped scripts never set it.
+    private readonly double? _shortOfHit;
     private Position2 _direction;
 
     public BbLineMissile(Action<BbLineMissile> forget, BbSpellHost host, BbScript script, string spellName, Entity caster, int slot, int rank,
@@ -106,6 +109,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
             script.Global("LineMissileEndsAtTargetPoint150") is Amberline.Scripting.BuildingBlocks.BbValue.Number { Value: not 0.0 };
         _meetsBuff = (script.Global("LineMissileMeetsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
         _skipsBuff = (script.Global("LineMissileSkipsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
+        _shortOfHit = (script.Global("LineMissileEndsShortOfHit312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value;
         _speed = data.MissileSpeed;
         _accel = ChampionSpellSupport.RawNumber(data, "SpellData*MissileAccel");
         _minSpeed = ChampionSpellSupport.RawNumber(data, "SpellData*MissileMinSpeed");
@@ -573,7 +577,16 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         // its end hooks get, not the head's point at the step, which can be beside the unit (LineWidth + its radius). Who reads it (the 132 scripts' end hooks on a line destroyed on a hit): SejuaniGlacialPrisonStart's nova, sejuani_ult_tar and
         // its 450 area; GravesChargeShotShot's cone, cast from 150 short of the end; FizzMarinerDoomMissile's fish position, which its
         // TargetExecute already takes from the target. Reconstruction: retail's server-side end of a line at a hit is not in the client.
-        if (_flight.Destroyed) _struckEnd ??= centre;
+        if (_flight.Destroyed) _struckEnd ??= ShortOf(centre);
+    }
+
+    private Position2 ShortOf(Position2 centre)
+    {
+        if (_shortOfHit is not { } gap) return centre;
+        var along = Math.Max(0.0, (centre.X - _origin.X) * _direction.X + (centre.Z - _origin.Z) * _direction.Z - gap);
+        // The height the end adds comes with the way flown (Soulflare in the replays: 79 above the ground after 396 of 950, 56 after 837, 48 at the end).
+        if (_range > 1e-9) _flight.EndHeightShare = Math.Min(1.0, along / _range);
+        return _origin + new Position2(_direction.X * along, _direction.Z * along);
     }
 
     private bool Finish(SpellSystem system, Entity? reached = null)

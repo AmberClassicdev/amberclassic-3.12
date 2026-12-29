@@ -31,7 +31,7 @@ public static class GameFrameCapChecks
     [Check("air.p312-frame-cap-players-choice-kept")]
     public static void PlayersChoiceKept()
     {
-        foreach (var cap in new[] { 1, 2, 3, 4, 5, 6 })
+        foreach (var cap in new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
             InGame((game, file) =>
             {
                 Write(file, Settings(0, cap));

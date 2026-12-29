@@ -86,7 +86,7 @@ public sealed class MapProgressionRules
 
     /// <summary>
     /// Loads the tables of the map <paramref name="paths"/> names. Missing death-time, scaling and curve keys throw; missing share
-    /// keys fall back to the Summoner's Rift shares (Reconstruction: the wiki and the shipped files do not give Dominion's shares).
+    /// keys are an even split (The Crystal Scar ships none, and its replays pay 1/n: <see cref="ProgressionRules.EvenExperienceShare"/>).
     /// </summary>
     public static MapProgressionRules Load(GameDataPaths paths)
     {
@@ -129,7 +129,7 @@ public sealed class MapProgressionRules
         // Mission.inibin's shares are float32 entries (0.9200000166893005 for 0.92); the shortest decimal that round-trips the float is the
         // number the file was written with, which is the exact double the Summoner's Rift table uses. Batch 781: 1.0.0.132 writes four
         // places (Map1 0x286CC4F8 0.3867); the three-place rounding that fitted 126's 0.367 made it 0.387.
-        var shares = (double[])ProgressionRules.SharedUnitExperienceShares.Clone();
+        double[] shares = [1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0];
         if (File.Exists(missionPath))
         {
             var mission = InibinReader.Load(missionPath);

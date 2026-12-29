@@ -215,7 +215,8 @@ public sealed class ProtocolReplicationServices : IReplicationServices
                 var dash = DashLeg(entity, move, observer, visibleNow);
                 return (VisionPackets.DashMovementData(entity.NetId, entity.Position, dash.Destination, (float)move.Speed, _wireBounds,
                     syncId, dash.FollowNetId, dash.FollowDistance, (float)move.DashGravity, dash.FollowBackDistance, teleportId,
-                    DashFacing150.Keeps(move)), null);
+                    DashFacing150.Keeps(move),
+                    dash.FollowNetId != 0 && move.DashFollowTravelTime > 0.0 ? (float)move.Remaining : 0.0f), null);
             }
             return (VisionPackets.RouteMovementData(entity.NetId, [entity.Position, move.Destination], _wireBounds, syncId, teleportId), null);
         }

@@ -84,7 +84,7 @@ internal static class ScriptPackages150
             var folder = CharacterFolder(paths, name);
             if (folder is null) return;
             foreach (var spell in RecordSpells(paths, folder)) LoadSpell(spell, folder);
-            foreach (var (isCharacter, target) in PreloadsOf(paths, Path.Combine("DATA", "Characters", folder, "Scripts", "CharScript" + folder + ".luaobj")))
+            foreach (var (isCharacter, target) in PreloadsOf(paths, CharScript(paths, folder)))
                 if (isCharacter) LoadCharacter(target);
                 else LoadSpell(target, folder);
         }
@@ -101,6 +101,14 @@ internal static class ScriptPackages150
             if (File.Exists(CaseInsensitivePaths.Resolve(Path.Combine(paths.Root, own)))) return own;
         }
         return Path.Combine("DATA", "Spells", name + ".luaobj");
+    }
+
+    /// <summary>A character's CharScript: in its Scripts folder up to 3.11, beside its inibin in the 3.12 client.</summary>
+    private static string CharScript(GameDataPaths paths, string folder)
+    {
+        var beside = Path.Combine("DATA", "Characters", folder, "CharScript" + folder + ".luaobj");
+        return File.Exists(CaseInsensitivePaths.Resolve(Path.Combine(paths.Root, beside)))
+            ? beside : Path.Combine("DATA", "Characters", folder, "Scripts", "CharScript" + folder + ".luaobj");
     }
 
     private static string? CharacterFolder(GameDataPaths paths, string name)

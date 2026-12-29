@@ -75,19 +75,16 @@ public static class ProgressionChecks
     {
         // 1.0.0.150 LEVELS/Map1/ExpCurve.inibin [ExpGrantedOnDeath]: BaseExpMultiple .55 (V1.0.0.96), LevelDifferenceExpMultiple .08 and
         // MinimumExpMultiple .15 (V1.0.0.138: more for killing higher level champions, less for lower) of the increment into the victim's
-        // next level (min(level + 1, 18): a level-18 victim gives the 17-to-18 increment, 2040). A shared kill splits 110% (V1.0.0.113).
+        // next level (min(level + 1, 18): a level-18 victim gives the 17-to-18 increment, 2040). A shared kill divides it evenly (3.12 replays).
         TestAssert.Near(154.0, ProgressionRules.ChampionKillExperienceBase(1), 1e-12);
         TestAssert.Near(214.5, ProgressionRules.ChampionKillExperienceBase(2), 1e-12);
         TestAssert.Near(1122.0, ProgressionRules.ChampionKillExperienceBase(17), 1e-12);
         TestAssert.Near(1122.0, ProgressionRules.ChampionKillExperienceBase(18), 1e-12);
-        TestAssert.Near(84.7,
-            ProgressionRules.SharedChampionKillExperience(154.0, 2), 1e-12);
-        TestAssert.Near(56.4666666666667,
-            ProgressionRules.SharedChampionKillExperience(154.0, 3), 1e-12);
-        TestAssert.Near(0.0,
-            ProgressionRules.SharedChampionKillExperience(154.0, 0), 1e-12);
-        TestAssert.Near(154.0,
-            ProgressionRules.SharedChampionKillExperience(154.0, 1), 1e-12);
+        TestAssert.Near(77.0, ProgressionRules.EvenExperienceShare(154.0, 2), 1e-12);
+        TestAssert.Near(154.0 / 3.0, ProgressionRules.EvenExperienceShare(154.0, 3), 1e-12);
+        TestAssert.Near(0.0, ProgressionRules.EvenExperienceShare(154.0, 0), 1e-12);
+        TestAssert.Near(154.0, ProgressionRules.EvenExperienceShare(154.0, 1), 1e-12);
+        TestAssert.Near(80.0, ProgressionRules.EvenExperienceShare(400.0, 5), 1e-12, "the Dragon's 400 between five");
         // A level-7 victim (940 into level 8): 0.55 even, +0.08 a level above the recipient, floored at 0.15 five levels below and more.
         TestAssert.Near(940.0 * 0.55, ProgressionRules.ChampionKillExperience(7, 7), 1e-9);
         TestAssert.Near(1270.0 * 0.79, ProgressionRules.ChampionKillExperience(10, 7), 1e-9, "three levels above: 0.79");

@@ -1,5 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Zed during Death Mark: gone for 0.36 s, then a dash that follows the target
--- and stops 170 short of it, at the speed (distance - 134.5) / 0.318 (Riot: 9 dashes of 10). The two shadows come from 800 away, 120
+-- for 0.35 s and ends 170 short of it, however it runs (Riot: that travel time on 76 dashes of 76); from nearer than that he backs off. The
+-- speed announced is the way to that point / 0.318. The two shadows come from 800 away, 120
 -- degrees to each side of Zed as seen from the target (measured on Riot's spawns, about 780 to 800), at 1750, and pass 200 beyond the
 -- target. He strikes when the dash is over and never less than 0.35 s after the shadows come, however short the dash (Riot: 0.355 to 0.49 s, 76
 -- casts of 3.11 and 3.12). If the target dies before he lands, the mark is lost and the cooldown is the 5 s of the record's fourth entry (wiki: 4 to 5
@@ -82,13 +83,14 @@ BuffOnUpdateActionsBuildingBlocks = {
             Flags = 0, EffectIDVar = "Trail", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",
             SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
             FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
-        { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "FromHere" } },
-        { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Attacker", PointVar = "FromHere", DestVar = "Distance" } },
-        { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 134.5, DestVar = "Speed", MathOp = MO_SUBTRACT } },
+        { Function = BBDistanceBetweenPoints, Params = { Point1Var = "ZedPos", Point2Var = "TargetPos", DestVar = "Distance" } },
+        { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 170, DestVar = "Speed", MathOp = MO_SUBTRACT } },
+        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = -1, DestVar = "Back", MathOp = MO_MULTIPLY } },
+        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Var = "Back", Src2Value = 0, DestVar = "Speed", MathOp = MO_MAX } },
         { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 0.318, DestVar = "Speed", MathOp = MO_DIVIDE } },
-        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 100, DestVar = "Speed", MathOp = MO_MAX } },
+        { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 1, DestVar = "Speed", MathOp = MO_MAX } },
         { Function = BBMoveToUnit, Params = { UnitVar = "Owner", TargetVar = "Attacker", Speed = 0, SpeedVar = "Speed", Gravity = 0,
-            MoveBackBy = 170, MaxTrackDistance = 2200, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER } },
+            MoveBackBy = 170, TimeOverride = 0.35, MaxTrackDistance = 2200, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER } },
       } },
     } },
   } },

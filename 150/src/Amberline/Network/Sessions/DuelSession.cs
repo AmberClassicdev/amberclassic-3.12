@@ -86,6 +86,7 @@ public sealed partial class DuelSession
     private double _startClock;
     private double? _hudOrigin;
     private readonly List<(byte EventId, double HudTime)> _announcements = new();
+    private readonly Queue<Amberline.Simulation.Maps.OpeningTips.Step> _tips = new();
     private readonly Dictionary<ulong, PlaintextPacket> _terminalClassicStats = new();
     private bool _nexusIdleParticlesSent;
     private bool _terminalStatsPending;
@@ -159,7 +160,7 @@ public sealed partial class DuelSession
             throw new ArgumentOutOfRangeException(nameof(mapBounds), "Map bounds must be finite and ordered.");
         _pingRate = pingRateLimiter ?? new PingRateLimiter();
         _mode = dependencies.Mode ?? GameMaps.ModeOf(dependencies.MapId);
-        // Batch 674: the hero-stats file is the client's mode's (GameMaps.ClientModeOf: the Basic Tutorial's client runs CLASSIC).
+        // Batch 674: the hero-stats file is the client's mode's (GameMaps.ClientModeOf).
         _spawn = new SessionSpawnService(World, GameData, dependencies.HeroStats, dependencies.SyncIds,
             visibilityBaseline, minionFidelity, GameMaps.ClientModeOf(dependencies.MapId, _mode));
         _mapId = dependencies.MapId;
@@ -1396,6 +1397,10 @@ public sealed partial class DuelSession
             // discard simulation time already elapsed since StartGame.
             _hudOrigin = _startClock;
             _announcements.Clear();
+            _tips.Clear();
+            // The Basic Tutorial shares the Howling Abyss's map id; its script opens its own tips.
+            if (TutorialAcknowledgement is null)
+                foreach (var tip in Amberline.Simulation.Maps.OpeningTips.For(_mapId)) _tips.Enqueue(tip);
             // Batch 455: Dominion (map 8) raises its own start messages from the shipped trees (Announcement_OnStartGame in
             // CapturePointManager and OdinOpeningCeremony: 79 and 80 with the Map8 texts), and no shipped Dominion tree raises 78.
             // The classic schedule below therefore runs on the other maps only.
@@ -1469,6 +1474,18 @@ public sealed partial class DuelSession
                         output.Add(new SessionOutboundPacket(connectionId, clock));
                 }
                 Spectator?.Record(clock);
+            }
+            if (_combatGameOver()) _tips.Clear();
+            while (_tips.TryPeek(out var tip) && hudNow + 1e-9 >= tip.HudTime)
+            {
+                _tips.Dequeue();
+                foreach (var participant in _participants)
+                {
+                    if (participant is not { Spawned: true, Ready: true, ConnectionId: long connectionId, Hero: { } reader }) continue;
+                    output.Add(new SessionOutboundPacket(connectionId, tip.Shows
+                        ? TutorialPackets.Tip(reader.NetId, TutorialPackets.ShowTip, tip.TipId, tip.Text, tip.Title)
+                        : TutorialPackets.Tip(reader.NetId, TutorialPackets.RemoveTip, tip.TipId)));
+                }
             }
             // The waves stop at game over, so their announcement stops with them.
             if (_combatGameOver()) _announcements.Clear();

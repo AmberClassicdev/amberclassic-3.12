@@ -195,6 +195,9 @@ public sealed class ServerRuntimeHost
     /// <summary>NOT RETAIL: true when a fault ended this match (see Run). The process exit code then reports the fault.</summary>
     public bool Faulted { get; private set; }
 
+    /// <summary>NOT RETAIL: who asked for the stop, for the last line of the log; null when nothing did.</summary>
+    public Func<string?>? StopReason { get; init; }
+
     /// <summary>
     /// A simulation step this long (wall time) is logged as <c>tick.slow</c>. A step stops ENet servicing and every
     /// outbound packet for its duration: the stock client sees its RTT jump, then a burst of corrections (batch 20:
@@ -259,7 +262,10 @@ public sealed class ServerRuntimeHost
         finally
         {
             _network.Host.Flush();
-            _logger.Information("server.stop");
+            _logger.Information("server.stop", new Dictionary<string, object?>
+            {
+                ["reason"] = Faulted ? "fault" : StopReason?.Invoke() ?? "interrupted",
+            });
             _logger.Flush();
         }
     }
@@ -494,7 +500,8 @@ public static class ServerApplication
     public static async Task<int> RunAsync(
         ServerOptions options,
         IServerMatchFactory factory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<string?>? stopReason = null)
     {
         ArgumentNullException.ThrowIfNull(factory);
         options = options.Validate();
@@ -510,7 +517,7 @@ public static class ServerApplication
                 Console.WriteLine("launcher.ready");
                 Console.Out.Flush();
             }
-            var host = new ServerRuntimeHost(network, options, logger);
+            var host = new ServerRuntimeHost(network, options, logger) { StopReason = stopReason };
             host.Run(cancellationToken);
             return host.Faulted ? 1 : 0;
         }

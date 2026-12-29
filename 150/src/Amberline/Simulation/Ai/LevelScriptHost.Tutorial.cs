@@ -10,7 +10,8 @@ namespace Amberline.Simulation.Ai;
 /// fog, input lock, volume, ping) or a unit flag. <see cref="LevelScriptHost.TutorialEngine"/> handles it; the host stays packet-free.
 /// </summary>
 public sealed record TutorialCall(string Native, Entity? Unit = null, Entity? Other = null, Position3? From = null, Position3? To = null,
-    string? Text = null, double Number = 0.0, bool Flag = false, uint Id = 0, IReadOnlyList<double>? Values = null);
+    string? Text = null, double Number = 0.0, bool Flag = false, uint Id = 0, IReadOnlyList<double>? Values = null,
+    IReadOnlyList<string>? Texts = null);
 
 /// <summary>
 /// Batch 563 (phase 1 of the Basic Tutorial): map 3's <c>Scripts/TutorialScript.luaobj</c> in the level script's own state. The script
@@ -90,6 +91,7 @@ public sealed partial class LevelScriptHost
     public IReadOnlyList<string> TutorialWaits =>
         [.. _watches.Select(watch => $"{watch.Kind}:{watch.Callback}"),
          .. _popup is { } popup ? [$"Popup:{popup.Callback}"] : Array.Empty<string>(),
+         .. _dialogClosed is { } dialog ? [$"PopupClosed:{dialog.Callback}"] : Array.Empty<string>(),
          .. _audio.Values.Select(audio => $"Audio:{audio.Callback}")];
 
     private bool _tutorial;
@@ -97,6 +99,8 @@ public sealed partial class LevelScriptHost
     private readonly List<TutorialWatch> _watches = new();
     private readonly Dictionary<uint, (string Callback, double At)> _audio = new();
     private (string Callback, double At)? _popup;
+    private (string Callback, double At)? _dialogClosed;
+    private uint _nextTipId;
     private uint _nextAudioId;
     private double _shopOpenedAt = double.NegativeInfinity;
     private Position2? _cameraFocus;
@@ -170,10 +174,19 @@ public sealed partial class LevelScriptHost
         _timers.Add(new AiTimer("OnTutorialInit", 0.0, false) { Deadline = _now });
     }
 
-    /// <summary>OnTutorialPopupClosed (0xD5): the open popup's callback runs.</summary>
+    /// <summary>
+    /// OnTutorialPopupClosed (0xD5): the open popup's callback runs. 3.12: with no popup open, it is the tip dialogue's close, and the callback of
+    /// <c>RegisterOnTutorialPopupClosedCallback</c> runs; it stands until the script unregisters it (EventSummonedAnother's first call).
+    /// </summary>
     public void TutorialPopupClosed(double now)
     {
-        if (_popup is not { } popup) return;
+        if (_popup is not { } popup)
+        {
+            if (_dialogClosed is not { } dialog) return;
+            _now = now;
+            RunTutorialStep(dialog.Callback);
+            return;
+        }
         _popup = null;
         _now = now;
         RunTutorialStep(popup.Callback);
@@ -217,6 +230,7 @@ public sealed partial class LevelScriptHost
         if (TutorialAutoAcknowledgeSeconds is double delay)
         {
             if (_popup is { } popup && now >= popup.At + delay) TutorialPopupClosed(now);
+            else if (_dialogClosed is { } dialog && now >= dialog.At + delay) TutorialPopupClosed(now);
             foreach (var (id, audio) in _audio.ToArray())
                 if (now >= audio.At + delay) TutorialAudioFinished(id, now);
         }
@@ -399,7 +413,7 @@ public sealed partial class LevelScriptHost
     /// headless stand-in can answer them with the client's own C2S 0xD5 and 0x05.
     /// </summary>
     public (double? PopupAt, IReadOnlyList<(uint Id, double At)> Audio) TutorialPendingClientAnswers() =>
-        (_popup?.At, [.. _audio.Select(entry => (entry.Key, entry.Value.At))]);
+        (_popup?.At ?? _dialogClosed?.At, [.. _audio.Select(entry => (entry.Key, entry.Value.At))]);
 
     /// <summary>DIAGNOSTICS (batch 580): the unit a pending camera wait wants in view, or null.</summary>
     public Entity? TutorialCameraGoal() => _watches.FirstOrDefault(watch => watch.Kind == "CameraNearUnit")?.Other;
@@ -540,6 +554,24 @@ public sealed partial class LevelScriptHost
         {
             _popup = (Text(args, 1), _now);
             Engine(new TutorialCall("OpenTutorialPopup", Text: Text(args, 0)), args);
+            return Array.Empty<LuaValue>();
+        });
+        // 3.12's TutorialScript, EventShowKeyboardTipDialog: ActivateTipDialog(playerID, title, text, image), then the callback of its close. The
+        // tutorial stopped there without these three. The tip id only names the dialogue in the client's answer (C2S_OnTipEvent).
+        _state.Register("ActivateTipDialog", (_, args) =>
+        {
+            Engine(new TutorialCall("ActivateTipDialog", Unit: EntityOf(args, 0), Id: ++_nextTipId,
+                Texts: [Text(args, 1), Text(args, 2), Text(args, 3)]), args);
+            return Array.Empty<LuaValue>();
+        });
+        _state.Register("RegisterOnTutorialPopupClosedCallback", (_, args) =>
+        {
+            _dialogClosed = Text(args, 0) is { Length: > 0 } callback ? (callback, _now) : null;
+            return Array.Empty<LuaValue>();
+        });
+        _state.Register("UnRegisterOnTutorialPopupClosedCallback", (_, _) =>
+        {
+            _dialogClosed = null;
             return Array.Empty<LuaValue>();
         });
         _state.Register("PlayTutorialAudioEvent", (_, args) =>

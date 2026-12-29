@@ -233,7 +233,8 @@ public static class BbUdyrChecks
         match.Cast(2, hero);
         match.Advance(0.3);
         TestAssert.Near((speed + 5.0) * 1.15, hero.Speed, speed * 0.01, "the rush: 15 percent at rank 1, on 5 more from Monkey's Agility (V3.5)");
-        TestAssert.Equal("Idle2", hero.ScriptAnimationOverrides.GetValueOrDefault("idle1"), "the stance idle");
+        TestAssert.Equal(null, hero.ScriptAnimationOverrides.GetValueOrDefault("idle1"), "the idle is never replaced (330 casts in the 3.11 and 3.12 replays)");
+        TestAssert.Equal("Run2", hero.ScriptAnimationOverrides.GetValueOrDefault("run"), "the stance run (270 of 270)");
         // The swing is stepped, to read the stun the tick it appears (a buff's ExpiresAt is the time it has left).
         hero.AttackCooldown = 0.0;
         TestAssert.True(match.Runtime.Combat.QueueBasicAttack(hero, match.Foe), "swing");

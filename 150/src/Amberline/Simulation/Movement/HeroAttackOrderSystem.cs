@@ -491,9 +491,10 @@ public sealed class HeroAttackOrderSystem
         // charge is ready.
         range = Math.Max(0.0, range + hero.Buffs.Sum(buff => buff.Payload.AcquisitionRange));
         var inPlace = reachOnly || IsRooted(hero);
-        return world.Entities.Values.Where(unit => Eligible(hero, unit) && CombatService.IsAutoAcquirable(unit) &&
-                (!inPlace || combat.CanAttack(hero, unit)) &&
-                DistanceSquared(hero.Position, unit.Position) <= range * range)
+        // The cheap tests first: a ward is never taken, and the sight of a unit out of range need not be asked.
+        return world.Entities.Values.Where(unit => CombatService.IsAutoAcquirable(unit) &&
+                DistanceSquared(hero.Position, unit.Position) <= range * range && Eligible(hero, unit) &&
+                (!inPlace || combat.CanAttack(hero, unit)))
             .OrderBy(unit => DistanceSquared(hero.Position, unit.Position))
             .FirstOrDefault();
     }

@@ -29,8 +29,7 @@ public sealed record HostUpdateState(bool? Check = null, DateTimeOffset? LastChe
 public sealed record HostReleases(HttpMessageHandler Network, Func<ProcessStartInfo, bool> Start)
 {
     public static HostReleases Offline { get; } = new(new NoNetwork(), _ => false);
-    /// <summary>3.12 line: its releases are not published (the owner keeps the repository private), so no host asks for one.</summary>
-    public static HostReleases Live { get; } = new(new NoNetwork(), StartWindow) { ByHand = OperatingSystem.IsLinux() };
+    public static HostReleases Live { get; } = new(new SocketsHttpHandler { UseCookies = false }, StartWindow) { ByHand = OperatingSystem.IsLinux() };
     /// <summary>NOT RETAIL: a host on Linux updates from its console (amberline.sh update); the page then offers no Update now, whose zip and installer are Windows programs.</summary>
     public bool ByHand { get; init; }
 
@@ -65,8 +64,8 @@ public sealed record HostReleases(HttpMessageHandler Network, Func<ProcessStartI
 /// </summary>
 public static class HostUpdates
 {
-    public const string ReleasesPage = "https://files.amberclassic.dev/312/join";
-    public const string Notice = "Tell me about new versions (none are published for this line, so Amberline asks nobody).";
+    public const string ReleasesPage = "https://github.com/AmberClassicdev/amberclassic-3.12/releases";
+    public const string Notice = "Tell me about new versions (Amberline asks GitHub once a day, so GitHub sees your address).";
     public const string InstallPath = "/host/updates/install", StatusPath = InstallPath + "/status.json";
     public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
     private const int NotesLength = 600;

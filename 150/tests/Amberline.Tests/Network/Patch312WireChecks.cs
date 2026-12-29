@@ -254,6 +254,24 @@ public static class Patch312WireChecks
         TestAssert.True(RiftAnnouncements.UnitDied(Neutral("Dragon"), null) is null, "no champion credited");
     }
 
+    /// <summary>The opening tips of maps 8 and 12 as the six 3.11 replays have them: the player's hero, the text, the title, the command, the id.</summary>
+    [Check("protocol.312-opening-tips")]
+    public static void OpeningTipPackets()
+    {
+        var steps = OpeningTips.For(GameMaps.CrystalScar);
+        TestAssert.Equal("15.7+1,30.2+2,45.7+3,80.9-1,80.9-2,80.9-3", string.Join(',', steps.Select(step =>
+            FormattableString.Invariant($"{step.HudTime}{(step.Shows ? '+' : '-')}{step.TipId}"))));
+        TestAssert.Equal("game_aram_tip_text_buying,game_aram_tip_text_noheal", string.Join(',',
+            OpeningTips.For(GameMaps.HowlingAbyss).Where(step => step.Shows).Select(step => step.Text)));
+        TestAssert.Equal(0, OpeningTips.For(1).Count, "no tip on Summoner's Rift");
+        var wire = Patch312Wire.ToClient(3, TutorialPackets.Tip(0x40000005, TutorialPackets.ShowTip, 1, steps[0].Text, steps[0].Title).Plaintext.Span)!;
+        TestAssert.Equal(394, wire.Length);
+        TestAssert.Equal("5405000040", Convert.ToHexString(wire.AsSpan(0, 5)));
+        TestAssert.Equal("game_odin_tip_text_capture", Encoding.ASCII.GetString(wire, 5, 128).TrimEnd('\0'));
+        TestAssert.Equal("game_odin_tip_title_capture", Encoding.ASCII.GetString(wire, 0x85, 128).TrimEnd('\0'));
+        TestAssert.Equal("0001000000", Convert.ToHexString(wire.AsSpan(0x185)));
+    }
+
     [Check("protocol.312-chat-and-clock")]
     public static void ChatAndClock()
     {

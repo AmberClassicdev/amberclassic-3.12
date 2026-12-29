@@ -201,6 +201,24 @@ public sealed partial class ReplicationDelivery
     private static bool IsUltimateCooldown(PlaintextPacket packet) =>
         packet.Plaintext.Length >= 10 && packet.Plaintext.Span[0] == 0x8B && packet.Plaintext.Span[5] == 3;
 
+    /// <summary>
+    /// A LevelUpSpell (BBIncSpellLevel) of the observer's own hero, as the rank and points the server holds. The packet adds one to the client's
+    /// rank, and the spawn burst had already given that client the rank a character script grants at creation (Karma, Elise and Jayce: R rank 1),
+    /// so its book read 2 until the next rank. Riot's 3.12 server sends rank 0 at creation, then the one raise (replay with Karma); the
+    /// absolute rank gives the same book whatever this client got before. The other clients and the spectator keep the raise.
+    /// </summary>
+    private PlaintextPacket? OwnSpellRank(PlaintextPacket packet, ReplicationObserver observer)
+    {
+        var bytes = packet.Plaintext.Span;
+        if (bytes.Length != 9 || bytes[0] != 0x5F || observer.HeroNetId == 0 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]) != observer.HeroNetId ||
+            World.Get(observer.HeroNetId) is not { } hero) return null;
+        var slot = BinaryPrimitives.ReadInt32LittleEndian(bytes[5..]);
+        if ((uint)slot >= (uint)hero.SpellRanks.Count) return null;
+        return SpellPackets.UpgradeSpellAnswer(hero.NetId, checked((byte)slot),
+            checked((byte)Math.Clamp(hero.SpellRanks[slot], 0, byte.MaxValue)), checked((byte)Math.Clamp(hero.SkillPoints, 0, byte.MaxValue)));
+    }
+
     // The unit's client: a hero's player, or a pet's owner (the pet's spawn gives the pet its owner's NetVisibilityObject client id).
     // Reconstruction: a unit with no client (a lane minion, a camp monster) is filtered to nobody.
     private bool IsOwnerClient(ReplicationObserver observer, ReadOnlySpan<byte> bytes)

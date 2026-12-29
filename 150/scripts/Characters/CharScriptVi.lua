@@ -25,6 +25,12 @@ CharOnActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "ViPassiveReady", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVar = "ViEAmmo", DestVarTable = "CharVars", SrcValue = 2 } },
   { Function = BBSetVarInTable, Params = { DestVar = "ViENext", DestVarTable = "CharVars", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVar = "OtherPunch", DestVarTable = "CharVars", SrcValue = 0 } },
+  -- Neon Strike Vi: her glasses are up (3.11 and 3.12 replays; what puts them down is not proven).
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBPlayAnimation, Params = { AnimationName = "GlassesOff_Loop", ScaleTime = 0, TargetVar = "Owner", Loop = true, Blend = false, Lock = false } },
+  } },
 }
 CharOnLevelUpSpellBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Slot", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {

@@ -178,7 +178,7 @@ internal sealed partial class BbNativeHandlers
 
     /// <summary>
     /// NOT RETAIL <c>BBMissileEffect312</c>: <c>EffectName</c> attached to the bone <c>BoneName</c> of the missile <c>MissileIDVar</c>, made at <c>PosVar</c>
-    /// or, without one, where that line missile flies (nothing when it is gone). <c>OnTarget</c>: the missile is the target object too.
+    /// or, without one, where that line missile flies (nothing when it is gone). <c>OnTarget</c>: the missile is the target object too. <c>EffectIDVar</c>: for BBSpellEffectRemove.
     /// </summary>
     private void MissileEffect312(BbCall call)
     {
@@ -191,7 +191,8 @@ internal sealed partial class BbNativeHandlers
         Spells.Effects.EffectPackage = EffectPackage150();
         Spells.Effects.EffectMissileNetId = missile;
         Spells.Effects.EffectTargetAtOrigin = !onTarget;
-        Spells.Effects.CreateEffect(effect, point, flags: 0x0020, boneName: call.Value("BoneName") as string, fowTeam: _host.Frame.Owner?.Team);
+        var made = Spells.Effects.CreateEffect(effect, point, flags: 0x0020, boneName: call.Value("BoneName") as string, fowTeam: _host.Frame.Owner?.Team);
+        if (call.Value("EffectIDVar") is { } idName) call.Table("EffectIDVarTable", create: true)[idName] = (double)made;
         Spells.Effects.EffectTargetAtOrigin = false;
         Spells.Effects.EffectMissileNetId = 0;
         Spells.Effects.EffectPackage = 0;

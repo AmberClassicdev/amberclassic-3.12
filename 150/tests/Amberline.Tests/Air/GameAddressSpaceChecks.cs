@@ -20,6 +20,8 @@ public static class GameAddressSpaceChecks
         TestAssert.Equal(RetailClients.GameExecutableSha256, GameAddressSpace.StockSha256, "one pin for the stock executable");
         TestAssert.True(Amberline.Platform.HostFileShare.Private(GameAddressSpace.CopyName, release: true), "the copy is not shared");
         TestAssert.True(!Amberline.Platform.HostFileShare.Private(Stock, release: true), "the stock executable is");
+        TestAssert.True(Amberline.Platform.HostFileShare.Private("DATA/Menu_SC4/" + GameFrameLimits.MenuName, release: true), "the copy's menu is not shared");
+        TestAssert.True(!Amberline.Platform.HostFileShare.Private("DATA/Menu_SC4/FoundryOptionsMenu.xml", release: true), "the game's own is");
     });
 
     /// <summary>With the real game folder only (AMBERLINE_DATA_ROOT): the client's files are not in the repository.</summary>
@@ -34,6 +36,10 @@ public static class GameAddressSpaceChecks
             var stock = Path.Combine(folder, Stock);
             var copy = Path.Combine(folder, GameAddressSpace.CopyName);
             File.Copy(Path.Combine(root, Stock), stock);
+            TestAssert.Equal(stock, GameAddressSpace.Prepare(stock).Executable, "without the game's options menu, the stock executable");
+            var menus = Path.Combine(folder, "DATA", "Menu_SC4");
+            Directory.CreateDirectory(menus);
+            File.Copy(Path.Combine(root, "DATA", "Menu_SC4", "FoundryOptionsMenu.xml"), Path.Combine(menus, "FoundryOptionsMenu.xml"));
             TestAssert.Equal((copy, "address space: 4 GB (copy written)"), GameAddressSpace.Prepare(stock), "the first start writes the copy");
             TestAssert.Equal((copy, "address space: 4 GB"), GameAddressSpace.Prepare(stock), "the next one takes it");
             TestAssert.Equal(GameAddressSpace.StockSha256, RetailClients.Sha256(stock), "the stock executable is untouched");
@@ -42,6 +48,13 @@ public static class GameAddressSpaceChecks
                 var headers = new PEReader(stream).PEHeaders;
                 TestAssert.True(headers.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), "the copy is marked");
                 TestAssert.Equal(0, headers.PEHeader!.CertificateTableDirectory.Size, "without the signature that no longer holds");
+            }
+            var stockMenu = File.ReadAllText(Path.Combine(menus, "FoundryOptionsMenu.xml"));
+            var menu = File.ReadAllText(Path.Combine(menus, GameFrameLimits.MenuName));
+            foreach (var (value, label) in new[] { (7, "120 FPS"), (8, "144 FPS"), (9, "240 FPS") })
+            {
+                TestAssert.True(!stockMenu.Contains(label, StringComparison.Ordinal), $"the game's own menu does not know {label}");
+                TestAssert.True(menu.Contains($"<option label=\"{label}\" value=\"{value}\" />", StringComparison.Ordinal), $"the menu offers {label}");
             }
             File.WriteAllText(copy, "damaged");
             TestAssert.Equal((copy, "address space: 4 GB (copy written)"), GameAddressSpace.Prepare(stock), "a damaged copy is written again");

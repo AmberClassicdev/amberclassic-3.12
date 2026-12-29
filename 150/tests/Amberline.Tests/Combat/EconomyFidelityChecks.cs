@@ -158,6 +158,35 @@ public static partial class ChampionLiveRegressionChecks
             "a hero on the larger team clears the buff");
     }
 
+    [Check("combat.team-size-catch-up-follows-a-player-who-leaves-and-returns")]
+    public static void TeamSizeCatchUpFollowsAPlayerWhoLeavesAndReturns()
+    {
+        // 3.12 recordings: a player's exit starts the ramp of the team left short at the next 10 s comparison, the return ends it.
+        using var match = new Match("Annie", Team.Order, ally: true, extraEnemy: true);
+        var runtime = match.Runtime;
+        var hero = match.Hero(0);
+        var ally = match.Hero(2);
+        var enemies = runtime.World.Entities.Values.Where(unit => unit.UnitType == UnitType.Hero && unit.Team == Team.Chaos).ToArray();
+        TestAssert.Equal(2, enemies.Length, "two against two");
+        TestAssert.Equal(Team.Order, ally.Team);
+        Step(runtime, 25.0);
+        TestAssert.Near(100.0, ExperienceFor(runtime, hero), 1e-9, "even teams, no bonus");
+
+        var seat = runtime.Session.Participants.Single(member => ReferenceEquals(member.Hero, ally));
+        var playerId = seat.PlayerId;
+        TestAssert.True(runtime.Session.Disconnect(seat.ConnectionId!.Value), "the ally leaves");
+        Step(runtime, 10.5);
+        var start = (double)match.ScriptBuff(hero, TeamSizeCatchUp.DeltaBuff).InstanceVars["StartTime"]!;
+        Step(runtime, start + 45.0 - runtime.Combat.CurrentTime);
+        TestAssert.Near(102.5, ExperienceFor(runtime, hero), 1e-9, "half of the ramp");
+        TestAssert.Near(100.0, ExperienceFor(runtime, enemies[0]), 1e-9, "the full team gets nothing");
+
+        TestAssert.True(runtime.Session.AuthenticateReconnect(77, runtime.Session.BuildKeyCheck(playerId)) is not null, "the ally returns");
+        Step(runtime, 10.5);
+        TestAssert.False(hero.Buffs.Any(buff => buff.Name == TeamSizeCatchUp.DeltaBuff), "even teams again");
+        TestAssert.Near(100.0, ExperienceFor(runtime, hero), 1e-9, "no bonus after the return");
+    }
+
     // Batch 159 part 3: the 10 s comparison and the ramp are Spells/ChampionChampionDelta.luaobj's and
     // Spells/PositiveChampionDelta.luaobj's own BBExecutePeriodically blocks on their live script instances, which read the
     // spell clock (BBGetGameTime) rather than a hand-written elapsed counter. The step drives the production simulation so the
