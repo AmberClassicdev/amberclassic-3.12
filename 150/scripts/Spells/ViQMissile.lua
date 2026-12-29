@@ -127,9 +127,11 @@ TargetExecuteBuildingBlocks = {
         { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Target", PointVar = "Push", DestVar = "PushLength" } },
         { Function = BBMath, Params = { Src1Var = "PushLength", Src1Value = 0, Src2Value = 0.45, DestVar = "PushSpeed", MathOp = MO_DIVIDE } },
         { Function = BBMath, Params = { Src1Var = "PushSpeed", Src1Value = 0, Src2Value = 1, DestVar = "PushSpeed", MathOp = MO_MAX } },
-        { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "Push", Speed = 0, SpeedVar = "PushSpeed", Gravity = 15,
-            MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
-            MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0, IdealDistanceVar = "PushLength" } },
+        { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Owner", BuffName = "ViQKnockback" }, SubBlocks = {
+          { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "Push", Speed = 0, SpeedVar = "PushSpeed", Gravity = 15,
+              MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
+              MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0, IdealDistanceVar = "PushLength" } },
+        } },
       } },
     } },
     { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {

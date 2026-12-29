@@ -1605,6 +1605,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
     private void FaceDirection(BbCall call)
     {
         if (Unit(call, "TargetVar") is not { } unit) return;
+        // Vilemaw keeps the facing of its spawn (owner, 28 December 2026: "should not be able to turn"; the three replays that show it, 1.0.0.151, have
+        // no facing packet for it, and it aims by animation). ShyvanaTransformLeap (1.0.0.132) turns every unit on its way, whether or not it is pushed.
+        if (unit.Name == Maps.TreelineAnnouncements.Vilemaw && _host.HasFrame && !ReferenceEquals(_host.Frame.Owner, unit)) return;
         var location = call.Table("LocationVarTable", create: false)[call.Value("LocationVar")]
             ?? throw new BbRuntimeException("BBFaceDirection has no location");
         var target = BbSpellHost.Ground(location);

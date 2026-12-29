@@ -374,7 +374,8 @@ public static class Program
             }, sessions, host is null ? null : HostInvite.UsersPath,
             // NOT RETAIL (batch 917 follow-up): the operator page's invite link, made as the host pages make it.
             () => HostInvite.InviteFor(AppContext.BaseDirectory, steps is null ? settings.PublicHost : steps.PublicHost, settings.RemotePort,
-                tls.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), steps?.ServerName ?? settings.ServerName ?? HostInvite.DefaultName), host is null ? admin : null);
+                tls.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), steps?.ServerName ?? settings.ServerName ?? HostInvite.DefaultName), host is null ? admin : null,
+            admin.FailedGames);
         PlatformStore.Map(app, accounts, sessions, airRoot, (account, body) => rtmp.Push(account, body, "cn"));
         PlatformStore.Map152(app, accounts, sessions, (account, body) => rtmp.Push(account, body, "cn"));
         PlatformBootstrap.Map(app, host?.Paths.Bootstrap ?? Path.Combine(home, "bootstrap"),

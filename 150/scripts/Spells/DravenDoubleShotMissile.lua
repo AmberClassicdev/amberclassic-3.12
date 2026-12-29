@@ -30,7 +30,9 @@ TargetExecuteBuildingBlocks = {
       { Function = BBGetOffsetAngle, Params = { UnitVar = "Target", OffsetPointVar = "ESideTwo", OffsetPointVarTable = "CharVars", OutputAngleVar = "Aside" } },
     } },
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Target", Distance = 170, OffsetAngle = 0, OffsetAngleVar = "Aside", PositionVar = "PushPos" } },
-    { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "PushPos", Speed = 505, Gravity = 10, IdealDistance = 170, MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION } },
+    { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Owner", BuffName = "DravenDoubleShot" }, SubBlocks = {
+      { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "PushPos", Speed = 505, Gravity = 10, IdealDistance = 170, MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION } },
+    } },
   } },
 }
 OnBuffActivateBuildingBlocks = {

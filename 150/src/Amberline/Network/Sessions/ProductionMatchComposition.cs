@@ -137,7 +137,7 @@ internal static class ProductionMatchComposition
         var diagnostics = new MovementDiagnosticFanout(fidelityTrace, collisionTrace,
             movementDiagnostics);
         var movement = new MovementSystem(world, navigation, diagnosticSink: diagnostics);
-        // Batch 608: the client's own movement code from the player's League of Legends.exe, or the server's fallback (logged).
+        // Batch 608: the client's own movement code from the player's League of Legends.exe. The live server refuses a match without it (RequireEngine).
         movement.StartEngine(data.Paths, mapId, (level, message, properties) => sessionLog?.Write("MOVEMENT", level, message, properties));
         var playtest = new PlaytestDiagnostics(world, navigation, movement, sessionLog,
             enabled: Environment.GetEnvironmentVariable("LOG_INVARIANTS") != "0");

@@ -261,10 +261,13 @@ public sealed record BotTuning
     /// </summary>
     public bool JungleHabits { get; init; } = true;
 
-    /// <summary>1.0.0.150: the junglers whose first full clear opens at blue at level one with Smite, clearable by the estimate or not.</summary>
-    public string[] BlueOpeners { get; init; } = ["MonkeyKing"];
+    /// <summary>
+    /// The junglers whose first full clear opens at blue at level one with Smite, clearable by the estimate or not; "*" for all. 3.12: all, as the 48
+    /// junglers of Riot's games of 3.11 to 3.13, whose first camp was a buff every time, down by 2:20 in nearly all.
+    /// </summary>
+    public string[] BlueOpeners { get; init; } = ["*"];
 
-    public bool OpensAtBlue(string champion) => BlueOpeners.Any(name => name.Equals(champion, StringComparison.OrdinalIgnoreCase));
+    public bool OpensAtBlue(string champion) => BlueOpeners.Any(name => name == "*" || name.Equals(champion, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The jungler of <paramref name="champion"/> opens at a buff.</summary>
     public bool OpensAtBuff(string champion) => BuffFirst.Trim().ToLowerInvariant() switch

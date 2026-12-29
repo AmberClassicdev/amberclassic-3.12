@@ -663,6 +663,102 @@ public static class Fixes312Checks
         }
     }
 
+    // 3.12 replay (aaa5b1e0, skin 5): the clip, then an AniviaEgg that dies at once. The two replays of the base skin have neither.
+    [Check("scripting.fixes-312-blackfrost-anivia-breaks-her-shell")]
+    public static void BlackfrostShell()
+    {
+        foreach (var skin in new[] { 0, 5 })
+        {
+            using var match = Arena("Anivia", "Garen", 2000);
+            match.Hero.SkinId = skin;
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Advance(0.2);
+            match.Runtime.SpellCombat.ApplyDamage(match.Foe, match.Hero, 100000, DamageType.True, DamageSourceKind.Spell);
+            match.Advance(5.5);
+            TestAssert.True(Holds(match.Hero, "Rebirth"), $"skin {skin}: she is an egg");
+            wire.Packets.Clear();
+            match.Advance(1.5);
+            TestAssert.True(match.Hero.Alive && !Holds(match.Hero, "Rebirth"), $"skin {skin}: she hatched");
+            var sent = wire.Packets.Select(entry => (entry.At, Bytes: entry.Packet.Plaintext.ToArray())).ToList();
+            var clips = sent.Count(entry => entry.Bytes[0] == 0xB9 && BitConverter.ToUInt32(entry.Bytes, 1) == match.Hero.NetId &&
+                System.Text.Encoding.ASCII.GetString(entry.Bytes, 13, entry.Bytes.Length - 14) == "Revive");
+            TestAssert.Equal(skin == 5 ? 1 : 0, clips, $"skin {skin}: the clip");
+            var shell = sent.FirstOrDefault(entry => entry.Bytes[0] == 0x81 && System.Text.Encoding.ASCII.GetString(entry.Bytes).Contains("AniviaEgg"));
+            TestAssert.Equal(skin == 5, shell.Bytes is not null, $"skin {skin}: the shell");
+            if (shell.Bytes is not null)
+            {
+                TestAssert.Equal(5u, BitConverter.ToUInt32(shell.Bytes, 22), "the shell wears her skin");
+                var died = sent.FirstOrDefault(entry => entry.Bytes[0] == 0x69 && BitConverter.ToUInt32(entry.Bytes, 1) == BitConverter.ToUInt32(shell.Bytes, 5));
+                TestAssert.True(died.Bytes is not null && died.At - shell.At < 0.05, "the shell breaks at once");
+            }
+            TestAssert.False(match.Runtime.World.Entities.Values.Any(unit => unit.ChampionName == "AniviaEgg" && unit.Alive), $"skin {skin}: no shell is left alive");
+        }
+    }
+
+    // Riot's servers: Lulu's shield and Whimsy (3.11 and 3.12), Chomp cast again under its bonus (3.11, 68 of 71), Spirit Guard Udyr's kills by stance (3.11).
+    [Check("scripting.fixes-312-effects-riot-sends-and-we-did-not")]
+    public static void EffectsNeverSent()
+    {
+        static (int Made, int Left) Count(Match match, string effect)
+        {
+            var ids = match.Log.EffectCalls.Where(call => string.Equals(call.Name, effect, StringComparison.OrdinalIgnoreCase)).Select(call => call.Id).ToList();
+            return (ids.Count, ids.Count(id => !match.Log.Killed.Contains(id)));
+        }
+
+        using (var match = Arena("Lulu", "Garen", 2000))
+        {
+            TestAssert.True(match.Cast(1, match.Hero), "Whimsy on herself");
+            match.Advance(1);
+            TestAssert.Equal((1, 1), Count(match, "lulu_w_buf_01.troy"), "the dust runs with her");
+            TestAssert.Equal((1, 1), Count(match, "lulu_w_buf_02.troy"), "and the glitter");
+            TestAssert.True(match.Cast(2, match.Hero), "Help, Pix! on herself");
+            match.Advance(1);
+            TestAssert.Equal((1, 1), Count(match, "lulu_e_shield_01.troy"), "the shield shows");
+            match.Advance(9);
+            foreach (var effect in new[] { "lulu_w_buf_01.troy", "lulu_w_buf_02.troy", "lulu_e_shield_01.troy" })
+                TestAssert.Equal((1, 0), Count(match, effect), $"{effect} goes with its buff");
+        }
+        using (var match = Arena("Trundle", "Garen", 120))
+        {
+            void Chomp(int amped, string what)
+            {
+                match.Refill();
+                match.Foe.MaxHealth = match.Foe.Health = 100000;
+                TestAssert.True(match.Cast(0), $"Chomp casts {what}");
+                match.Advance(0.1);
+                TestAssert.Equal(amped, Count(match, "temp_trundle_q_ampedq.troy").Made, what);
+                match.Hero.AttackTarget = match.Foe.NetId;
+                match.Advance(2.5);
+                match.Hero.AttackTarget = 0;
+                TestAssert.Equal(0, Count(match, "temp_trundle_q_ampedq.troy").Left, $"none is left after the bite {what}");
+            }
+            Chomp(0, "without the bonus");
+            TestAssert.True(Holds(match.Hero, "TrundleQ"), "he has the bonus");
+            Chomp(1, "under the bonus");
+            match.Advance(9);
+            Chomp(1, "after the bonus");
+        }
+        foreach (var skin in new[] { 0, 3 })
+        {
+            using var match = Arena("Udyr", "Garen", 2000);
+            match.Hero.SkinId = skin;
+            foreach (var (slot, stance) in new[] { (0, "tiger"), (1, "turtle"), (2, "bear"), (3, "phoenix") })
+            {
+                match.Refill();
+                TestAssert.True(match.Cast(slot), $"{stance} stance");
+                match.Advance(0.5);
+                foreach (var (team, name, effect) in new[] { (Team.Chaos, "Red_Minion_Basic", $"udyr_spirit_minion_death_{stance}.troy"), (Team.Neutral, "YoungLizard", $"udyr_spirit_creep_death_{stance}_small.troy") })
+                {
+                    var prey = match.Runtime.World.Register(new Entity(match.Runtime.World.Allocate(UnitType.Minion), EntityKind.Minion, UnitType.Minion, team, new Position2(7100, 7000)) { Name = name, MaxHealth = 300, Health = 300 });
+                    match.Advance(0.1);
+                    match.Runtime.SpellCombat.ApplyDamage(match.Hero, prey, 100000, DamageType.True, DamageSourceKind.Spell);
+                    match.Advance(0.1);
+                    TestAssert.Equal(skin == 3 ? 1 : 0, Count(match, effect).Made, $"skin {skin}: {effect}");
+                }
+            }
+        }
+    }
+
     private static string Text(List<(double At, string Name, double Seconds)> clips) => string.Join(", ", clips.Select(clip => $"{clip.At:0.00} {clip.Name} {clip.Seconds:0.##}"));
 
     private static List<(double At, string Name, double Seconds)> Played(string champion, Action<Match> play)

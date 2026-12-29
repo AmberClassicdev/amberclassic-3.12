@@ -1,7 +1,8 @@
 -- NOT RETAIL, Reconstruction (3.12, Twisted Treeline): the client ships Spells/TT_RelicHeal.luaobj without its blocks (its names and texture
 -- below, odin_healthpackheal.troy and summoner_mana.troy). The blocks are the 1.0.0.132 OdinShieldRelicBuffHeal's. Amounts: LoL wiki, page
--- Ghost Relic: 94 to 315 health and 90 to 328 mana by level, 25 energy, 10 fury. The page is undated and has no patch history, so these are not
--- confirmed for 3.12.
+-- Ghost Relic: 94 to 315 health and 90 to 328 mana by level, 25 energy, 10 fury. Riot's notes of V1.0.0.154, which put the relic in the place of the
+-- speed shrine: "replenishes 94-315 health and a small amount of your ability resource", "also grants a brief speed boost", "spawns at 1:55 and
+-- respawns every 90 seconds". The mana, energy and fury amounts are the page's alone, undated: not confirmed for 3.12.
 BuffTextureName = "JarvanIV_GoldenAegis.dds"
 BuffName = "OdinShieldRelic"
 OnBuffActivateBuildingBlocks = {

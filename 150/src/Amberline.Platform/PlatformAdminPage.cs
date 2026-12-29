@@ -39,7 +39,18 @@ public sealed class PlatformAdminPage(PlatformAccounts accounts, PlatformSession
         return $"<h2>Running games ({board.Cards.Length})</h2>" + (board.Lobbies is { } lobbies ? $"<p>{Encode(lobbies)}</p>" : "") +
             (board.Cards.Length == 0 ? "<p>No game is running.</p>"
                 : "<p class=tip>Stop ends the game for everyone in it, without a result. Their game window then tries to reconnect: they close it.</p><div class=wide><table><thead><tr><th>Map</th><th>Blue team</th><th>Purple team</th><th>Since</th><th></th></tr></thead>" +
-                  $"<tbody>{string.Concat(rows)}</tbody></table></div>");
+                  $"<tbody>{string.Concat(rows)}</tbody></table></div>") + FailedGames();
+    }
+
+    /// <summary>The games that failed since the start and why, or nothing: in the live part, and on the home host's Advanced, which has no live part.</summary>
+    public string FailedGames()
+    {
+        var failures = games.Failures();
+        return failures.Length == 0 ? "" : $"<h2>Games that failed ({failures.Length})</h2><p class=tip>Since the server started. No result is counted. A game window that was already open tries to reconnect: the player closes it.</p>" +
+        "<div class=wide><table><thead><tr><th>Time</th><th>Map</th><th>Players</th><th>When</th><th>Reason</th></tr></thead><tbody>" +
+        string.Concat(failures.Select(failure => $"<tr><td>{failure.At.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)}</td>" +
+            $"<td>{Encode(failure.Map)}</td><td>{string.Join("<br>", failure.Players.Select(Encode))}</td>" +
+            $"<td>{(failure.Played ? "During the game" : "At launch")}</td><td>{Encode(failure.Reason)}</td></tr>")) + "</tbody></table></div>";
     }
 
     internal void Map(WebApplication app, int localPort)

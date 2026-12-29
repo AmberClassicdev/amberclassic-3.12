@@ -277,7 +277,7 @@ public sealed partial class GameData
     private readonly Dictionary<string, bool> _persistsThroughDeath = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _channelDurations = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string>? _clientParticleNames;
-    private readonly Dictionary<string, (double? Seconds, bool Silent)> _endlessParticles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (double? Seconds, bool Silent, bool Stays)> _endlessParticles = new(StringComparer.OrdinalIgnoreCase);
 
     public static GameData Default => DefaultInstance.Value;
 
@@ -545,10 +545,16 @@ public sealed partial class GameData
     /// Batch 947: <see cref="EndlessParticleSeconds"/> of a system whose endless emitters are all single-particle ones (each fires once, so the
     /// system shows nothing new after these seconds); null for any other, including one with an endless emitter this reader takes for silent
     /// (no <c>e-rate</c> it reads as positive: XerathIdle's lightning, whose life and rate are 65535, is Xerath's lasting idle effect).
+    /// Null too when a part's particle never dies (<c>p-life</c> below 0) or a part after a gap in the numbers keeps emitting: tt_heal_rune.troy, the
+    /// Twisted Treeline's health relic (parts 1, 3, 5, 7, 8; the plus sign's p-life is -1), stays drawn in the 3.12 client as long as it lives, all its
+    /// parts included. Read as shown after 0 s, it was never sent to a client that first saw the relic after its spawn.
     /// </summary>
-    public double? SingleParticleSeconds(string effectName) => EndlessParticles(effectName) is { Seconds: { } seconds, Silent: false } ? seconds : null;
+    public double? SingleParticleSeconds(string effectName) => EndlessParticles(effectName) is { Seconds: { } seconds, Silent: false, Stays: false } ? seconds : null;
 
-    private (double? Seconds, bool Silent) EndlessParticles(string effectName)
+    /// <summary>The highest part number read past a gap (the shipped systems use fewer than 60).</summary>
+    private const int LastParticlePart = 60;
+
+    private (double? Seconds, bool Silent, bool Stays) EndlessParticles(string effectName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(effectName);
         var stem = ParticleStem(effectName);
@@ -579,7 +585,17 @@ public sealed partial class GameData
             else if (rate is > 0.0) skip = true;
             else (endless, silent) = (true, true);
         }
-        (double? Seconds, bool Silent) result = (endless && !skip ? shown : null, silent);
+        var stays = false;
+        for (var part = 1; !stays && troy is not null && part <= LastParticlePart; part++)
+        {
+            if (!troy.TryGetValue(InibinReader.KeyHash($"System*GroupPart{part}"), out var group) || group.Kind != InibinValueKind.String ||
+                group.AsString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is not [var section, ..] ||
+                section.Contains("-NONE-", StringComparison.Ordinal) || Most($"{section}*e-life") is >= 0.0) continue;
+            stays = Most($"{section}*single-particle") is { } flag && flag != 0.0
+                ? Most($"{section}*p-life") is < 0.0
+                : Most($"{section}*e-rate") is > 0.0;
+        }
+        (double? Seconds, bool Silent, bool Stays) result = (endless && !skip ? shown : null, silent, stays);
         _endlessParticles[stem] = result;
         return result;
     }

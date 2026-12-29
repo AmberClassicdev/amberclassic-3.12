@@ -149,6 +149,111 @@ public static partial class BrainChecks
         }
         TestAssert.True(Opening("MonkeyKing").Z < -5500, "Wukong opens at his blue with Smite");
         TestAssert.True(Opening("MonkeyKing", smite: false).Z > -3500, "not without Smite");
-        TestAssert.True(Opening("Elise").Z > -3500, "Elise opens at her wolves");
+        TestAssert.True(Opening("Elise").Z < -5500, "3.12: every jungler opens at its blue, as Riot's players did");
+    }
+
+    [Check("brain.utility-312-jungle-waits-for-its-first-small-camp")]
+    public static void JunglerWaitsForACampNotUpYet()
+    {
+        // A game of 28 December 2026: Sejuani at her wolves at 1:56 took them for cleared (they come at 2:05) and walked round four empty camps.
+        Observation At(double time, double first)
+        {
+            var o = JungleOf("Sejuani");
+            o.Time = time;
+            o.Self.Unit.MoveSpeed = 340;
+            o.Self.Unit.Position = new Position2(2000, -3000);
+            o.Self.Unit.MaxHealth = o.Self.Unit.Health = 1500;
+            o.Self.Unit.AttackDamage = 90;
+            o.Self.Unit.Armor = 40;
+            o.Camps.Add(new CampView { Index = 2, Position = new Position2(2000, -3000), Own = true, FirstAt = first });
+            o.Camps.Add(new CampView { Index = 5, Position = new Position2(6000, -4000), Own = true, FirstAt = first });
+            return o;
+        }
+        bool Leaves(double first)
+        {
+            var brain = new UtilityBrain(0, NoHand);
+            for (var t = 116.0; t < 124.0; t += 0.5)
+                if (Run(brain, At(t, first)).Any(a => a.Kind == BrainActionKind.Move && a.Point.X > 3500)) return true;
+            return false;
+        }
+        TestAssert.False(Leaves(125.0), "stays at the camp that comes up at 2:05");
+        TestAssert.True(Leaves(0.0), "a camp that has been up and is empty is left");
+    }
+
+    [Check("brain.utility-312-smite-damage")]
+    public static void SmiteDealsWhatTheClientSays()
+    {
+        TestAssert.Equal(490.0, UtilityBrain.SmiteDamage(1), "level 1");
+        TestAssert.Equal(1000.0, UtilityBrain.SmiteDamage(18), "level 18");
+    }
+
+    [Check("brain.utility-312-jungle-finishes-a-camp-nearly-down")]
+    public static void JunglerFinishesACampNearlyDown()
+    {
+        // The same game: four camps left at 30 % of her health, the last with one monster almost dead.
+        string Task(double left, bool enemy)
+        {
+            var brain = new UtilityBrain(0, NoHand);
+            Observation At(double time, double hp, double golem)
+            {
+                var o = JungleOf("Sejuani");
+                o.Time = time;
+                o.Self.Unit.MaxHealth = 700;
+                o.Self.Unit.Health = hp * 700;
+                o.Self.Unit.Position = new Position2(-1900, -5900);
+                foreach (var s in o.Self.Spells) s.Ready = false;
+                o.Camps.Add(new CampView { Index = 1, Position = new Position2(-2000, -6000), Own = true });
+                var m = Camp(301, 1, -2000, -6000);
+                m.Health = golem;
+                m.AttackTarget = o.Self.Unit.Id;
+                o.Monsters.Add(m);
+                if (enemy) o.Enemies.Add(new UnitView { Id = 77, Kind = UnitKind.Hero, Team = Team.Chaos, Position = new Position2(-1200, -5900), Health = 600, MaxHealth = 600, Level = 1 });
+                return o;
+            }
+            Run(brain, At(139, 0.8, 1400));
+            Run(brain, At(140, 0.25, left));
+            return brain.Task;
+        }
+        TestAssert.True(Task(60, false) is not ("recall" or "retreat"), $"one hit from done, it stays ({Task(60, false)})");
+        TestAssert.True(Task(1300, false) is "recall" or "retreat", $"a fight it loses, it leaves ({Task(1300, false)})");
+        TestAssert.True(Task(60, true) is "recall" or "retreat" or "escape" or "flee", $"with an enemy near, it leaves ({Task(60, true)})");
+    }
+
+    [Check("brain.utility-312-jungle-first-spells")]
+    public static void JunglersLearnWhatTheirPlayersDid()
+    {
+        int First(string champion)
+        {
+            var o = JungleOf(champion);
+            o.Time = 5;
+            o.Self.Unit.Level = 1;
+            o.Self.SkillPoints = 1;
+            foreach (var s in o.Self.Spells) { s.Rank = 0; s.Upgradeable = s.Slot != 3 || champion == "Udyr"; }
+            return Run(new UtilityBrain(0, NoHand), o).First(a => a.Kind == BrainActionKind.Upgrade).Slot;
+        }
+        TestAssert.Equal(1, First("Sejuani"), "Sejuani W");
+        TestAssert.Equal(1, First("Rammus"), "Rammus W");
+        TestAssert.Equal(0, First("Nunu"), "Nunu Q");
+        TestAssert.Equal(0, First("Udyr"), "Udyr Q, not his fourth stance");
+    }
+
+    [Check("brain.utility-312-jungle-consume-at-a-golem")]
+    public static void NunuEatsTheGolemHeIsHitting()
+    {
+        var o = JungleOf("Nunu");
+        var names = new[] { "Consume", "BloodBoil", "IceBlast", "AbsoluteZero" };
+        for (var i = 0; i < 4; i++) { o.Self.Spells[i].Name = names[i]; o.Self.Spells[i].Ready = i == 0; }
+        var q = o.Self.Spells[0];
+        q.Targeting = 1; q.Range = 125;
+        o.Self.Unit.AttackRange = 125;
+        o.Self.Unit.Radius = 55;
+        o.Self.Unit.Position = new Position2(-2000, -5760);
+        o.Camps.Add(new CampView { Index = 1, Position = new Position2(-2000, -6000), Own = true });
+        var golem = Camp(301, 1, -2000, -6000);
+        golem.Radius = 100;
+        golem.AttackTarget = o.Self.Unit.Id;
+        o.Monsters.Add(golem);
+        TestAssert.True(Run(new UtilityBrain(0, NoHand), o).Any(a => a is { Kind: BrainActionKind.Cast, Slot: 0, Target: 301 }),
+            "Consume from where he hits it (240, its range and the golem's radius are 225)");
     }
 }

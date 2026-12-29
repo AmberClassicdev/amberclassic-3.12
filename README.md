@@ -2,7 +2,7 @@
 
 Serveur pour le client League of Legends 3.12 (jeu 3.12.0.258, AIR 3.12). Projet non officiel, sans lien avec l'éditeur du jeu, en cours.
 
-Ce dépôt contient le code de la version 0.1.8 (28/12/2026).
+Ce dépôt contient le code de la version 0.1.9 (29/12/2026).
 
 ## État
 

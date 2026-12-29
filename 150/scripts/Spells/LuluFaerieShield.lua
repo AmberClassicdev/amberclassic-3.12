@@ -1,12 +1,19 @@
 -- Lulu, Help, Pix!: the shield on an ally champion (see LuluE.lua). NOT RETAIL: written for Amberline.
 -- The shield follows the shipped BlindMonkWOneShield.
+-- lulu_e_shield_01.troy comes with the buff and goes with it (3.11 and 3.12 replays: 20 of 20, bound to the shielded unit, Lulu as caster).
 OnBuffActivateBuildingBlocks = {
+  { Function = BBGetTeamID, Params = { TargetVar = "Attacker", DestVar = "TeamID" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "lulu_e_shield_01.troy", BindObjectVar = "Owner", TargetObjectVar = "Nothing", Flags = 0,
+      EffectIDVar = "ShieldFx", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+      UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+      FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },
   { Function = BBRequireVar, Params = { RequiredVar = "ShieldAbsorb", RequiredVarTable = "InstanceVars" } },
   { Function = BBSetBuffToolTipVar, Params = { Value = 0, ValueVar = "ShieldAbsorb", ValueVarTable = "InstanceVars", Index = 1 } },
   { Function = BBIncreaseShield, Params = { UnitVar = "Owner", AmountVar = "ShieldAbsorb", AmountVarTable = "InstanceVars", Amount = 0,
       MagicShield = true, PhysicalShield = true } },
 }
 OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "ShieldFx", EffectIDVarTable = "InstanceVars" } },
   { Function = BBIf, Params = { Src1Var = "ShieldAbsorb", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
     { Function = BBRemoveShield, Params = { UnitVar = "Owner", AmountVar = "ShieldAbsorb", AmountVarTable = "InstanceVars", Amount = 0,
         MagicShield = true, PhysicalShield = true } },

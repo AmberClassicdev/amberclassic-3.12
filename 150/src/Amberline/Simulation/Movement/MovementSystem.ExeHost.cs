@@ -9,11 +9,12 @@ namespace Amberline.Simulation.Movement;
 internal enum MovementEngine
 {
     /// <summary>No engine was started: a <see cref="MovementSystem"/> built directly (scenarios, corpora, tools). It runs the C# port of the
-    /// client's routines when the build carries it (the differential checks), otherwise the fallback.</summary>
+    /// client's routines when the build carries it (the differential checks), otherwise the plain mover.</summary>
     Direct,
     /// <summary>The client's own routines, run from the player's EXE by <see cref="ExeHostProcess"/> (production).</summary>
     Helper,
-    /// <summary>The server's own planner and a plain path follower (production without a usable EXE).</summary>
+    /// <summary>The server's own planner and a plain path follower: a check's composition on a machine without the helper. No live server and no
+    /// headless match runs it (<see cref="MovementSystem.RequireEngine"/>), and a match on the helper never changes to it.</summary>
     Fallback,
 }
 
@@ -29,12 +30,13 @@ internal enum MovementEngine
 public sealed partial class MovementSystem
 {
     private const uint OpMirrors = 11;
-    private const int MaxSlots = 512;
+    private const int MaxSlots = 4096; // exehost.c, MAX_SLOTS: change both
+    internal const int MaxBodies = MaxSlots - 64; // the rest: units that get a mirror after the frame's bodies were chosen
     // ponytail: the hero scan budget (ClientPlannerWork) counts the port's A* pops, which the helper does not report; a helper plan is charged
     // 20 pops per cell of its route (the port's own ratio: 2125 to 2988 pops over 108 to 160 cells, PlanningBudgetChecks) and the search cap
     // (10000 flagged, 800 otherwise) when the search failed or ran out. Count the pops in the helper if the pacing needs to be exact.
     private const double HelperPlanWorkPerCell = 20.0;
-    private const int FailuresBeforeFallback = 3;
+    private const int FailuresBeforeEnd = 3;
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(1);
 
     internal MovementEngine Engine { get; private set; } = MovementEngine.Direct;
@@ -75,8 +77,8 @@ public sealed partial class MovementSystem
         int Attempts, bool Collisions, bool UpdateFlag);
 
     /// <summary>
-    /// Chooses the match's engine (the composition calls it once): the helper on the player's EXE when it can run, else the fallback, with
-    /// one log line naming why. <paramref name="log"/> takes (level, event, properties) and records operations only. The helper process
+    /// Chooses the match's engine (the composition calls it once): the helper on the player's EXE when it can run. When it cannot, one log line
+    /// names why and the composition stays on the plain mover, which only a check may play on (<see cref="RequireEngine"/>). <paramref name="log"/> takes (level, event, properties) and records operations only. The helper process
     /// starts with the match's first frame or plan (<see cref="CallHelper"/>): a match that never moves a unit (a spell check) starts none.
     /// </summary>
     internal void StartEngine(GameDataPaths paths, int mapId, Action<string, string, IReadOnlyDictionary<string, object?>>? log)
@@ -91,7 +93,7 @@ public sealed partial class MovementSystem
         var reason = ExeHostProcess.Unavailable(helper, exe, gridPath);
         if (reason is not null)
         {
-            UseFallback(reason);
+            NoHelper(reason);
             return;
         }
         _startHelper = () => new ExeHostProcess(helper!, exe, gridPath, _navigation);
@@ -102,17 +104,22 @@ public sealed partial class MovementSystem
     private int _mapId;
     private bool _helperStarted;
 
+    // Why the match has no helper; null while it has one or has not asked.
+    private string? _noHelper;
+
     /// <summary>
-    /// Starts the helper now instead of on the match's first movement frame. The live server calls it while the players load, so the
-    /// process start and the EXE check never pause a game frame; matches that never move a unit (the spell checks) skip it (batch 617).
+    /// Starts the helper now, or throws with the reason: without the client's movement code the match does not start. The live server and the
+    /// headless matches call it before the first player or frame, so the process start and the EXE check never pause a game frame either;
+    /// the checks' compositions that never move a unit skip it (batch 617).
     /// </summary>
-    public void PrewarmEngine()
+    public void RequireEngine()
     {
         if (Engine == MovementEngine.Helper) StartHelper();
+        if (Engine != MovementEngine.Helper)
+            throw new ExeHostException($"The match does not start: the client's movement code is unavailable ({_noHelper ?? "no engine was started"}).");
     }
 
-    // Starts the helper once; the first request holds every mirror then, as it would have at composition. A helper that does not start
-    // leaves the match on the fallback from here.
+    // Starts the helper once; the first request holds every mirror then, as it would have at composition.
     private bool StartHelper()
     {
         if (_helperStarted) return _helper is not null;
@@ -125,13 +132,13 @@ public sealed partial class MovementSystem
         }
         catch (ExeHostException failure)
         {
-            UseFallback(failure.Message);
+            NoHelper(failure.Message);
             return false;
         }
     }
 
     /// <summary>Stops the helper (the match ended).</summary>
-    internal void StopEngine()
+    public void StopEngine()
     {
         _helper?.Dispose();
         _helper = null;
@@ -143,12 +150,24 @@ public sealed partial class MovementSystem
     /// <summary>DIAGNOSTICS: how often the helper was restarted.</summary>
     internal int HelperRestarts { get; private set; }
 
-    private void UseFallback(string reason)
+    private void NoHelper(string reason)
     {
         StopEngine();
         Engine = MovementEngine.Fallback;
-        _engineLog?.Invoke("WARN", "exehost.fallback", new Dictionary<string, object?> { ["reason"] = reason });
-        Console.Error.WriteLine($"movement: the client's movement code is unavailable ({reason}); this match uses the server's own planner and a plain mover");
+        _noHelper = reason;
+        _engineLog?.Invoke("ERROR", "exehost.unavailable", new Dictionary<string, object?> { ["reason"] = reason });
+    }
+
+    // A running match that loses the client's movement code ends (ServerRuntimeHost.Run contains the fault to this match): it never goes on with
+    // units that walk through each other on the server and not on the clients.
+    // Kept: a caller that contains the first fault meets it again at the next frame.
+    private ExeHostException? _lost;
+
+    private ExeHostException EndMatch(string reason)
+    {
+        StopEngine();
+        _engineLog?.Invoke("ERROR", "exehost.lost", new Dictionary<string, object?> { ["reason"] = reason });
+        return _lost = new ExeHostException($"The match ends: the client's movement code is lost ({reason}).");
     }
 
     // ------------------------------------------------------------------ the frame
@@ -158,11 +177,7 @@ public sealed partial class MovementSystem
     {
         var clock = (float)(heroes ? _heroMovementElapsed : _nonHeroMovementElapsed);
         _request.Begin(clock, (float)dt);
-        if (!SyncBodies())
-        {
-            FallbackActorFrame(dt, heroes, steps);
-            return;
-        }
+        SyncBodies();
         var turns = new List<(Entity Entity, Position2 Start, bool Forced, Mirror? Mirror, uint IndexBefore)>();
         foreach (var entity in _world.Entities.Values
                      .Where(entity => entity.Alive && (entity.UnitType == UnitType.Hero) == heroes)
@@ -394,16 +409,11 @@ public sealed partial class MovementSystem
         _freeSlots.Push(mirror.Slot);
     }
 
-    /// <summary>The bodies of the frame (<see cref="NpcBodies"/>): the departed ones leave the helper, the others send what changed. False when
-    /// there are more than the helper's slots (the match then falls back).</summary>
-    private bool SyncBodies()
+    /// <summary>The bodies of the frame (<see cref="NpcBodies"/>): the departed ones leave the helper, the others send what changed.</summary>
+    private void SyncBodies()
     {
         var bodies = NpcBodies();
-        if (bodies.Count > MaxSlots - 64)
-        {
-            UseFallback($"{bodies.Count} bodies, more than the helper's {MaxSlots - 64}");
-            return false;
-        }
+        if (bodies.Count > MaxBodies) bodies = Fitting(bodies);
         var present = new HashSet<uint>(bodies.Count);
         foreach (var body in bodies) present.Add(body.NetId);
         foreach (var mirror in _mirrors.Values.ToArray())
@@ -414,8 +424,27 @@ public sealed partial class MovementSystem
             SyncRow(body, mirror);
             if (body.Waypoints.Count > 0 || body.Target is not null) SyncRoute(body, mirror);
         }
-        return true;
     }
+
+    /// <summary>
+    /// NOT RETAIL: more bodies than the helper holds. The newest units that
+    /// stand still are left out, and the others walk through them; one that starts to walk is back in for that frame.
+    /// Only more walking units than the helper holds end the match.
+    /// </summary>
+    private List<Entity> Fitting(List<Entity> bodies)
+    {
+        bool Needed(Entity e) => e.UnitType is UnitType.Hero or UnitType.Turret or UnitType.Structure || e.Waypoints.Count > 0 || e.Target is not null ||
+            e.ForcedMove is not null || _following.Contains(e.NetId);
+        var needed = bodies.Count(Needed);
+        if (needed > MaxBodies) throw EndMatch($"{needed} walking units, more than the helper's {MaxBodies}");
+        if (!_leftOutLogged)
+            _engineLog?.Invoke("WARN", "exehost.left-out", new Dictionary<string, object?> { ["bodies"] = bodies.Count, ["limit"] = MaxBodies });
+        _leftOutLogged = true;
+        var room = MaxBodies - needed;
+        return bodies.Where(body => Needed(body) || room-- > 0).ToList();
+    }
+
+    private bool _leftOutLogged;
 
     private MirrorRow RowOf(Entity e, Mirror m)
     {
@@ -489,33 +518,34 @@ public sealed partial class MovementSystem
     // A path point as the helper takes it: x, the grid's height, z.
     private float[] Point(Position2 p) => [(float)p.X, (float)_navigation.HeightAt(p), (float)p.Z];
 
-    // ------------------------------------------------------------------ the call, restarts and the fallback switch
+    // ------------------------------------------------------------------ the call and the restarts
 
     /// <summary>Sends the request; on a failure restarts the helper, sends every mirror again and repeats the request's updates and plans.
-    /// Returns null when the failures switched the match to the fallback.</summary>
+    /// Returns null when the helper never started (a check's composition: the live server required it, <see cref="RequireEngine"/>), and
+    /// throws when it failed <see cref="FailuresBeforeEnd"/> times within a minute.</summary>
     private byte[]? CallHelper()
     {
+        if (_lost is not null) throw _lost;
         if (!StartHelper()) return null;
         while (true)
         {
-            if (_helper is null) return null;
             var started = Stopwatch.GetTimestamp();
             try
             {
-                var reply = _helper.Call(OpMirrors, _request.Bytes).ToArray();
+                var reply = _helper!.Call(OpMirrors, _request.Bytes).ToArray();
                 _request.Measure(Stopwatch.GetElapsedTime(started).TotalMicroseconds, reply);
                 return reply;
             }
             catch (ExeHostException failure)
             {
-                if (!RestartHelper(failure.Message)) return null;
+                RestartHelper(failure.Message);
                 // The new helper holds nothing: every mirror goes again (the server's copy is complete), then the request's updates and plans.
                 _request.Resync(_mirrors.Values.Where(m => m.Live).Select(m => (m.Slot, m.Row, m.Path, m.Index)));
             }
         }
     }
 
-    private bool RestartHelper(string reason)
+    private void RestartHelper(string reason)
     {
         while (true)
         {
@@ -528,17 +558,14 @@ public sealed partial class MovementSystem
             });
             _helper?.Dispose();
             _helper = null;
-            if (_helperFailures.Count >= FailuresBeforeFallback)
-            {
-                UseFallback($"{_helperFailures.Count} helper failures within a minute, the last: {reason}");
-                return false;
-            }
+            if (_helperFailures.Count >= FailuresBeforeEnd)
+                throw EndMatch($"{_helperFailures.Count} helper failures within a minute, the last: {reason}");
             try
             {
                 _helper = _startHelper!();
                 HelperRestarts++;
                 _engineLog?.Invoke("INFO", "exehost.restarted", new Dictionary<string, object?> { ["restarts"] = HelperRestarts });
-                return true;
+                return;
             }
             catch (ExeHostException failure) { reason = failure.Message; }
         }
@@ -551,7 +578,7 @@ public sealed partial class MovementSystem
     private IReadOnlyList<Position2>? HelperPlan(Entity mover, Position2 click, Func<Entity, bool>? visibleTo)
     {
         _request.Begin((float)_simulationElapsed, 0f);
-        if (!SyncBodies()) return FallbackPlan(mover, click);
+        SyncBodies();
         var mirror = MirrorOf(mover);
         SyncRow(mover, mirror);
         if (mover.Waypoints.Count > 0 || mover.Target is not null) SyncRoute(mover, mirror);
@@ -576,13 +603,13 @@ public sealed partial class MovementSystem
         return count == 0 ? null : route;
     }
 
-    // ------------------------------------------------------------------ the fallback
+    // ------------------------------------------------------------------ the plain mover (checks without the helper)
 
     /// <summary>
-    /// NOT RETAIL: the match has no usable copy of the client's routines (no EXE, another EXE, or a helper that kept failing). Retail moved
+    /// NOT RETAIL: a check's composition with no copy of the client's routines (no EXE or no helper on the machine). Retail moved
     /// every unit with the client's update routine (contact, avoidance, the stuck block, the arrival correction); this frame only walks each
     /// route with the server's own fixed-origin follower (<see cref="FixedOriginStep"/>), so units pass through each other, but every order,
-    /// stop, dash and control effect works and the match stays playable.
+    /// stop, dash and control effect works. No player's match runs it (<see cref="RequireEngine"/>).
     /// </summary>
     private void FallbackActorFrame(double dt, bool heroes,
         List<(uint NetId, double Speed, bool PathFollowerAllowed, IReadOnlyList<Entity> Colliders)>? steps)
@@ -621,7 +648,7 @@ public sealed partial class MovementSystem
     }
 
     /// <summary>
-    /// The client's rule for a unit that stands still on a blocked cell, in the fallback (NOT RETAIL as a whole, see
+    /// The client's rule for a unit that stands still on a blocked cell, in the plain mover (NOT RETAIL as a whole, see
     /// <see cref="FallbackActorFrame"/>): the client's tail and the stop's arrival (<c>AssembleWaypointList</c>) put it on floor
     /// with the client: the point steps toward the centre of the nearest floor cell, 30 units at a time for at most 24 samples, and the
     /// first sample on floor is the answer, else the centre. On floor nothing changes. Without it a hero lodged in a building stamp (all

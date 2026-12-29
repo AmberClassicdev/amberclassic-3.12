@@ -2,7 +2,8 @@
 -- Riot's 12 speeds within 1 percent, 1825 to 2116), 50 short of it: Effect2 (+ Coefficient x bonus attack damage), a push of 0.3 s (26 to
 -- 148 long on 12 vaults, by a rule that is not known, 75 here), Effect1 percent of slow that fades over Effect3 s; then she leaps back to
 -- 575 from where the unit was pushed to (Riot: 565 to 576 on seven of nine vaults) in 0.37 s. Harrier marks the unit at Valor's next update
--- after the cast.
+-- after the cast. The push needs the stun (QuinnEBump): a unit that refuses it is not moved, as on Riot's server the Dragon and Olaf in Ragnarok
+-- take Hecarim's charge without its stun and without its knockback. The same test stands before every push written outside its own buff.
 TargetExecuteBuildingBlocks = {
   { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "TargetPos" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Prey", DestVarTable = "NextBuffVars", SrcVar = "Target" } },
@@ -77,9 +78,11 @@ BuffOnMoveSuccessBuildingBlocks = {
   { Function = BBMath, Params = { Src1Var = "Back", Src1Value = 0, Src2Value = 180, DestVar = "Back", MathOp = MO_ADD } },
   { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Prey", Distance = 75, OffsetAngle = 0, OffsetAngleVar = "Back",
       PositionVar = "Push" } },
-  { Function = BBMove, Params = { UnitVar = "Prey", TargetVar = "Push", Speed = 250, Gravity = 20, MoveBackBy = 0,
-      MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION,
-      IdealDistance = 75 } },
+  { Function = BBIfHasBuff, Params = { OwnerVar = "Prey", AttackerVar = "Owner", BuffName = "QuinnEBump" }, SubBlocks = {
+    { Function = BBMove, Params = { UnitVar = "Prey", TargetVar = "Push", Speed = 250, Gravity = 20, MoveBackBy = 0,
+        MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION,
+        IdealDistance = 75 } },
+  } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 2, SpellName = "QuinnE", LevelVar = "Level" } },
   { Function = BBGetSpellCoefficient, Params = { DestVar = "ScalingRatio", Coefficient = 1, SpellName = "QuinnE" } },
   { Function = BBGetStat, Params = { Stat = GetFlatPhysicalDamageMod, TargetVar = "Owner", DestVar = "ScalingStat" } },

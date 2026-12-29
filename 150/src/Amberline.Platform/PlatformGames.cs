@@ -11,6 +11,9 @@ using RtmpSharp.IO;
 
 namespace Amberline.Platform;
 
+/// <summary>NOT RETAIL: a game whose match server did not start (<paramref name="Played"/> false) or stopped on a fault (<see cref="PlatformGames.Failures"/>).</summary>
+public sealed record GameFailure(DateTimeOffset At, string Map, string[] Players, bool Played, string Reason);
+
 /// <param name="reportedGameAddress">NOT RETAIL: the game address an account's remote player tool reported
 /// (<see cref="PlatformSessions.ReportedGameAddress"/>), or null to keep <paramref name="advertisedHost"/>.</param>
 /// <param name="spectatorGrid">Batch 848: the spectator grid (<see cref="SpectatorGrid"/>) the lobby's spectators download from; null turns
@@ -1780,7 +1783,11 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
                     }
                     if (game.Result is not null) continue;
                     if (remote is null || remote.State is "Failed" or "Interrupted" or "Stopped")
-                    { AbortMatch(game); continue; }
+                    {
+                        if (remote is { State: "Failed" }) NoteFailure(game, remote);
+                        AbortMatch(game);
+                        continue;
+                    }
                     if (PlayerLeftGame(game, remote, _clock.GetUtcNow()))
                     {
                         // TERMINATED_IN_ERROR: a client still in the game flow goes home with the stock error notice instead of
@@ -2298,6 +2305,25 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         { game.PlayerConnected = true; return; }
         AbortMatch(game, pushMembers: false);
         _ = manager.StopAsync(owner, hostId).ContinueWith(static stop => _ = stop.Exception, TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    private readonly Queue<GameFailure> _failures = new();
+
+    /// <summary>NOT RETAIL: the last games of this start whose match server did not start or stopped on a fault, the newest first, for the operator's page.</summary>
+    public GameFailure[] Failures()
+    {
+        lock (_gate) return [.. _failures.Reverse()];
+    }
+
+    private void NoteFailure(Lobby game, RemoteGame remote)
+    {
+        // "[ESESSION] server.crash: The match does not start: ..." is the match server's error line; the page shows what follows its event.
+        var reason = System.Text.RegularExpressions.Regex.Replace(remote.Error ?? "", @"^\[E\w*\] [\w.-]+: ", "");
+        var failure = new GameFailure(_clock.GetUtcNow(), HostActivity.MapName(game.MapId), [.. game.Members.Select(member => member.Account.Summoner)],
+            game.PlayingSince is not null, reason.Length == 0 ? "No reason was given." : reason);
+        _failures.Enqueue(failure);
+        while (_failures.Count > 10) _failures.Dequeue();
+        Console.Error.WriteLine($"AIR game {game.Id}: its match server {(failure.Played ? "stopped" : "did not start")}: {failure.Reason}");
     }
 
     private void AbortMatch(Lobby game, bool pushMembers = true)

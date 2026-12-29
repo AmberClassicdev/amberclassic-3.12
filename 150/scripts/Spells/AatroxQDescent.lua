@@ -49,9 +49,11 @@ OnBuffDeactivateBuildingBlocks = {
             Duration = 0, DurationVar = "Time", BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
             IsHiddenOnClient = false } },
         { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Unit", Distance = 10, OffsetAngle = 180, PositionVar = "Up" } },
-        { Function = BBMove, Params = { UnitVar = "Unit", TargetVar = "Up", Speed = 10, Gravity = 20, MoveBackBy = 0,
-            MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = KEEP_CURRENT_FACING,
-            IdealDistance = 10 } },
+        { Function = BBIfHasBuff, Params = { OwnerVar = "Unit", AttackerVar = "Owner", BuffName = "AatroxQKnockup" }, SubBlocks = {
+          { Function = BBMove, Params = { UnitVar = "Unit", TargetVar = "Up", Speed = 10, Gravity = 20, MoveBackBy = 0,
+              MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = KEEP_CURRENT_FACING,
+              IdealDistance = 10 } },
+        } },
       } },
       { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Here", Range = 0, RangeVar = "Radius",
           Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {

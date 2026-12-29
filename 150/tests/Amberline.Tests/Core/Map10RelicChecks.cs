@@ -14,7 +14,8 @@ public static class Map10RelicChecks
 {
     private sealed class Silent : IReplicationTransport
     {
-        public void Send(PlaintextPacket packet) { }
+        public List<byte[]> Packets { get; } = [];
+        public void Send(PlaintextPacket packet) => Packets.Add(packet.Plaintext.ToArray());
     }
 
     [Check("map10.relic-is-picked-up-and-two-altars-raise-bonus-damage-only", Serial = true, TimeoutSeconds = 300)] // Serial: the match reads the process's map.
@@ -42,7 +43,10 @@ public static class Map10RelicChecks
             hero.HeroAutoAcquire = false;
             Entity? Relic() => runtime.Jungle!.MembersForCamp(7).Select(member => member.Entity).FirstOrDefault(unit => unit.Alive);
             var view = runtime.Session.Participants.First();
-            runtime.Delivery.AddObserver(new(1UL, hero.Team, hero.NetId, new Silent(), ready: true, view: view.View));
+            var client = new Silent();
+            runtime.Delivery.AddObserver(new(1UL, hero.Team, hero.NetId, client, ready: true, view: view.View));
+            bool Got(string effect) => client.Packets.Any(packet =>
+                packet.AsSpan().IndexOf(BitConverter.GetBytes(SpellPackets.BuffNameHash(effect))) >= 0);
             void Until(double limit, Func<bool> done)
             {
                 while (runtime.World.Clock.Now() < limit && !done()) { runtime.Tick(0.1); runtime.Delivery.Flush(); }
@@ -56,6 +60,14 @@ public static class Map10RelicChecks
                 "in the middle of the map");
             runtime.Tick(0.1);
             TestAssert.False(runtime.Combat.CanAttackIgnoringRange(hero, relic), "nobody attacks it");
+            // The relic is NoRender: the two effects are all there is to see. A champion comes to it later than its spawn.
+            Until(runtime.World.Clock.Now() + 5.0, () => false);
+            TestAssert.False(Got("tt_heal_rune"), "out of sight at its spawn");
+            hero.Waypoints.Clear();
+            hero.Position = new Position2(relic.Position.X - 500.0, relic.Position.Z);
+            Until(runtime.World.Clock.Now() + 0.5, () => false);
+            TestAssert.True(Got("tt_heal_runewell"), "the well's glow reaches the late client");
+            TestAssert.True(Got("tt_heal_rune"), "and so does the plus sign");
             hero.Health = 100.0;
             hero.Mana = 10.0;
             var speed = hero.Speed;

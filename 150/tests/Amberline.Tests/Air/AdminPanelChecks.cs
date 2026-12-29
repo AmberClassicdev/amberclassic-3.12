@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using RtmpSharp.IO;
+using RtmpSharp.Net;
 
 namespace Amberline.Tests.Air;
 
@@ -224,6 +225,33 @@ public static class AdminPanelChecks
         return Task.CompletedTask;
     });
 
+    /// <summary>A match server that does not start frees the lobby's player at once and leaves its reason on the operator's page.</summary>
+    [Check("server.admin-panel-names-a-game-that-did-not-start")]
+    public static void NamesAGameThatDidNotStart() => WithPanel(async panel =>
+    {
+        TestAssert.False((await panel.Http.GetStringAsync("/manage")).Contains("Games that failed", StringComparison.Ordinal), "nothing failed yet");
+        var account = panel.Accounts.RegisterPublic("panelfail", Password, "Panel Fail");
+        int Create(string name) => Convert.ToInt32(((AsObject)panel.Games.Create(panel.Accounts.Get(account.Id), name, "", 1, 10, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE"))["id"]);
+        var id = Create("Fails");
+        panel.Games.Start(account.Id, id, (long)(double)((AsObject)panel.Games.Get(account.Id, id))["optimisticLock"]);
+        panel.Games.Pick(account.Id, 22);
+        panel.Games.LockIn(account.Id);
+        panel.Clock.Now = panel.Clock.Now.AddMinutes(2);
+        for (var wait = System.Diagnostics.Stopwatch.StartNew(); panel.Games.Failures().Length == 0 && wait.Elapsed < TimeSpan.FromSeconds(20);)
+        {
+            panel.Games.Tick();
+            await Task.Delay(50);
+        }
+        panel.Games.Tick();
+        var failure = panel.Games.Failures().Single();
+        TestAssert.True(failure is { Played: false, Reason.Length: > 0 } && failure.Players.SequenceEqual(["Panel Fail"]), $"{failure}");
+        TestAssert.Equal("FAILED_TO_START", ((AsObject)panel.Games.Get(account.Id, id))["gameState"], "the client goes back to its home");
+        TestAssert.True(Create("Again") > id, "the player is free for another lobby");
+        var page = await panel.Http.GetStringAsync("/manage");
+        TestAssert.True(page.Contains("Games that failed (1)", StringComparison.Ordinal) && page.Contains("At launch", StringComparison.Ordinal) &&
+            page.Contains(WebUtility.HtmlEncode(failure.Reason), StringComparison.Ordinal), "the operator's page names it and why");
+    });
+
     private static PlatformSettings Settings(Panel panel) =>
         HostMode.ReadOrDefault(panel.SettingsFile);
 
@@ -276,6 +304,68 @@ public static class AdminPanelChecks
                 TestAssert.False(post.IsSuccessStatusCode || post.Headers.Location?.ToString().Contains("done=", StringComparison.Ordinal) == true, "a form without the session");
             var server = await browser.GetStringAsync("/manage/server");
             TestAssert.False(server.Contains("action=\"/manage/server/cheats\"", StringComparison.Ordinal), "the home host's cheat switch stays in its Settings");
+        }
+        finally
+        {
+            await home.StopAsync(run);
+            foreach (var pair in saved) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        }
+        HostModeChecks.Delete(home.Root);
+    }
+
+    /// <summary>
+    /// The home host's /manage (Advanced) names a game whose match server did not start, played through the client's own calls; only the host's
+    /// signed-in browser on this PC reads the page.
+    /// </summary>
+    [Check("server.admin-panel-home-names-a-game-that-did-not-start", TimeoutSeconds = 180)]
+    public static void TheHomeHostNamesAGameThatDidNotStart() => HomeFailureAsync().GetAwaiter().GetResult();
+
+    private static async Task HomeFailureAsync()
+    {
+        const string heading = "Games that failed";
+        var saved = new[] { "GAME_DATA_ROOT", "AIR_CLIENT_ROOT" }.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        var home = HostModeChecks.Home.Create("league-admin-panel-home-failure");
+        long id;
+        using (var store = new PlatformAccounts(home.Loop.Paths.Data)) id = store.RegisterPublic("panelhome", Password, "Panel Home").Id;
+        HostInviteChecks.WriteSettings(home, new { serverName = "Test Server", hostAccount = id, airRoot = saved["AIR_CLIENT_ROOT"] ?? home.Air });
+        var run = Task.Run(() => HostMode.RunAsync(home.Loop));
+        try
+        {
+            using var browser = HostSessionChecks.Browser(home);
+            using var stranger = home.Client();
+            await HostModeChecks.WaitForHealthAsync(browser, "ready", run);
+            await home.SignInAsync(browser);
+            TestAssert.False((await browser.GetStringAsync("/manage")).Contains(heading, StringComparison.Ordinal), "nothing failed yet");
+
+            var ticket = System.Text.Json.JsonDocument.Parse(await HostInviteChecks.LoginAsync(browser, "panelhome", Password, HttpStatusCode.OK)).RootElement.GetProperty("token").GetString()!;
+            var air = new RtmpClient(new Uri($"rtmp://127.0.0.1:{home.RtmpPort}"), new SerializationContext(), ObjectEncoding.Amf3);
+            try
+            {
+                await air.ConnectAsync();
+                var login = (AsObject)await air.InvokeAsync<object>("my-rtmps", "loginService", "login",
+                    AirWire.Object("com.riotgames.platform.login.AuthenticationCredentials",
+                        ("username", "panelhome"), ("authToken", ticket), ("clientVersion", AirLine.ClientVersion)));
+                TestAssert.True(await air.LoginAsync("panelhome", (string)login["token"]), "the channel login succeeds");
+                Task<object> Game(string operation, params object?[] args) => air.InvokeAsync<object>("my-rtmps", "gameService", operation, args!);
+                var game = (AsObject)await Game("createPracticeGame", Air170WireChecks.PracticeConfig("Fails", "CLASSIC", AirDtos.Maps()[0], 4, 1, null, "NONE"));
+                await Game("startChampionSelection", game["id"], game["optimisticLock"]);
+                await Game("selectChampion", 22.0);
+                await Game("championSelectCompleted");
+                var page = "";
+                for (var wait = System.Diagnostics.Stopwatch.StartNew(); !page.Contains(heading, StringComparison.Ordinal) && wait.Elapsed < TimeSpan.FromSeconds(60); await Task.Delay(500))
+                    page = await browser.GetStringAsync("/manage");
+                TestAssert.True(page.Contains(heading + " (1)", StringComparison.Ordinal) && page.Contains("Panel Home", StringComparison.Ordinal) &&
+                    page.Contains("At launch", StringComparison.Ordinal), "Advanced names the game, its player and when it failed");
+            }
+            finally { air.Close(); }
+
+            using (var refused = await stranger.GetAsync("/manage"))
+                TestAssert.False(refused.IsSuccessStatusCode || (await refused.Content.ReadAsStringAsync()).Contains(heading, StringComparison.Ordinal), "without the session");
+            using var renamed = new HttpRequestMessage(HttpMethod.Get, "/manage");
+            renamed.Headers.Host = "attacker.example";
+            using (var answer = await browser.SendAsync(renamed)) TestAssert.Equal(HttpStatusCode.NotFound, answer.StatusCode, "under another name");
+            using (var remote = await browser.SendAsync(HostSessionChecks.Request("GET", $"https://127.0.0.1:{home.RemotePort}/manage")))
+                TestAssert.Equal(HttpStatusCode.NotFound, remote.StatusCode, "on the friends' port");
         }
         finally
         {

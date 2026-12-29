@@ -1373,14 +1373,14 @@ public sealed partial class UtilityBrain : IBrain
                     if (o.Jungler && Drink(o, acts)) return;
                     _option = Option.Farm;
                     _focus = 0;
-                    // Sundial server.bot.utility.sr-roles: Smite secures a large monster (420 + 25 a level, kit.summoners.smite-131); an
+                    // Sundial server.bot.utility.sr-roles: Smite secures a large monster (SmiteDamage); an
                     // ordinary camp's is taken too when the jungler is in trouble (Amber Classic: below 35% of its health, not Sundial's 60%,
                     // which spent it at the start of a 1.0.0.132 buff fight that the Smite was then missing to finish); both above 500
                     // maximum health.
                     foreach (var smite in o.Self.Summoners)
                         if (smite.Name == "SummonerSmite" && smite.Ready && boss.MaxHealth > 500.0 &&
                             Distance(me.Position, boss.Position) <= smite.Range + boss.Radius &&
-                            (boss.Health <= 420.0 + 25.0 * me.Level ||
+                            (boss.Health <= SmiteDamage(me.Level) ||
                              (boss.Lane != o.DragonCamp && boss.Lane != o.BaronCamp &&
                               me.HealthFraction < (BuffCamp(o, boss.Lane) ? 0.5 : 0.35))))
                         {
@@ -1407,7 +1407,7 @@ public sealed partial class UtilityBrain : IBrain
                     if (Tt(o) && boss.Lane != o.DragonCamp && boss.Lane != o.BaronCamp &&
                         o.Self.Summoners.FirstOrDefault(s => s.Name == "SummonerSmite" && s.Ready) is { } ready &&
                         o.Monsters.Where(m => m.Lane == boss.Lane && !m.Dead && m.Targetable).OrderByDescending(m => m.Health).FirstOrDefault() is { } big &&
-                        big.Health is var left && left >= 250.0 && left <= 420.0 + 25.0 * me.Level &&
+                        big.Health is var left && left >= 250.0 && left <= SmiteDamage(me.Level) &&
                         Distance(me.Position, big.Position) <= ready.Range + big.Radius)
                     {
                         acts.Add(new BrainAction(BrainActionKind.Summoner, ready.Slot, big.Id, big.Position, big.Position));
@@ -1594,7 +1594,7 @@ public sealed partial class UtilityBrain : IBrain
         if (o.Self.SkillPoints <= 0 || o.Time - _lastUpgrade < 0.2) return;
         var sp = o.Self.Spells;
         int? slot = null;
-        if (sp[Ultimate].Upgradeable && !_upgradeRefused[Ultimate]) slot = Ultimate;
+        if (sp[Ultimate].Upgradeable && !_upgradeRefused[Ultimate] && !IsUdyr(o)) slot = Ultimate;
         else
         {
             // Spells that reach enemies before others, shorter first-rank cooldown first.
@@ -1609,6 +1609,8 @@ public sealed partial class UtilityBrain : IBrain
             order = habit?.Raised ?? taught?.Raised ?? order;
             foreach (var s in order)
                 if (slot is null && sp[s].Upgradeable && !_upgradeRefused[s]) slot = s;
+            // Udyr's fourth stance, learnt like the others, comes last.
+            if (slot is null && sp[Ultimate].Upgradeable && !_upgradeRefused[Ultimate]) slot = Ultimate;
         }
         if (slot is int chosen)
         {
@@ -1789,9 +1791,7 @@ public sealed partial class UtilityBrain : IBrain
         }
         var healAt = 0.3;
         // Amber Classic: a jungler whose camp is nearly down finishes it (a walk home loses the camp and the trip) unless a hero is near.
-        if (o.Jungler && _camp != 0 && o.Monsters.Any(m => m.Lane == _camp && !m.Dead && m.Health < 0.4 * m.MaxHealth) &&
-            !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0))
-            healAt = 0.12;
+        if (FinishesCamp(o)) healAt = 0.0;
         // Amber Classic (17 December 2026, game 553: Trundle took blue at 433 health and left it at 147): between camps a jungler below
         // 45% goes home rather than start a camp it cannot finish.
         else if (o.Jungler && o.Time < JungleUntil &&
@@ -3853,7 +3853,8 @@ public sealed partial class UtilityBrain : IBrain
                 }
                 if (target is null) continue;
                 var hero = target.Kind == UnitKind.Hero;
-                if (!hero && slot == Ultimate) continue;
+                // (Udyr's fourth stance is a basic spell.)
+                if (!hero && slot == Ultimate && !IsUdyr(o)) continue;
                 // Sundial server.bot.utility.combo: a hero that cannot move is cast at whatever the rest between trades says, and
                 // while its opener is on its way to a hero the spells that have to be aimed wait for it to land.
                 var pinned = hero && target.Immobile;
@@ -4595,7 +4596,10 @@ public sealed partial class UtilityBrain : IBrain
                     : d <= area + target.Radius ? BrainAction.Cast(s.Slot, me.Position, me.Id) : null;
             case Unit:
                 // Amber Classic (game 584: Pantheon's Aegis leap never cast): a unit spell whose data names no side is for enemies.
-                if ((enemies || (!friends && !helps)) && target.Targetable && Takes(s, target) && d <= range + target.Radius) return BrainAction.Cast(s.Slot, target.Position, target.Id);
+                // A camp's big monster stands on its spot, a few units past a very short spell (Nunu's Consume, 125) for a hero already hitting it:
+                // the server walks the caster those last units up, as it does for a player.
+                if ((enemies || (!friends && !helps)) && target.Targetable && Takes(s, target) &&
+                    d <= (target.Kind == UnitKind.Monster ? Math.Max(range, me.AttackRange + me.Radius) : range) + target.Radius) return BrainAction.Cast(s.Slot, target.Position, target.Id);
                 if (friends && !enemies && me.HealthFraction < 0.7 && !NoSelf.Contains(s.Name)) return BrainAction.Cast(s.Slot, me.Position, me.Id);
                 // Amber Classic (spells audit, 18 December 2026: Nunu's Blood Boil and Mordekaiser's Creeping Death were never cast): a
                 // friends-only spell that neither heals nor shields is a fight buff: in a trade or an all-in, on the allied champion within its
@@ -5571,7 +5575,7 @@ public sealed partial class UtilityBrain : IBrain
         var dragon = o.DragonCamp >= 0 ? o.DragonCamp : rift && o.Camps.Any(c => c.Index == 6) ? 6 : -1;
         var baron = o.BaronCamp >= 0 ? o.BaronCamp : rift && o.Camps.Any(c => c.Index == 12) ? 12 : -1;
         var objectiveTrip = _camp != 0 || (o.Jungler && o.Monsters.Any(m => StartedBuff(o, m)));
-        if (me.Dead || hp < (objectiveTrip || Called(baron) || Called(dragon) ? 0.3 : 0.45) || _rest != Rest.Lane || o.Self.Buffs.Contains("ExaltedWithBaronNashor") ||
+        if (me.Dead || (hp < (objectiveTrip || Called(baron) || Called(dragon) ? 0.3 : 0.45) && !FinishesCamp(o)) || _rest != Rest.Lane || o.Self.Buffs.Contains("ExaltedWithBaronNashor") ||
             (dragon < 0 && baron < 0 && !o.Jungler))
         {
             _camp = 0;
@@ -5724,7 +5728,7 @@ public sealed partial class UtilityBrain : IBrain
                 break;
             }
         }
-        if (selected is null && o.Jungler && (rift || Tt(o)) && (_plan == Plan.None || CampOnTheWay(o)) && !WaveCalls(o) &&
+        if (selected is null && o.Jungler && (rift || Tt(o)) && (_plan == Plan.None && (!rift || o.Time < JungleUntil) || CampOnTheWay(o)) && !WaveCalls(o) &&
             // Called by a person: it goes once the camp it is at is cleared.
             !(Minded(o) && _errand.Kind == TeamMind.Errand.Come && !Clearing(o, _camp, dragon, baron))) return Jungle(o, out trip);
         if (selected is null) { _camp = 0; return false; }
@@ -6075,7 +6079,7 @@ public sealed partial class UtilityBrain : IBrain
 
     /// <summary>
     /// The damage the jungler takes clearing a camp as it stands: its basic attacks (0.68 attacks a second, a little more each level) after
-    /// the monsters' armour, one cast of its ready damaging basic spells and Smite (ready: 420 + 25 a level) on the biggest, the monsters
+    /// the monsters' armour, one cast of its ready damaging basic spells and Smite (when ready) on the biggest, the monsters
     /// attacking it after its armour until each dies. Spells over time and its runes' and items' attack speed are not counted.
     /// </summary>
     private static double CampDamage(Observation o, int camp)
@@ -6086,10 +6090,56 @@ public sealed partial class UtilityBrain : IBrain
             ? (Tt(o) ? seen.Monsters.OrderByDescending(m => m.Ad * m.Hits / Math.Max(1.0, m.Hp * (100.0 + m.Armor))) : seen.Monsters.OrderByDescending(m => m.Hp))
                 .Select(m => (m.Hp, m.Ad, m.Armor, m.Hits)).ToList()
             : CampMonsters(camp).ToList();
+        return CampDamage(o, monsters);
+    }
+
+    /// <summary>What Smite deals: 490 at level one to 1000 at level 18 (the client's 3.12 text), 30 more each level.</summary>
+    internal static double SmiteDamage(int level) => 460.0 + 30.0 * level;
+
+    /// <summary>What its jungle items add against monsters: magic damage on each hit (Maim) and a share of all its damage (Butcher), by the client's 3.12
+    /// item texts. The passives of one name do not add up.</summary>
+    private static (double Hit, double Share) JungleItemBonus(Observation o)
+    {
+        var (hit, share) = (0.0, 0.0);
+        foreach (var item in o.Self.Items)
+        {
+            var (h, s) = item switch
+            {
+                1039 => (10.0, 0.1),                     // Hunter's Machete
+                1080 => (10.0, 0.2),                     // Spirit Stone
+                3106 => (60.0, 0.0),                     // Madred's Razors
+                3154 => (100.0, 0.0),                    // Wriggle's Lantern
+                3159 => (40.0, 0.0),                     // Grez's Spectral Lantern: 200, one time in five
+                3206 or 3207 or 3209 => (0.0, 0.3),      // the three Spirits
+                _ => (0.0, 0.0),
+            };
+            hit = Math.Max(hit, h);
+            share = Math.Max(share, s);
+        }
+        return (hit, share);
+    }
+
+    /// <summary>
+    /// The camp it fights is nearly down: killing its biggest monster (most of the camp's experience, and its buff), at the monsters' health now, costs
+    /// less than its own health with a margin (5% of its maximum), and no enemy hero is near. A walk home would lose the camp and the trip.
+    /// </summary>
+    private bool FinishesCamp(Observation o)
+    {
+        var me = o.Self.Unit;
+        if (!o.Jungler || _camp == 0 || o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0)) return false;
+        var left = o.Monsters.Where(m => m.Lane == _camp && !m.Dead && Distance(m.Position, me.Position) < 900.0).OrderByDescending(m => m.MaxHealth)
+            .Select(m => (m.Health, m.AttackDamage, m.Armor, m.AttackPeriod > 0.0 ? 1.0 / m.AttackPeriod : 0.65)).ToList();
+        return left.Count > 0 && CampDamage(o, left, biggestOnly: true) < me.Health - 0.05 * me.MaxHealth;
+    }
+
+    private static double CampDamage(Observation o, List<(double Hp, double Ad, double Armor, double Hits)> monsters, bool biggestOnly = false)
+    {
         if (monsters.Count == 0) return 0.0;
+        var me = o.Self.Unit;
+        var (onHit, share) = JungleItemBonus(o);
         var hp = monsters.Select(m => m.Hp).ToArray();
         var opening = o.Self.Spells.Where(s => s.Slot != Ultimate && s.Rank > 0 && s.Ready && (s.Flags & AffectEnemies) != 0).Sum(s => SpellHit(o, s));
-        if (o.Self.Summoners.Any(s => s.Name == "SummonerSmite" && s.Ready)) opening += 420.0 + 25.0 * me.Level;
+        if (o.Self.Summoners.Any(s => s.Name == "SummonerSmite" && s.Ready)) opening += SmiteDamage(me.Level);
         var biggest = Array.IndexOf(hp, hp.Max());
         hp[biggest] = Math.Max(0.0, hp[biggest] - opening);
         var speed = me.AttackPeriod > 0.0 ? 1.0 / me.AttackPeriod : 0.68 * (1.0 + 0.03 * Math.Max(0, me.Level - 1));
@@ -6103,14 +6153,14 @@ public sealed partial class UtilityBrain : IBrain
         }
         if (o.Self.UsesMana && drain > 0.0)
         {
-            var fight = hp.Sum() / Math.Max(1.0, Math.Max(1.0, me.AttackDamage) * speed + spells);
+            var fight = hp.Sum() / Math.Max(1.0, (Math.Max(1.0, me.AttackDamage) + onHit) * speed + spells);
             spells *= Math.Min(1.0, me.Mana / Math.Max(1.0, drain * fight));
         }
         var taken = 0.0;
         var mitigation = 100.0 / (100.0 + Math.Max(0.0, me.Armor));
-        for (var i = 0; i < monsters.Count; i++)
+        for (var i = 0; i < (biggestOnly ? 1 : monsters.Count); i++)
         {
-            var dps = Math.Max(1.0, me.AttackDamage) * speed * 100.0 / (100.0 + monsters[i].Armor) + spells;
+            var dps = ((Math.Max(1.0, me.AttackDamage) * 100.0 / (100.0 + monsters[i].Armor) + onHit) * speed + spells) * (1.0 + share);
             var seconds = hp[i] / dps;
             for (var j = i; j < monsters.Count; j++) taken += seconds * monsters[j].Ad * monsters[j].Hits * mitigation;
         }
@@ -6288,7 +6338,8 @@ public sealed partial class UtilityBrain : IBrain
             else if (_campAlive.Remove(c.Index) && c.Monsters.Count == 0 && Distance(me.Position, c.Position) < 1500.0)
                 Mark(c.Index, o.Time + (c.RespawnDelay > 0.0 ? c.RespawnDelay : 45.0));
             // (Not in the seconds after a known time: the monsters are coming up.)
-            else if (AtSite(c) && o.Time >= AllSpawned(o) && !(c.Monsters.Count > 0 && Math.Abs(o.Time - Until(_checkedUntil, c.Index)) < 2.0))
+            // (Nor a camp that has not come up yet: the small ones come ten seconds after the buffs.)
+            else if (AtSite(c) && o.Time >= AllSpawned(o) && c.FirstAt <= 0.0 && !(c.Monsters.Count > 0 && Math.Abs(o.Time - Until(_checkedUntil, c.Index)) < 2.0))
                 Mark(c.Index, o.Time + 45.0);
         }
         // Leave a contested camp before going on: a hero on it within 1200, or within 800 while it just lost health, is a 900 step away.
@@ -6315,7 +6366,7 @@ public sealed partial class UtilityBrain : IBrain
             return true;
         }
         // 1.0.0.150 (22 December 2026): the Treeline's camps come back in 50 s, a wave's worth each: with a team mind, taken all game.
-        if (o.Time >= JungleUntil && !(Tt(o) && Minded(o)))
+        if (o.Time >= JungleUntil && !(Tt(o) && Minded(o)) && !(o.Lanes.Count == 3 && CampOnTheWay(o)))
         {
             if (_request is not null) { Say(o, "request-late", "Je suis avec l'equipe maintenant", "I'm with the team now", 20.0); _request = null; }
             _camp = 0;
@@ -6582,7 +6633,7 @@ public sealed partial class UtilityBrain : IBrain
         if (selected.Own) _invading = false;
         // Arrival with no visible monster after 8 s is a failed scout; a stalled trip (100 s) waits a minute.
         // Amber Classic: once every camp has spawned, two seconds at an empty site are enough (it was eight).
-        if (Monster(_camp) is null && AtSite(selected) && o.Time >= Until(_checkedUntil, _camp) + 2.0 &&
+        if (Monster(_camp) is null && AtSite(selected) && selected.FirstAt <= 0.0 && o.Time >= Until(_checkedUntil, _camp) + 2.0 &&
             o.Time - _campSince >= (o.Time >= AllSpawned(o) + 5.0 ? 2.0 : 8.0))
         {
             Mark(_camp, o.Time + 45.0);
@@ -6611,12 +6662,16 @@ public sealed partial class UtilityBrain : IBrain
     /// </summary>
     private bool CampOnTheWay(Observation o)
     {
-        if (!Tt(o) || !o.Jungler || _plan != Plan.Group ||
-            (Minded(o) ? _errand.Kind != TeamMind.Errand.Lane : _planWhy is not ("lead" or "inhib" or "time"))) return false;
+        // 3.12 (a game of 28 December 2026: Sejuani, level 11 after 30 minutes, stood by the middle lane from the 13th minute with her camps up): on
+        // the Rift too, the first ten minutes over, from as far as the middle of the map (4500).
+        var rift = o.Lanes.Count == 3;
+        if (!(rift || Tt(o)) || !o.Jungler || (rift && _plan == Plan.None ? o.Time < JungleUntil : _plan != Plan.Group ||
+            (Minded(o) ? _errand.Kind != TeamMind.Errand.Lane : _planWhy is not ("lead" or "inhib" or "time")))) return false;
         if (o.Enemies.Any(e => !e.Dead && (Distance(e.Position, o.Self.Unit.Position) < 1500.0 ||
                 o.Allies.Any(a => !a.Dead && Distance(e.Position, a.Position) < 1400.0)))) return false;
         double Until(Dictionary<int, double> times, int camp) => times.TryGetValue(camp, out var t) ? t : 0.0;
-        return o.Camps.Any(c => c.Own && c.Index != o.DragonCamp && c.Index != o.BaronCamp && c.Walk is > 0.0 and < 2500.0 && o.Time >= c.BackAt &&
+        return o.Camps.Any(c => c.Own && c.Index != o.DragonCamp && c.Index != o.BaronCamp && c.Walk > 0.0 && c.Walk < (rift ? 4500.0 : 2500.0) &&
+            c.FirstAt <= 0.0 && o.Time >= c.BackAt &&
             o.Time >= Until(_checkedUntil, c.Index) && o.Time >= Until(_retryUntil, c.Index) && CampClearable(o, c.Index));
     }
 

@@ -234,10 +234,12 @@ public static class PlatformManagement
     /// The operator page's Accounts and Server pages and its running games. With them, an account's RP, password and remote sign-in are on its own
     /// page, not here. Null: this page alone (the home host maps those pages itself and links them from Advanced).
     /// </param>
+    /// <param name="failedGames">The home host's part of Advanced on the games that failed; the operator page has it with <paramref name="admin"/>.</param>
     public static void Map(WebApplication app, PlatformAccounts accounts, int localPort, int remotePort,
         Action<long, object>? notify = null, string? publicRegistrationUrl = null, Func<OnlineRow[]>? online = null,
         AirRemoteAccess? remoteAccess = null, Func<string?, string, int>? broadcast = null, PlatformSessions? sessions = null,
-        string? invite = null, Func<(string? Link, string? Missing)>? inviteLink = null, PlatformAdminPage? admin = null)
+        string? invite = null, Func<(string? Link, string? Missing)>? inviteLink = null, PlatformAdminPage? admin = null,
+        Func<string>? failedGames = null)
     {
         var gate = new object();
         (string Text, string Severity, int Reached)? notice = null;
@@ -332,6 +334,7 @@ public static class PlatformManagement
                 {{(done is null ? "" : $"<p class=notice role=status>{done}</p>")}}
                 {{(shown is null ? "" : HostPages.Errors((shown.Text, shown.Field)))}}
                 {{(online is null ? "" : RenderOnline(online(), context.Request.Query["refresh"] != "off", home: true))}}
+                {{failedGames?.Invoke()}}
                 {{noticeForm}}
                 {{giveRp}}
                 {{logout}}

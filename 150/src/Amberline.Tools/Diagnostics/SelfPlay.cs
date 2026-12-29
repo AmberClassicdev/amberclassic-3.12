@@ -194,6 +194,8 @@ public sealed class SelfPlay
             var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
             process.WaitForExit();
             stop.ThrowIfCancellationRequested();
+            // The machine cannot play any game: say so once, not one crash a game.
+            if (process.ExitCode == HeadlessMatch.NoMovementCode) throw new InvalidOperationException(errors.Result.Trim().Split('\n')[^1]);
             var file = Path.Combine(folder, "match-result.json");
             var game = !limit.IsCancellationRequested && File.Exists(file) ? SelfPlayGame.Read(file, aIsOrder)
                 : new SelfPlayGame(aIsOrder, "crash", null, 0, 0, 0, 0, 0, 0, 0);

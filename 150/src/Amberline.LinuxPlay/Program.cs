@@ -197,6 +197,8 @@ public static class Program
         public string Air => Path.Combine(Root, "air");
         public string Scripts => Path.Combine(Root, "projects", "lol_game_client", "releases", "0.0.0.68");
         public string Server => Path.Combine(Root, "serveur", "server", "Amberline.Server");
+        // Runs the game's own movement code beside the match server, which starts no match without it.
+        public string ExeHost => Path.Combine(Root, "serveur", "server", "exehost");
         public string Platform => Path.Combine(Root, "serveur", "platform", "Amberline.Platform");
         public string Direct3D => Path.Combine(Root, "serveur", "d3dx9_39.dll");
         public string Data => Path.Combine(Root, "donnees");
@@ -207,7 +209,7 @@ public static class Program
 
         public void Check()
         {
-            var missing = new[] { GameExecutable, Path.Combine(Game, "DATA", "Sounds", "FMOD", "VOBank_en_US.fsb"), Server, Platform, Direct3D }
+            var missing = new[] { GameExecutable, Path.Combine(Game, "DATA", "Sounds", "FMOD", "VOBank_en_US.fsb"), Server, ExeHost, Platform, Direct3D }
                 .Where(file => !File.Exists(file)).Concat(new[] { Path.Combine(Game, "LEVELS"), Path.Combine(Scripts, "DATA", "Spells") }.Where(folder => !Directory.Exists(folder)))
                 .Select(path => Path.GetRelativePath(Root, path)).Concat(AirSourceLayout.Problems(Air).Select(problem => "air : " + problem)).ToList();
             if (missing.Count > 0) throw new IOException($"Il manque dans {Root} : {string.Join(", ", missing)}.");

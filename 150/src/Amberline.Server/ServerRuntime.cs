@@ -65,6 +65,9 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
             cipher: MatchCipher(),
             roster: options.Players is null ? null : MatchRoster.ToParticipants(options.Players));
         runtime.Session.CreateWorld();
+        // The install's check of a game folder refuses here what a match would refuse (RequireEngine).
+        try { runtime.Movement.RequireEngine(); }
+        finally { runtime.Movement.StopEngine(); }
         logger.Information("SESSION", "composition.validated", new Dictionary<string, object?>
         {
             ["mode"] = options.Mode.ToString(),
@@ -102,8 +105,10 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
             scriptClock: _rngSeed is null ? () => DateTimeOffset.UtcNow.ToUnixTimeSeconds() : null);
         // NOT RETAIL: each player's own key, the one GameManager.Join gives them.
         if (MatchSecret() is { } matchSecret) runtime.Session.UsePlayerKeys(matchSecret);
-        // Batch 617: the movement helper starts now, while the players load, not on the first movement frame of the game.
-        runtime.Movement.PrewarmEngine();
+        // Batch 617: the movement helper starts now, while the players load, not on the first movement frame of the game. The owner,
+        // 28 December 2026: without it the match does not start; the exception ends this process before it says it is ready, and the platform
+        // releases the lobby and shows the reason (GameManager, PlatformGames.Failures).
+        runtime.Movement.RequireEngine();
         MatchFilesAhead.Read(data, runtime.Session.Participants);
         runtime.Lifecycle.AttachReporter(violation =>
         {

@@ -85,6 +85,50 @@ public static class Map10VilemawChecks
         TestAssert.Equal(0, lair.Failures.Count, "no script failure: " + string.Join("; ", lair.Failures));
     }
 
+    // Reported 28 December 2026: Quinn's Vault pushed and turned Vilemaw. The stun of the push is refused by ResistantSkinDragon; the push was asked beside
+    // it and not with it. The champions are the ones whose spell did the same, and Hecarim's flee, a fear the old table had no word for.
+    [Check("map10.vilemaw-is-not-moved-turned-or-made-to-flee", Serial = true, TimeoutSeconds = 600)]
+    public static void VilemawIsNotDisplaced()
+    {
+        (string Champion, string Slots, double Distance)[] trials =
+        [
+            ("Quinn", "E", 400.0), ("Thresh", "E", 330.0), ("Draven", "E", 450.0), ("Jayce", "E", 330.0), ("Aatrox", "Q", 400.0), ("Zac", "E", 330.0),
+            ("Syndra", "E", 400.0), ("Hecarim", "R", 450.0), ("Shyvana", "R", 330.0),
+        ];
+        foreach (var (champion, slots, distance) in trials)
+        {
+            using var lair = Lair.Open(champion);
+            var (vilemaw, hero, spells) = (lair.Vilemaw, lair.Order, lair.Runtime.Spells);
+            lair.Place(lair.Chaos, 0.0, 4000.0);
+            lair.Place(hero, 20.0, distance);
+            for (var slot = 0; slot < 4; slot++) hero.SpellRanks[slot] = slot == 3 ? 3 : 5;
+            hero.Mana = hero.MaxMana;
+            var (at, facing, health) = (vilemaw.Position, vilemaw.Facing, vilemaw.Health);
+            var point = new Position3(at.X, 0.0, at.Z);
+            var moved = "";
+            bool Watch()
+            {
+                if (vilemaw.ForcedMove is { } move) moved = move.Effect;
+                return false;
+            }
+            foreach (var slot in slots.Select(key => "QWER".IndexOf(key)))
+            {
+                spells.HandleCastRequest(hero, new SpellCastRequest(slot, false, point, point, vilemaw.NetId), spells.CurrentTime);
+                lair.RunUntil(0.9, Watch);
+                spells.UpdateCharge(hero, new ChargePackets.ChargeUpdate((byte)slot, false, true, (float)at.X, 0f, (float)at.Z)); // Zac's held E
+                lair.RunUntil(0.9, Watch);
+            }
+            TestAssert.True(vilemaw.Health < health, champion + ": the spell reached Vilemaw");
+            TestAssert.Equal("", moved, champion + ": no forced move");
+            TestAssert.Near(at.X, vilemaw.Position.X, 0.01, champion + ": Vilemaw stands where it stood");
+            TestAssert.Near(at.Z, vilemaw.Position.Z, 0.01, champion + ": Vilemaw stands where it stood");
+            TestAssert.Near(facing.X, vilemaw.Facing.X, 0.001, champion + ": and looks where it looked");
+            TestAssert.Near(facing.Z, vilemaw.Facing.Z, 0.001, champion + ": and looks where it looked");
+            TestAssert.False(vilemaw.Buffs.Any(buff => buff.Type is BuffType.Flee or BuffType.Stun or BuffType.Knockback or BuffType.Knockup),
+                champion + ": no control on Vilemaw");
+        }
+    }
+
     [Check("map10.vilemaw-vortex-waits-then-pulls-the-cone", Serial = true, TimeoutSeconds = 300)]
     public static void VortexWaitsThenPullsTheCone()
     {

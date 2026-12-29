@@ -33,7 +33,39 @@ public sealed partial class UtilityBrain
         // guides (mobafire 236019 of August 2012 and 253160, updated January 2013); E the last learnt in all; then Q raised first in three of
         // four. On camps 64 Q, 45 W and 1 Moonfall (R aside). Boots and three Health Potions in the three games whose purchases are seen.
         ["Diana"] = new([1, 0, 2], [0, 1, 2], [2], BootsOfSpeed, 3),
+
+        // 3.12: the champions with Smite in Riot's games of 3.11 to 3.13 (the number of players each row rests on is given; most are few). Where they did
+        // not agree, the order of the most players, then the 3.12 one.
+        ["Aatrox"] = new([2, 0, 1], [2, 0, 1], []), // 1
+        ["Amumu"] = new([1, 2, 0], [1, 2, 0], []), // 1
+        ["Evelynn"] = new([0, 2, 1], [0, 2, 1], []), // 1
+        ["Hecarim"] = new([0, 1, 2], [0, 2, 1], []), // 1
+        ["JarvanIV"] = new([2, 0, 1], [0, 2, 1], []), // 3, all E first
+        ["Jax"] = new([2, 0, 1], [0, 1, 2], []), // 3, E first in two
+        ["LeeSin"] = new([2, 0, 1], [0, 2, 1], []), // 6, E first in three
+        ["Malphite"] = new([2, 0, 1], [2, 1, 0], []), // 1
+        ["MasterYi"] = new([0, 2, 1], [0, 2, 1], []), // 2, both Q first
+        ["Nasus"] = new([0, 2, 1], [0, 1, 2], []), // 2, both
+        ["Olaf"] = new([0, 1, 2], [0, 1, 2], []), // 1
+        ["Pantheon"] = new([0, 2, 1], [0, 2, 1], []), // 1
+        ["Rammus"] = new([1, 0, 2], [2, 1, 0], []), // 2, both
+        ["Rengar"] = new([0, 1, 2], [0, 2, 1], []), // 1
+        ["Riven"] = new([1, 2, 0], [0, 2, 1], []), // 1
+        ["Sejuani"] = new([1, 0, 2], [1, 0, 2], []), // 3, all W, Q, E
+        ["Shyvana"] = new([1, 2, 0], [1, 2, 0], []), // 1
+        ["Udyr"] = new([0, 2, 1], [0, 1, 2], []), // 1
+        ["Vi"] = new([1, 2, 0], [2, 1, 0], []), // 5, W first in four
+        ["Volibear"] = new([1, 2, 0], [1, 2, 0], []), // 2, one each of W and E first
+        ["Warwick"] = new([1, 0, 2], [0, 1, 2], []), // 3, W first in two
+        ["XinZhao"] = new([0, 1, 2], [0, 1, 2], []), // 1
+        ["Zac"] = new([1, 2, 0], [2, 1, 0], []), // 2, both W first
+        // No player: Consume deals 500 to 1000 to a monster (the client's 3.12 spell data).
+        ["Nunu"] = new([0, 1, 2], [0, 1, 2], []),
+        // No player and no source: Pulverize hits the whole camp, Headbutt knocks the monster out of reach.
+        ["Alistar"] = new([0, 2, 1], [0, 2, 1], [1]),
     };
+
+    private static bool IsUdyr(Observation o) => o.Self.Champion.Equals("Udyr", StringComparison.OrdinalIgnoreCase);
 
     private JungleHabit? Habit(Observation o) =>
         Tuning.JungleHabits && o.Jungler && JungleHabits.TryGetValue(o.Self.Champion, out var habit) ? habit : null;

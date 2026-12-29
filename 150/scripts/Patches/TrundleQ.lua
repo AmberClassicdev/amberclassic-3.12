@@ -12,5 +12,6 @@ Patches = {
   { Global = "OnBuffActivateBuildingBlocks", Append = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "trundle_q_buff_end.troy", Flags = 0, EffectIDVar = "BiteEnd", EffectIDVarTable = "InstanceVars", BoneName = "Cstm_Buffbone_Weapon_3", TargetObjectVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
   { Global = "OnBuffDeactivateBuildingBlocks", Append = {
     { Function = BBSpellEffectRemove, Params = { EffectIDVar = "BiteEnd", EffectIDVarTable = "InstanceVars" } },
+    { Function = BBSpellEffectRemove, Params = { EffectIDVar = "AmpedQ", EffectIDVarTable = "CharVars" } },
   } },
 }

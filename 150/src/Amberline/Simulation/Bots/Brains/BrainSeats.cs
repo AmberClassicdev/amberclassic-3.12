@@ -1097,6 +1097,7 @@ public sealed class BrainSeats
                     Own = MinimalBrain.Distance(at, o.OwnFountain) < MinimalBrain.Distance(at, o.EnemyFountain),
                     RespawnDelay = definition.RespawnDelay,
                     BackAt = CampBackAt(participant, camp),
+                    FirstAt = camp.SpawnCycles == 0 && camp.NextSpawnAt is { } first ? first : 0.0,
                     Walk = seat.Jungler ? CampWalk(definition.Number, at, hero.Position) : 0.0,
                     Monsters = MonstersOf(definition),
                     DownUntil = !camp.Active && camp.NextSpawnAt is { } next &&

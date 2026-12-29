@@ -438,6 +438,8 @@ public sealed class CampView
     /// <summary>1.0.0.150: when the camp comes back, known only while its team saw its last monster fall (a player times it from there); 0
     /// when up or unknown.</summary>
     public double BackAt;
+    /// <summary>3.12: when it comes up for the first time (the buffs at 1:55, the small camps at 2:05); 0 once it has.</summary>
+    public double FirstAt;
     /// <summary>1.0.0.150 (owner, 21 December 2026: "use the grid for the bots"): the walk to it over the map's navigation grid (the client's
     /// own AIPath.aimesh_ngrid), in units; 0 without the grid.</summary>
     public double Walk;

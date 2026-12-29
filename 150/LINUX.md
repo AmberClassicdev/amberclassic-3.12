@@ -113,7 +113,7 @@ donnees/plateforme/content/store/            optional: prices.json and sales.jso
 donnees/plateforme/content/home/             optional: story.html and its pictures (donnees/outils/journal.py); without them the Journal page is empty
 ```
 
-Publish the three projects self-contained for `linux-x64`, add `libamberline_enet.so` and `exehost` (`sh native/enet/build.sh <folder>` and `sh native/exehost/build.sh <folder>`, both with Zig) to `serveur/server`. `exehost` runs the client's own movement code from the game folder; without it units walk through each other on the server and jump on the screen. Then:
+Publish the three projects self-contained for `linux-x64`, add `libamberline_enet.so` and `exehost` (`sh native/enet/build.sh <folder>` and `sh native/exehost/build.sh <folder>`, both with Zig) to `serveur/server`. `exehost` runs the client's own movement code from the game folder; without it no match starts, and the reason is on `/manage` and in the match's log. Then:
 
 ```
 serveur/play/Amberline.LinuxPlay --verifier      # checks the folder, starts nothing

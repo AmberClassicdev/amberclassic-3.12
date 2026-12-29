@@ -811,7 +811,7 @@ static uint32_t Frame(const uint8_t *p, uint32_t length, uint8_t *out, uint32_t 
    removal, its path, the client's Update of a unit, and the client's planner for a click. Request: MirrorHeader, then count records
    (MirrorRecord and its payload). Reply: u32 ns in all, u32 ns in the updates, then for each Update record a MirrorUpdateOut, its
    collider slots and (when the update bent the path) the path's points, and for each Plan record u32 count, u32 partial and the points. */
-#define MAX_SLOTS 512
+#define MAX_SLOTS 4096 /* MovementSystem.ExeHost.cs, MaxSlots: change both; a slot's page is taken when it is first used */
 #define P_SLOT 0x400  /* the slot number, on the mirror's page outside the actor */
 #define P_FLAG 0x404  /* the update's flag argument (obj+0xb8 bit 0, see UpdateRequest) */
 #define P_PIMPL 0x410 /* the mirror's implementation pointer; it points back at the actor (the stop goes through it) */
@@ -1304,8 +1304,8 @@ enum { OpPing = 1, OpStamp = 2, OpAStar = 3, OpAStarStepped = 4, OpPlan = 6, OpU
 /* Requests: u32 op, u32 length, payload. Replies: u32 length, payload. */
 static void Serve(void)
 {
-    static uint8_t buffer[1 << 20];
-    static uint8_t reply[1 << 20];
+    static uint8_t buffer[1 << 23]; /* a restart sends every slot's row and path in one request */
+    static uint8_t reply[1 << 23];
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
     for (;;)

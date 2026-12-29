@@ -78,8 +78,10 @@ TargetExecuteBuildingBlocks = {
         { Function = BBGetOffsetAngle, Params = { UnitVar = "Attacker", OffsetPointVar = "Target", OutputAngleVar = "Angle" } },
         { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Attacker", Distance = 0, DistanceVar = "Knock", OffsetAngle = 0,
             OffsetAngleVar = "Angle", PositionVar = "Destination" } },
-        { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "Destination", Speed = 1600, Gravity = 0, MoveBackBy = 0,
-            MovementType = FIRST_COLLISION_HIT, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0 } },
+        { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Attacker", BuffName = "SyndraEMissile" }, SubBlocks = {
+          { Function = BBMove, Params = { UnitVar = "Target", TargetVar = "Destination", Speed = 1600, Gravity = 0, MoveBackBy = 0,
+              MovementType = FIRST_COLLISION_HIT, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0 } },
+        } },
         { Function = BBApplyAssistMarker, Params = { Duration = 10, TargetVar = "Target", SourceVar = "Attacker" } },
       } },
     } },

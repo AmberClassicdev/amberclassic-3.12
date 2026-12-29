@@ -12,6 +12,7 @@ using Amberline.Network.Replication;
 using Amberline.Network.Sessions;
 using Amberline.Simulation.Bots;
 using Amberline.Simulation.Bots.Brains;
+using Amberline.Simulation.Movement;
 using Amberline.Simulation.Spells;
 using Amberline.Tools.Scenarios;
 
@@ -257,6 +258,9 @@ public static class HeadlessMatch
         "       match simulate|duel|tune ... (bots against bots, to watch, compare or tune them: SelfPlay)\n" +
         "exit: 0 natural end, 1 usage error, 2 minute cap reached, 3 crash";
 
+    /// <summary>The exit code of a match refused because the machine cannot run the client's movement code.</summary>
+    internal const int NoMovementCode = 4;
+
     public static int RunCli(string[] args)
     {
         if (args is ["duel" or "tune" or "simulate", ..]) return SelfPlay.RunCli(args);
@@ -268,7 +272,13 @@ public static class HeadlessMatch
             Console.Error.WriteLine(Usage);
             return 1;
         }
-        var report = Run(options);
+        HeadlessMatchReport report;
+        try { report = Run(options); }
+        catch (ExeHostException missing)
+        {
+            Console.Error.WriteLine($"match: {missing.Message} Set AMBERLINE_EXEHOST to exehost (native/exehost) and put 'League of Legends.exe' in the game data folder.");
+            return NoMovementCode;
+        }
         Console.WriteLine(report.Summary());
         foreach (var reconnect in report.Reconnects ?? [])
         {
@@ -563,7 +573,8 @@ public static class HeadlessMatch
                 Console.Error.WriteLine(FormattableString.Invariant($"jit.warmup methods={warm.Result.Methods} failed={warm.Result.Failed} prepare_ms={warm.Result.Milliseconds:0.0} waited_ms={warm.WaitedMilliseconds:0.0}"));
             outcome = driver.Play();
         }
-        catch (Exception exception)
+        // Without the client's movement code no match is played (no driver yet); a match that loses it is a crash like any other.
+        catch (Exception exception) when (exception is not ExeHostException || driver is not null)
         {
             log.Write("SESSION", "ERROR", "match.crash", new Dictionary<string, object?>
             {
@@ -787,10 +798,10 @@ public static class HeadlessMatch
             ["turret_shots"] = driver?.TurretShots ?? 0,
             ["towers_taken"] = towers,
             ["structures_lost"] = fallen,
-            // Each team's nexuses down at the end, and what moved the units: "client" as on the live server, "fallback" the server's plain mover.
+            // Each team's nexuses down at the end, and what moved the units: the client's own code, as on the live server (no match is played without it).
             ["nexus_lost"] = new[] { Team.Order, Team.Chaos }.ToDictionary(team => team.ToString(),
                 team => (object?)(driver?.Runtime.World.Entities.Values.Count(unit => unit.Kind == EntityKind.Nexus && unit.Team == team && !unit.Alive) ?? 0)),
-            ["movement_engine"] = driver is null ? null : driver.Runtime.Movement.HelperSummary()?.Contains("engine=Helper", StringComparison.Ordinal) == true ? "client" : "fallback",
+            ["movement_engine"] = driver is null ? null : "client",
             ["hero_stalls"] = new Dictionary<string, object?>
             {
                 ["episodes"] = motion?.StallEpisodes ?? 0,
@@ -981,6 +992,8 @@ public static class HeadlessMatch
             Runtime =MatchRuntime.CreateProduction(NavigationGrid.Load(mapPaths), Amberline.Data.GameData.Default,
                 sessionLog: log, random: random, roster: BuildRoster(roster, options), botsControlAllSeats: true, movementDiagnostics: _heroMotion,
                 mapId: options.MapId, gameMode: options.GameMode);
+            // As on the live server: no match without the client's movement code.
+            Runtime.Movement.RequireEngine();
             Runtime.World.Clock.SetVirtual(0.0);
             log.Clock = () => Runtime.World.Clock.Now();
             if (options.Wire150 is { } wire150)

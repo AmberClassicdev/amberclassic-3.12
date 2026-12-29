@@ -190,9 +190,15 @@ internal sealed class BbBuffRuntime
     /// <summary>
     /// The type the scripts written before 3.12 know a buff by: they add and test a knock-up, a knock-back and a charm as <c>BUFF_Stun</c>. The
     /// 62 <c>BuffOnAllowAdd</c> tables, <c>BBSpellBuffRemoveType</c> and <c>BBIfHasBuffOfType</c> have no word for the three newer types.
+    /// A flee (Onslaught of Shadows) is a fear to them: Riot's 3.11 and 3.12 replays shorten it by the victim's tenacity as Hardening's table does a
+    /// fear (1 s, 0.85 on Leona and Riven, 0.65 on Vi), and the epic monsters' table (ResistantSkin) refuses it with the fear.
     /// </summary>
-    public static double TypeForOldScripts(double scriptType) =>
-        (BuffType)(int)scriptType is BuffType.Knockup or BuffType.Knockback or BuffType.Charm ? (double)BuffType.Stun : scriptType;
+    public static double TypeForOldScripts(double scriptType) => (BuffType)(int)scriptType switch
+    {
+        BuffType.Knockup or BuffType.Knockback or BuffType.Charm => (double)BuffType.Stun,
+        BuffType.Flee => (double)BuffType.Fear,
+        _ => scriptType,
+    };
 
     /// <summary>Whether a buff is of the type a script names (see <see cref="TypeForOldScripts"/>).</summary>
     public static bool IsOfScriptType(BuffState buff, double scriptType) =>

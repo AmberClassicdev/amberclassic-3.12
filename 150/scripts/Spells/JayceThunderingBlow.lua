@@ -47,8 +47,10 @@ TargetExecuteBuildingBlocks = {
   {Function = BBIf, Params = {Src1Var = "Centre", Value2 = 600, CompareOp = CO_LESS_THAN}, SubBlocks = {
     {Function = BBMath, Params = {Src2Var = "Centre", Src1Value = 600, Src2Value = 0, DestVar = "Travel", MathOp = MO_SUBTRACT}},
     {Function = BBMath, Params = {Src1Var = "Travel", Src1Value = 0, Src2Value = 0.4, DestVar = "PushSpeed", MathOp = MO_DIVIDE}},
-    {Function = BBMoveAway, Params = {UnitVar = "Target", AwayFromVar = "Owner", Speed = 0, SpeedVar = "PushSpeed", Gravity = 10, Distance = 600,
-      DistanceInner = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
-      MovementOrdersFacing = KEEP_CURRENT_FACING, IdealDistance = 0}},
+    { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Owner", BuffName = "JayceKnockedBuff" }, SubBlocks = {
+      {Function = BBMoveAway, Params = {UnitVar = "Target", AwayFromVar = "Owner", Speed = 0, SpeedVar = "PushSpeed", Gravity = 10, Distance = 600,
+        DistanceInner = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
+        MovementOrdersFacing = KEEP_CURRENT_FACING, IdealDistance = 0}},
+    } },
   }},
 }

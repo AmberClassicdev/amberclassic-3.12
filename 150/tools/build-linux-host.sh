@@ -6,8 +6,8 @@
 # read: the build stops when a file of the package has the SHA-256 of one of theirs. The store content folder (prices.json, sales.json) goes to
 # content/store and the home content folder (story.html and its pictures, donnees/outils/journal.py) to content/home; install and update copy into the
 # data folder what it does not have yet. The server moves the units with the client's own code, which
-# exehost (native/exehost) runs from the host's game folder; without exehost, units walk through each other on the server but not on the
-# players' screens. It writes Amberline-312-<version>-linux-x64.tar.gz and its .sha256. Needs the .NET SDK, python3 and Zig ($ZIG or on PATH).
+# exehost (native/exehost) runs from the host's game folder; no match starts without it.
+# It writes Amberline-312-<version>-linux-x64.tar.gz and its .sha256. Needs the .NET SDK, python3 and Zig ($ZIG or on PATH).
 # Nothing is published.
 set -eu
 

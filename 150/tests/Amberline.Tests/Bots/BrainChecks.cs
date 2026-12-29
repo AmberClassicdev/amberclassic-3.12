@@ -3357,17 +3357,22 @@ public static partial class BrainChecks
         var brain = new UtilityBrain(0, NoHand);
         var open = Run(brain, Jungle(100));
         TestAssert.True(GoesTo(open, -2000, -6000), $"opens at its blue, not the nearer red ({brain.Task})");
-        // Owner, 18 December 2026 ("the route by the damage values"): a level-one jungler who cannot clear blue alone (the 1.0.0.132 Ancient
-        // Golem: 1250 health, 65 damage) opens at the next camp of the route it can clear: its wolves, with Smite.
-        var weak = Jungle(100);
-        weak.Self.Unit.MaxHealth = weak.Self.Unit.Health = 600;
-        weak.Self.Unit.Armor = 30;
-        weak.Self.Unit.AttackDamage = 64;
-        weak.Self.Summoners[0].Name = "SummonerSmite";
-        weak.Self.Summoners[0].Ready = true;
-        var weakBrain = new UtilityBrain(0, Exact);
-        var weakOpen = Run(weakBrain, weak);
-        TestAssert.True(GoesTo(weakOpen, 2000, -3000), $"opens at its wolves, not a blue it cannot clear ({weakBrain.Task})");
+        // 3.12: a level-one jungler with Smite opens at blue even when it cannot clear it alone by the estimate (its lane helps); without
+        // Smite, at the next camp of the route it can clear: its wolves.
+        List<BrainAction> Weak(bool smite, out UtilityBrain weakBrain)
+        {
+            var weak = Jungle(100);
+            weak.Self.Unit.Level = 1;
+            weak.Self.Unit.MaxHealth = weak.Self.Unit.Health = 600;
+            weak.Self.Unit.Armor = 30;
+            weak.Self.Unit.AttackDamage = 64;
+            weak.Self.Summoners[0].Name = "SummonerSmite";
+            weak.Self.Summoners[0].Ready = smite;
+            weakBrain = new UtilityBrain(0, Exact);
+            return Run(weakBrain, weak);
+        }
+        TestAssert.True(Weak(true, out var helped).Any(a => a.Kind == BrainActionKind.Move && a.Point.X < 0), $"opens at its blue with Smite ({helped.Task})");
+        TestAssert.True(GoesTo(Weak(false, out var alone), 2000, -3000), $"without Smite, at its wolves ({alone.Task})");
         brain.LearnSite(1, 400);
         var second = Run(brain, Jungle(200));
         TestAssert.True(GoesTo(second, 2000, -3000), $"blue done: the wolves next ({brain.Task})");
@@ -3450,6 +3455,7 @@ public static partial class BrainChecks
             o.Self.Unit.Mana = 300;
             o.Self.Unit.MoveSpeed = 350;
             o.Self.Unit.Position = at;
+            o.Self.Unit.Level = 1;
             var box = o.Self.Spells[1];
             box.Name = "JackInTheBox"; box.Rank = 1; box.Ready = true; box.Targeting = 6; box.Range = 425; box.ManaCost = 50; box.Flags = 0x400;
             o.Self.Unit.Armor = 30;
@@ -3462,13 +3468,13 @@ public static partial class BrainChecks
         }
         var brain = new UtilityBrain(0, NoHand);
         Run(brain, Shaco(40, new Position2(0, 0)));
-        // His first camp is the wolves (a level-one blue is beyond him alone, CampDamage).
-        var set = Run(brain, Shaco(80, new Position2(2150, -3200)));
-        TestAssert.True(set.Any(a => a is { Kind: BrainActionKind.Cast, Slot: 1 } && Math.Abs(a.Point.X - 2000) < 500 && Math.Abs(a.Point.Z + 3000) < 500),
+        // 3.12: his first camp is the blue.
+        var set = Run(brain, Shaco(80, new Position2(-1850, -5800)));
+        TestAssert.True(set.Any(a => a is { Kind: BrainActionKind.Cast, Slot: 1 } && Math.Abs(a.Point.X + 2000) < 500 && Math.Abs(a.Point.Z + 6000) < 500),
             $"a box at his first camp before the spawn ({brain.Task})");
         var early = new UtilityBrain(0, NoHand);
         Run(early, Shaco(40, new Position2(0, 0)));
-        TestAssert.False(Run(early, Shaco(50, new Position2(2150, -3200))).Any(a => a is { Kind: BrainActionKind.Cast, Slot: 1 }),
+        TestAssert.False(Run(early, Shaco(50, new Position2(-1850, -5800))).Any(a => a is { Kind: BrainActionKind.Cast, Slot: 1 }),
             "not so early that it is gone by the fight");
         // Level one: Jack in the Box first.
         var learn = Shaco(5, new Position2(0, 0));
