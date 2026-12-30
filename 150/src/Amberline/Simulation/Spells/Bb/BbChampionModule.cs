@@ -1328,12 +1328,17 @@ public sealed class BbChampionModule : IChampionSpellModule
             }
         }
         if (!unannounced && !noAnswer && system.Effects.IsReferenceReady(hero)) system.Effects.SendCast(hero, landing, missileOnlyForCaster: casterOnly);
+        // 3.12: a child script may name its area's radius (AreaRadius312) where the child's client record is out of date. Counter Strike's strike
+        // (JaxCounterStrikeAttack) has CastRadius 300 in the 3.12 client while Counter Strike itself has 375 (V1.0.0.136: "Radius increased to 375
+        // from 350"); in Riot's 3.11 and 3.12 replays champions were stunned up to 368 from Jax's centre and none of 27 between 375 and 450.
+        var areaRadius = script.Global("AreaRadius312") is Amberline.Scripting.BuildingBlocks.BbValue.Number { Value: > 0.0 } radius312
+            ? radius312.Value : data.CastRadius;
         IReadOnlyList<Entity> Victims(SpellSystem sys) => type switch
         {
             BbTargetType.TTYPE_Self => [hero],
             BbTargetType.TTYPE_Target => unitTarget is { Alive: true } ? [unitTarget] : Array.Empty<Entity>(),
-            BbTargetType.TTYPE_SelfAOE => BbSpellTargeting.Area(sys, hero, hero.Position, data.CastRadius, flags),
-            BbTargetType.TTYPE_Area => BbSpellTargeting.Area(sys, hero, child.Position, data.CastRadius, flags),
+            BbTargetType.TTYPE_SelfAOE => BbSpellTargeting.Area(sys, hero, hero.Position, areaRadius, flags),
+            BbTargetType.TTYPE_Area => BbSpellTargeting.Area(sys, hero, child.Position, areaRadius, flags),
             // A cone child (Udyr's Phoenix Breath, cast from the third attack): the units in the cone from the cast position toward the point, by
             // the spell's own cone data, as for a slot cone (CastCone). Reconstruction (batch 893; the retail server's cone origin is not in the
             // exe): the cast position is the script's OverrideCastPosition when it names one (launchFrom), as for the launch of every other child.

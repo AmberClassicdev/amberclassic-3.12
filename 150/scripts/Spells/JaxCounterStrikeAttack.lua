@@ -2,6 +2,9 @@
 -- Counter Strike's strike on every enemy around Jax (CastRadius of the data): JaxCounterStrike's Effect1 (50/75/100/125/150) + 50% bonus
 -- attack damage physical damage (the wiki of October 2012: "(+ 50% bonus AD)"; the record's Coefficient, 0.8, is not the figure the
 -- tooltip computes), Effect5 (20)% more for each attack Jax dodged, at most Effect4 (100)% more, and a stun of Effect2 (1) s.
+-- 3.12: the strike reaches 375 from Jax (V1.0.0.136 notes; Counter Strike's own record, CastRadius 375; Riot's 3.11 and 3.12 replays), not this
+-- record's out-of-date CastRadius 300.
+AreaRadius312 = 375
 SelfExecuteBuildingBlocks = {
   { Function = BBPlayAnimation, Params = { AnimationName = "Spell3B", TargetVar = "Attacker", ScaleTime = 0, Loop = false, Blend = false, Lock = false } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "Counterstrike_cas.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner" } },

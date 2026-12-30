@@ -179,6 +179,23 @@ public static class BbJaxChecks
         TestAssert.True(Buff(match.Foe, "Stun") is null, "the stun is over after its one second");
     }
 
+    // 3.12: the strike reaches 375 from Jax's centre (V1.0.0.136 "Radius increased to 375 from 350"; Counter Strike's record CastRadius 375;
+    // Riot's 3.11 and 3.12 replays: champions stunned up to 368 away, none of 27 between 375 and 450), not the 300 of JaxCounterStrikeAttack's record.
+    [Check("scripting.bb-jax-counter-strike-stuns-out-to-375")]
+    public static void CounterStrikeReachesThreeSeventyFive()
+    {
+        foreach (var (distance, stunned) in new[] { (340.0, true), (370.0, true), (385.0, false) })
+        {
+            var match = Arena(1, distance);
+            match.Advance(0.2);
+            TestAssert.True(match.Cast(2, match.Hero), $"{distance}: Counter Strike is accepted");
+            for (var step = 0; step < 90 && Buff(match.Foe, "Stun") is null; step++) match.Advance(1.0 / 30.0);
+            TestAssert.True(Buff(match.Hero, "JaxCounterStrike") is null, $"{distance}: the stance is over");
+            TestAssert.True((Buff(match.Foe, "Stun") is not null) == stunned,
+                $"{distance} from Jax: {(stunned ? "stunned" : "not stunned")} (gap {Gap(match.Hero, match.Foe):0.#})");
+        }
+    }
+
     [Check("scripting.bb-jax-counter-strike-window-closes-after-two-seconds")]
     public static void CounterStrikeWindowClosesAfterTwoSeconds()
     {
