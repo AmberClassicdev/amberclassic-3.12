@@ -206,7 +206,7 @@ public static class Fixes312Checks
                 if (reached == 0.0 && Holds(match.Foe, "PoppyEPushEnemy")) reached = time;
                 pushed |= match.Foe.Buffs.Any(buff => buff.Name == "PoppyEPushEnemy" && buff.Type == BuffType.Knockback);
             }
-            TestAssert.True(reached is > 0.28 and < 0.42, $"480 units at 1600, got {reached:0.00} s");
+            TestAssert.True(reached is > 0.23 and < 0.42, $"480 units at 1600, one champion tick ahead, got {reached:0.00} s");
             TestAssert.True(pushed, "the push is a knockback");
             TestAssert.True(match.Foe.Position.X - match.Hero.Position.X is > 50 and < 100, "she ends behind her target");
             TestAssert.False(match.Foe.Buffs.Any(buff => buff.Type == BuffType.Stun), "no wall, no stun");
@@ -376,7 +376,7 @@ public static class Fixes312Checks
     [Check("scripting.fixes-312-devastating-charge-hits-for-its-whole-damage")]
     public static void DevastatingCharge()
     {
-        using var match = Arena("Hecarim", "Ezreal", 150);
+        using var match = Arena("Hecarim", "Ezreal", 700);
         match.Hero.Level = 18;
         match.Module.Router!.OnLevelChanged(match.Hero);
         match.Runtime.HeroStats.Refresh(match.Hero, push: false);
@@ -574,6 +574,75 @@ public static class Fixes312Checks
             match.Cast(3);
             match.Advance(0.5);
             TestAssert.Equal(3, Numbers(wire, "UdyrPhoenixStance").LastOrDefault(-1), "Phoenix Stance starts at 3");
+        }
+    }
+
+    // 3.12 tooltip: "[client text]" In the replays of 3.11 to 3.13
+    // the count is at 3 after every cast, also when he is in the stance already (14 of 14 that were at 1 or 2), whatever he hit before.
+    [Check("scripting.fixes-312-the-first-attack-of-every-phoenix-stance-breathes-fire")]
+    public static void PhoenixStance()
+    {
+        // Which of the four attacks after the cast breathe: the breath's magic damage (40 at rank 1, 200 at rank 5) comes with the hit.
+        static string Swings(int skin, int rank, int before, int attacks)
+        {
+            using var match = new Match("Udyr", foeChampion: "Garen", skin: skin);
+            for (var slot = 0; slot < 4; slot++) match.Hero.SpellRanks[slot] = rank;
+            match.Foe.Position = new Position2(7120, 7000);
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+
+            int Attacks(int from) => HitsOn(match, "Foe").Skip(from).Count(hit => hit.Kind == "Basic");
+            void Attack(int count)
+            {
+                var from = HitsOn(match, "Foe").Count;
+                match.Hero.AttackTarget = match.Foe.NetId;
+                for (var step = 0; step < 900 && Attacks(from) < count; step++) match.Advance(Step);
+                match.Hero.AttackTarget = 0;
+                match.Advance(0.2);
+            }
+
+            if (before >= 0)
+            {
+                TestAssert.True(match.Cast(before), $"stance {before}");
+                match.Advance(0.1);
+                if (attacks > 0) Attack(attacks);
+            }
+            match.Refill();
+            var start = HitsOn(match, "Foe").Count;
+            TestAssert.True(match.Cast(3), "Phoenix Stance casts");
+            match.Advance(0.1);
+            Attack(4);
+            var hits = HitsOn(match, "Foe").Skip(start).ToList();
+            var breath = rank == 1 ? 40.0 : 200.0;
+            return string.Concat(hits.Where(hit => hit.Kind == "Basic")
+                .Select(swing => hits.Any(hit => hit.Kind == "SpellAoe" && Math.Abs(hit.At - swing.At) < Step / 2 && Math.Abs(hit.Raw - breath) < 0.01) ? 'F' : '-'));
+        }
+        TestAssert.Equal("F--F", Swings(0, 1, -1, 0), "his first stance");
+        foreach (var before in new[] { 0, 1, 2 }) TestAssert.Equal("F--F", Swings(0, 1, before, 2), $"after two attacks in stance {before}");
+        for (var attacks = 0; attacks < 4; attacks++) TestAssert.Equal("F--F", Swings(0, 1, 3, attacks), $"cast again after {attacks} attacks in the stance");
+        TestAssert.Equal("F--F", Swings(3, 5, 3, 1), "Spirit Guard, rank 5, cast again after one attack");
+    }
+
+    // The same replays: a stance cast again is replaced (all 115 of the four stances whose cast is seen), so its layer is pushed anew and a swing under way is cancelled (6 of 6).
+    [Check("scripting.fixes-312-a-stance-cast-again-starts-anew")]
+    public static void StanceAgain()
+    {
+        for (var slot = 0; slot < 4; slot++)
+        {
+            using var match = Arena("Udyr", "Garen", 120);
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            TestAssert.True(match.Cast(slot), $"stance {slot}");
+            match.Advance(1);
+            var name = new[] { "UdyrTigerStance", "UdyrTurtleStance", "UdyrBearStance", "UdyrPhoenixStance" }[slot];
+            var layer = Buff(match.Hero, name);
+            var wire = Observe(match, Team.Order, match.Hero);
+            match.Refill();
+            match.Advance(0.5);
+            wire.Packets.Clear();
+            TestAssert.True(match.Cast(slot), $"stance {slot} again");
+            match.Advance(0.1);
+            TestAssert.True(layer is not null && Buff(match.Hero, name) is not null, $"{name} holds");
+            TestAssert.Equal(1, wire.Packets.Count(entry => entry.Packet.Plaintext.Span[0] == 0xA0), $"{name}: the layer is pushed once more");
+            TestAssert.Equal(1, match.Hero.Buffs.Count(buff => buff.Name.EndsWith("Stance", StringComparison.Ordinal)), $"{name}: one stance");
         }
     }
 

@@ -32,6 +32,7 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIf, Params = { Src1Var = "Want", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcValue = 1 } },
+        { Function = BBUpdateCanCast, Params = { TargetVar = "Attacker" } },
         { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Link", EffectIDVarTable = "InstanceVars" } },
         { Function = BBSpellEffectCreate, Params = { EffectName = "Zed_ShadowIndicatorNEARBloop.troy", BindObjectVar = "Attacker",
             TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Link", EffectIDVarTable = "InstanceVars",
@@ -43,6 +44,7 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIf, Params = { Src1Var = "Want", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Value2 = 2, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcValue = 2 } },
+        { Function = BBUpdateCanCast, Params = { TargetVar = "Attacker" } },
         { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Link", EffectIDVarTable = "InstanceVars" } },
         { Function = BBSpellEffectCreate, Params = { EffectName = "Zed_ShadowIndicatorMED.troy", BindObjectVar = "Attacker",
             TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Link", EffectIDVarTable = "InstanceVars",
@@ -54,6 +56,7 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBIf, Params = { Src1Var = "Want", Value2 = 3, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Value2 = 3, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Shown", DestVarTable = "InstanceVars", SrcValue = 3 } },
+        { Function = BBUpdateCanCast, Params = { TargetVar = "Attacker" } },
         { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Link", EffectIDVarTable = "InstanceVars" } },
         { Function = BBSpellEffectCreate, Params = { EffectName = "Zed_ShadowIndicatorFAR.troy", BindObjectVar = "Attacker",
             TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Link", EffectIDVarTable = "InstanceVars",

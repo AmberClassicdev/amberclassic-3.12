@@ -92,8 +92,9 @@ public readonly record struct DeathRecapOrigin(
         .Select(id => ProtocolEncoding.HashString(id.ToString(System.Globalization.CultureInfo.InvariantCulture)))
         .ToHashSet();
 
+    // An added champion only where her files are installed: without them the tables below threw, and no spell dealt its damage.
     internal static readonly IReadOnlyList<string> ChampionNames =
-        ChampionCatalog.PlayableNames.Order(StringComparer.Ordinal).ToArray();
+        ChampionCatalog.PlayableNames.Where(name => AddedChampions.Served(GameData.Default.Paths, name)).Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Reads the tables below now (every champion's record), not inside the step of the match's first champion spell.</summary>
     internal static void Prepare()

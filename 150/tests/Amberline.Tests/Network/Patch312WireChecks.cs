@@ -119,6 +119,15 @@ public static class Patch312WireChecks
         TestAssert.Equal(7u, U32(wire, 15), "gold, total gold and the mask");
         TestAssert.Equal((byte)7, wire[19], "the set's length");
         TestAssert.Equal("FF0080ED438008", Convert.ToHexString(wire.AsSpan(20)), "0 as FF, 475 whole, 1024 as a varint");
+        // The hero's set 1: the tenacity (29, new in 3.12) goes with the spell vamp (28).
+        units.Tenacity312 = _ => 0.35f;
+        var stats = new byte[10 + 5 + 4 + 4];
+        packet.AsSpan(0, 15).CopyTo(stats);
+        stats[10] = 2;
+        BinaryPrimitives.WriteUInt32LittleEndian(stats.AsSpan(15), 1u << 28);
+        wire = Patch312Wire.From150(3, stats, units)!;
+        TestAssert.Equal(3u << 28, U32(wire, 15), "spell vamp and tenacity");
+        TestAssert.Equal("FF3333B33E", Convert.ToHexString(wire.AsSpan(20)), "0 as FF, 0.35 whole");
         // A unit of no known class has no table.
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(11), Hero + 1);
         TestAssert.True(Patch312Wire.From150(3, packet, units) is null, "nothing left to send");
@@ -217,6 +226,27 @@ public static class Patch312WireChecks
         TestAssert.Equal(14, voice.Length, "as in the replays");
         var recall = Patch312Wire.ToClient(3, CombatPackets.NpcInstantStopAttack(Hero, 0x11, 0x40020001).Plaintext.Span, units)!;
         TestAssert.Equal("33190000400100024011", Convert.ToHexString(recall), "the dropped swing's missile, then the flags");
+    }
+
+    // An entry as in the 3.12 replays: [length u32]"ShyvanaDragon"[skin i32 -1][flags u8][stack id u32], after the item count and the shield byte.
+    [Check("protocol.312-a-reveal-names-the-pushed-characters")]
+    public static void RevealNamesThePushedCharacters()
+    {
+        var units = new Patch150Units();
+        var enter = VisionPackets.EnterVisibility(Hero, "Shyvana", 0, 600f, 600f, new Position2(1000, 1000))[0];
+        byte[] Wire(params PlaintextPacket[] pushes) =>
+            Patch312Wire.ToClient(enter.Channel, VisionPackets.WithCharacterStack(enter, pushes).Plaintext.Span, units)!;
+        var bare = Wire();
+        var one = Wire(SpellPackets.PushCharacterData(Hero, 0x0CEE, "ShyvanaDragon"));
+        var entry = "0D000000" + Convert.ToHexString(Encoding.ASCII.GetBytes("ShyvanaDragon")) + "FFFFFFFF00EE0C0000";
+        var at = Convert.ToHexString(one).IndexOf("01000000" + entry, StringComparison.Ordinal) / 2;
+        TestAssert.True(at > 0, "one entry in the replays' layout");
+        TestAssert.Equal(bare.Length + entry.Length / 2, one.Length, "the entry and nothing else");
+        TestAssert.True(bare.AsSpan(0, at).SequenceEqual(one.AsSpan(0, at)), "what precedes the entries is the same");
+        TestAssert.True(bare.AsSpan(at + 4).SequenceEqual(one.AsSpan(at + 4 + entry.Length / 2)), "and what follows them");
+        TestAssert.Equal(0u, U32(bare, at), "no entry without a pushed character");
+        var two = Wire(SpellPackets.PushCharacterData(Hero, 5, "ShyvanaDragon"), SpellPackets.PushCharacterData(Hero, 6, "LuluSquill"));
+        TestAssert.Equal(2u, U32(two, at), "both layers");
     }
 
     [Check("protocol.312-spell-tooltips-carry-five-values")]

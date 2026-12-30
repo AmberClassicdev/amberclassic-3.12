@@ -48,18 +48,15 @@ internal sealed class BbSpellHost : IBbHost
     /// </summary>
     public Action<BbChildCast>? ChildCaster { get; internal set; }
 
-    private short _fadeId;
-
-    /// <summary>The next character-fade id: the client keeps one counter for every fade a script pushes.</summary>
-    internal short NextFadeId() => unchecked(++_fadeId);
-
-    private uint _characterDataId;
+    /// <summary>The next character-fade id: the client keeps one counter for every fade a script pushes, in any unit's script.</summary>
+    internal short NextFadeId() => Spells.NextFadeId();
 
     /// <summary>
     /// The next character-data change id: the client keeps one counter that <c>BBPushCharacterData</c> and
-    /// <c>BBPopAllCharacterData</c> both advance; the push hands the new value to the script as the layer's id.
+    /// <c>BBPopAllCharacterData</c> both advance; the push hands the new value to the script as the layer's id. The counter is the match's: a unit
+    /// can hold layers of two champions (Lulu's Whimsy on Shyvana's dragon), and a pop names its layer by the id alone.
     /// </summary>
-    internal uint NextCharacterDataId() => unchecked(++_characterDataId);
+    internal uint NextCharacterDataId() => Spells.NextCharacterDataId();
 
     /// <summary>
     /// The spell in the hero's <paramref name="index"/>th extra slot (<c>Data*ExtraSpell{index + 1}</c> of the character inibin, the
@@ -230,6 +227,9 @@ internal sealed class BbSpellHost : IBbHost
     /// <summary>A script point at <paramref name="position"/>, <paramref name="height"/> above the terrain (a missile's flight height, a raised unit's).</summary>
     internal BbTable Point(Position2 position, double height = 0.0) =>
         BbTable.Point(position.X, Spells.Movement.Navigation.HeightAt(position) + height, position.Z);
+
+    /// <summary>3.12: how much a marker turned to a missile's end rises per unit of distance (BBFaceDirection), by its net id.</summary>
+    internal Dictionary<uint, double> FacingRises { get; } = new();
 
     /// <summary>The ground's height at a point.</summary>
     internal double HeightOf(Position2 position) => Spells.Movement.Navigation.HeightAt(position);
@@ -705,7 +705,7 @@ internal sealed class BbSpellHost : IBbHost
             // scripts ask for it — SpiritVisage's and GrievousWound's spell-vamp quirk, which both seed a share their
             // own update hook re-derives from the real spell vamp a tick later — so the missing half moves one first
             // sample of that share and nothing else. GetPercentHPRegenMod stays unbound: no shipped script reads it.
-            BbGetStat.GetPercentSpellBlockMod => entity.Buffs.Sum(buff => buff.Payload.SpellBlockMult),
+            BbGetStat.GetPercentSpellBlockMod => StatBuffs(entity).Sum(buff => buff.Payload.SpellBlockMult),
             BbGetStat.GetPercentHardnessMod => entity.Hardness,
             BbGetStat.GetDodge => entity.Dodge,
             BbGetStat.GetFlatMovementSpeedMod => entity.FlatMovementSpeedMod,
@@ -715,10 +715,13 @@ internal sealed class BbSpellHost : IBbHost
             BbGetStat.GetPercentBubbleRadiusMod => VisibilityRules.BubbleRadiusMods(entity).Percent,
             // The flat attack range the unit's script buffs add (IncFlatAttackRangeMod); the Odin turrets' CharOnActivate reads it (map 8).
             // Reconstruction: a hero's IncPermanentFlatAttackRangeMod goes to the stat calculator, which the entity does not keep apart.
-            BbGetStat.GetFlatAttackRangeMod => entity.Buffs.Sum(buff => buff.Payload.AttackRange),
+            BbGetStat.GetFlatAttackRangeMod => StatBuffs(entity).Sum(buff => buff.Payload.AttackRange),
             _ => throw Unbound(stat.ToString(), "M2"),
         };
     }
+
+    private static IEnumerable<BuffState> StatBuffs(Entity entity) =>
+        entity.UnitType == UnitType.Hero ? Amberline.Simulation.Stats.HeroStatsService.StatBuffs(entity) : entity.Buffs;
 
     /// <summary>
     /// <c>GetFlatArmorMod</c>: armor above the champion's base at its level (items, runes, masteries and buffs), before the percent changes
@@ -728,7 +731,7 @@ internal sealed class BbSpellHost : IBbHost
     private double FlatArmorMod(Entity entity)
     {
         if (entity.UnitType != UnitType.Hero) return entity.Buffs.Sum(buff => buff.Payload.Armor);
-        var factor = entity.Buffs.Aggregate(1.0, (product, buff) => product * BuffLifecycle.ArmorFactor(buff.Payload));
+        var factor = StatBuffs(entity).Aggregate(1.0, (product, buff) => product * BuffLifecycle.ArmorFactor(buff.Payload));
         return factor <= 0.0 ? 0.0 : entity.Armor / factor - Spells.Data.StatsAtLevel(Spells.Data.Champion(entity.StatCharacterName), entity.Level).Armor;
     }
 
@@ -736,7 +739,7 @@ internal sealed class BbSpellHost : IBbHost
     private double FlatSpellBlockMod(Entity entity)
     {
         if (entity.UnitType != UnitType.Hero) return entity.Buffs.Sum(buff => buff.Payload.SpellBlock);
-        var factor = 1.0 + entity.Buffs.Sum(buff => buff.Payload.SpellBlockMult);
+        var factor = 1.0 + StatBuffs(entity).Sum(buff => buff.Payload.SpellBlockMult);
         return factor <= 0.0 ? 0.0 : entity.SpellBlock / factor - Spells.Data.StatsAtLevel(Spells.Data.Champion(entity.StatCharacterName), entity.Level).SpellBlock;
     }
 

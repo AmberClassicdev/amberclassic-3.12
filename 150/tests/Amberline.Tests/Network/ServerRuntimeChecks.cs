@@ -311,11 +311,11 @@ public static class ServerRuntimeChecks
     [Check("server.pump-wait-ends-when-the-next-step-is-due")]
     public static void PumpWaitEndsWhenTheNextStepIsDue()
     {
-        TestAssert.Equal(0, ServerRuntimeHost.WaitMilliseconds(1.0 / 30.0, 1.0), "a due step does not wait");
+        TestAssert.Equal(0, ServerRuntimeHost.WaitMilliseconds(MatchRuntime.FrameSeconds, 1.0), "a due step does not wait");
         TestAssert.Equal(16, ServerRuntimeHost.WaitMilliseconds(0.0, 1.0), "a fresh step waits at most 16 ms");
-        TestAssert.Equal(3, ServerRuntimeHost.WaitMilliseconds(1.0 / 30.0 - 0.0035, 1.0), "3.5 ms before the step waits 3 ms");
-        TestAssert.Equal(0, ServerRuntimeHost.WaitMilliseconds(1.0 / 30.0 - 0.0005, 1.0), "under a millisecond does not wait");
-        TestAssert.Equal(8, ServerRuntimeHost.WaitMilliseconds(1.0 / 30.0 - 0.0175, 2.0), "double speed halves the wait");
+        TestAssert.Equal(3, ServerRuntimeHost.WaitMilliseconds(MatchRuntime.FrameSeconds - 0.0035, 1.0), "3.5 ms before the step waits 3 ms");
+        TestAssert.Equal(0, ServerRuntimeHost.WaitMilliseconds(MatchRuntime.FrameSeconds - 0.0005, 1.0), "under a millisecond does not wait");
+        TestAssert.Equal(8, ServerRuntimeHost.WaitMilliseconds(MatchRuntime.FrameSeconds - 0.0175, 2.0), "double speed halves the wait");
     }
 
     [Check("server.health-line-reports-steps-gc-and-units")]

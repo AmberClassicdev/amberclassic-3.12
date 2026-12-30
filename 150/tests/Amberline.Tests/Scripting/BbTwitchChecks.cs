@@ -93,6 +93,7 @@ public static class BbTwitchChecks
             lasted += 0.1;
         }
         HolderPass150.Ends(4.0, lasted, "four seconds of stealth at rank one, to her pass", before: 0.25, poll: 0.1);
+        match.Runtime.HeroStats.SettleStats(hero); // His next update.
         TestAssert.Near(baseSpeed + 0.3, hero.AttackSpeedMod, 0.01, "30 percent attack speed when it ends");
         TestAssert.True(Of(hero, "HideInShadowsBuff") is not null, "the attack speed buff");
         TestAssert.Near(16.0, hero.SpellCooldowns[0], 0.5, "16 seconds of cooldown start when the stealth ends");
@@ -126,6 +127,7 @@ public static class BbTwitchChecks
         match.Advance(2.5);
         TestAssert.True(Of(foe, "TwitchVenomCaskDebuff") is not null, "still slowed before three seconds");
         match.Advance(0.6);
+        match.Runtime.HeroStats.SettleStats(foe); // His next update.
         TestAssert.Near(baseSpeed, foe.Speed, 1.0, "the slow ends after three seconds");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }

@@ -84,6 +84,43 @@ public static class WallLandings312Checks
         Near(3671, 7579, Dash("Gragas", 2, 3367, 7183, 3732, 7661), "Body Slam, 100 back");
     }
 
+    [Check("spells-312-dark-flight-into-a-wall-lands-where-the-replays-do")]
+    public static void DarkFlight()
+    {
+        foreach (var (x, z, toX, toZ, endX, endZ, what) in new[]
+                 {
+                     (11705.0, 3180.0, 12858.0, 3222.0, 12437.0, 3169.0, "far click, past the range"), (5817, 10657, 6855, 11506, 6395, 11161, "far click, thick wall"),
+                     (4263, 7217, 3528, 7768, 3707, 7653, "far click"), (7562, 11777, 7268, 10892, 7295, 11163, "far click, to the side"),
+                     (5763, 4712, 5780, 5480, 5749, 5415, "far click"), (7907, 3041, 7963, 2723, 7917, 2685, "click in the wall"),
+                     (10297, 1729, 10061, 1581, 10017, 1539, "click in the wall"), (6544, 9898, 6317, 9947, 6291, 9933, "click in a thin wall"),
+                     (4317, 7248, 3785, 7286, 3757, 7231, "click in the wall, to the side"),
+                     (8974, 2260, 10054, 1573, 9099, 2181, "deep terrain: his own side"),
+                 })
+            Near(endX, endZ, Dash("Aatrox", 0, x, z, toX, toZ, 0.8), $"Dark Flight from ({x}, {z}), {what}");
+    }
+
+    [Check("spells-312-dark-flight-beside-a-wall-rises-and-leaves")]
+    public static void DarkFlightBackToTheWall()
+    {
+        // The rise of the replays: 50 ahead with a wall 50 behind him (the first two), 50 back when his body only brushes the wall there. The search the
+        // short moves use found no room for the last two: a rise of no length, and he paid for a flight that never left.
+        foreach (var (x, z, toX, toZ, riseX, riseZ) in new[]
+                 {
+                     (6500.0, 12701.0, 6185.0, 13210.0, 6475.0, 12743.0), (1899, 11511, 1438, 11768, 1857, 11535),
+                     (3529, 6004, 3469, 6189, 3545, 5957), (12762, 6062, 12845, 6394, 12749, 6015),
+                 })
+        {
+            using var match = Ready("Aatrox", x, z);
+            match.Foe.Position = new Position2(1000.0, 1000.0);
+            TestAssert.True(match.Cast(0, at: new Position2(toX, toZ)), "Aatrox casts");
+            match.Advance(0.1);
+            TestAssert.True(match.Hero.ForcedMove is not null, $"he rises from ({x}, {z})");
+            Near(riseX, riseZ, match.Hero.ForcedMove!.Destination, $"the rise from ({x}, {z})");
+            match.Advance(0.7);
+            Near(toX, toZ, match.Hero.Position, $"Dark Flight from ({x}, {z})");
+        }
+    }
+
     [Check("spells-312-valor-and-tumble-cross-to-a-free-end-only")]
     public static void ValorAndTumble()
     {

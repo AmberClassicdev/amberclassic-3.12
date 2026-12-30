@@ -108,9 +108,23 @@ public sealed partial class CombatService
                 item.Entity.UnitType is UnitType.Minion or UnitType.Monster)
             .OrderBy(item => item.Distance).Select(item => item.Entity).FirstOrDefault() ??
             candidates.Where(item => item.Entity.UnitType == UnitType.Minion)
-            .OrderBy(item => item.Distance).Select(item => item.Entity).FirstOrDefault() ??
+            .OrderBy(item => turret.UnitType == UnitType.Turret ? TurretMinionRank(item.Entity) : 0)
+            .ThenBy(item => item.Distance).Select(item => item.Entity).FirstOrDefault() ??
             candidates.OrderBy(item => item.Distance).Select(item => item.Entity).FirstOrDefault();
     }
+
+    /// <summary>
+    /// The lane minions a turret takes first (patch notes, V1.0.0.154: "Super Minions, Cannon Minions", then melee, then casters). The note
+    /// gives super and cannon minions one line; in the 3.12 replays (18 matches) the super minion is taken in all 9 choices with a cannon
+    /// minion in range, a cannon minion in all 192 with a melee one, and a melee minion in 952 of 964 with a caster. Nearest first within a kind.
+    /// </summary>
+    private static int TurretMinionRank(Entity minion) => minion.MinionLane is not { Length: > 0 } ? 3 : minion.MinionType switch
+    {
+        MinionType.Super => 0,
+        MinionType.Siege => 1,
+        MinionType.Melee => 2,
+        _ => 3,
+    };
 
     // Reconstruction: FindTargetInAcR is native and its sight test is not in the client, so a turret targets what the client's own
     // turret sight test sees, the sight test in NavigationGrid.TurretLineOfSightTest with the candidate

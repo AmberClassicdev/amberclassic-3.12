@@ -25,20 +25,9 @@ public static class BbScriptOverrides
         new("LeonaShieldOfDaybreak", "SrcValueByLevel", "SpellCooldown",
             [12, 11, 10, 9, 8], [11, 10, 9, 8, 7],
             "Leona/Patch_history V1.0.0.123: \"Cooldown reduced to 11 / 10 / 9 / 8 / 7 seconds from 12 / 11 / 10 / 9 / 8.\""),
-        // Reconstruction (batch 350): a scalar row (one shipped value). The second press detonates the missile in OnBuffDeactivate with
-        // BBApplyStun Duration 0.75; the flight's end stuns for 1, as the tooltip and inibin effect 4 say. The wiki dates the fix before 1.0.0.126.
-        new("FlashFrost", "Duration", null,
-            [0.75], [1.0],
-            "Anivia/Patch_history V1.0.0.111: \"Fixed a bug where it stunned for 0.75 seconds instead of 1 second as the tooltip stated.\""),
-        // Reconstruction (batch 352): a scalar row. OnBuffDeactivate adds CassiopeiaNoxiousBlastPoison for 3.25 s, and its BuffOnUpdateActions
-        // ticks at once and every second (BBExecutePeriodically, ExecuteImmediately), so 3.25 s are four ticks at 0, 1, 2 and 3 s. The tooltip
-        // ("over @Effect3Amount@ seconds", the three seconds of the haste), the per-tick table (25/38.33/51.66/65/78.33, a third of the tooltip's
-        // 75/115/155/195/235) and the wiki's ratio (90% AP until V1.0.0.134: three ticks of the poison's 0.3) are three ticks. The engine's cadence
-        // is not the cause: MissFortuneScatterAoE divides its total by seven (one wave at the activation, six of its 0.25 s periodic in 1.75 s)
-        // and comes out whole under it; a first update one quarter second after the add would give six.
-        new("CassiopeiaNoxiousBlast", "Duration", null,
-            [3.25], [3.0],
-            "Cassiopeia/Patch_history V1.0.0.134: \"Ability power ratio reduced to (+ 80% AP) from (+ 90% AP).\" (three ticks of 0.3)"),
+        // NOT RETAIL rows removed for 3.12: FlashFrost keeps its shipped 0.75 s when the second press detonates it (the flight's end stuns for 1 s),
+        // CassiopeiaNoxiousBlastPoison its shipped 3.25 s. The 3.11 and 3.12 replays send both as the scripts write them: 212 stuns of 0.75 s,
+        // each with a second press, 59 of 1 s, each without; 161 poisons of 3.25 s, with three ticks.
     ];
 
     /// <summary>The shared rows and the rows of this patch line (<see cref="BbScriptOverridesLine"/>, the per-line seam).</summary>

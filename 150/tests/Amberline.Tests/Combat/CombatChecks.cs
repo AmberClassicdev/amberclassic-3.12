@@ -284,8 +284,8 @@ public static class CombatChecks
                     target.Health = 10000;
                     TestAssert.True(runtime.Combat.ApplyHit(minion.NetId, target.NetId, 100,
                         damageType, sourceKind));
+                    // 3.12: no siege minion bonus against turrets, 70% taken from them (V3.5 notes, 3.12 replays; 132: x2 and 50%).
                     var expected = sourceKind != DamageSourceKind.Basic ? 100 :
-                        type == MinionType.Siege && kind == EntityKind.Turret ? 200 :
                         type == MinionType.Super && kind != EntityKind.Turret ? 25 : 100;
                     TestAssert.Near(expected, 10000 - target.Health, 1e-8,
                         $"{team} {type} -> {kind} {sourceKind} {damageType}");
@@ -294,7 +294,7 @@ public static class CombatChecks
                     TestAssert.True(runtime.Combat.ApplyHit(target.NetId, minion.NetId, 100,
                         damageType, sourceKind));
                     TestAssert.Near(sourceKind == DamageSourceKind.Basic &&
-                        type is MinionType.Siege or MinionType.Super ? 50 : 100,
+                        type is MinionType.Siege or MinionType.Super ? 70 : 100,
                         10000 - minion.Health, 1e-8, $"{team} turret -> {type} {sourceKind} {damageType}");
                 }
                 runtime.World.Remove(target.NetId);
@@ -2435,12 +2435,12 @@ public static class CombatChecks
     }
 
     [Check("combat.season-one-armor-penetration")]
-    public static void ArmorPenetrationUsesThe2011OrderAndZeroFloor()
+    public static void ArmorPenetrationTakesPercentThenFlatAndStopsAtZero()
     {
         foreach (var team in new[] { Team.Order, Team.Chaos })
         foreach (var viaPetSpell in new[] { false, true })
         foreach (var (armor, flat, percent, raw, expected) in new[] {
-            (120.0, 20.0, 0.4, 160.0, 100.0), // Riot's April 2011 example: 60 effective armor.
+            (120.0, 20.0, 0.4, 152.0, 100.0), // 1.0.0.152 on: percent first, 52 effective armor (60 before).
             (20.0, 5.0, 0.0, 115.0, 100.0),
             (20.0, 50.0, 0.4, 100.0, 100.0),
             (0.0, 50.0, 0.4, 100.0, 100.0),
@@ -2958,9 +2958,8 @@ public static class CombatChecks
         TestAssert.Near(866.6666666666666, negative.Health, 1e-9,
             "already-negative spell block keeps its amplification under penetration");
 
-        // Patch 126 predates the Season 3 pre-season reorder: flat first, then
-        // percent, as for armor. Void Staff's 40% plus 20 flat on 100 MR leaves
-        // (100 - 20) * 0.6 = 48 effective MR; percent-first would leave 40.
+        // The preseason patch (1.0.0.152) puts the percent first, as for armor: 40% plus 20 flat on 100 MR leaves 100 * 0.6 - 20 = 40
+        // effective MR; flat first would leave 48.
         var voidStaff = world.Register(new Entity(15, EntityKind.Hero, UnitType.Hero,
             Team.Order, new(0, 0))
         {
@@ -2970,10 +2969,10 @@ public static class CombatChecks
         var hundredMr = world.Register(new Entity(16, EntityKind.Minion, UnitType.Minion,
             Team.Chaos, new(0, 0))
         { Health = 1000.0, MaxHealth = 1000.0, SpellBlock = 100.0 });
-        TestAssert.True(service.ApplyHit(voidStaff.NetId, hundredMr.NetId, 148.0,
+        TestAssert.True(service.ApplyHit(voidStaff.NetId, hundredMr.NetId, 140.0,
             DamageType.Magic, DamageSourceKind.Spell));
         TestAssert.Near(900.0, hundredMr.Health, 1e-9,
-            "magic penetration applies flat before percent (48 effective MR)");
+            "magic penetration applies percent before flat (40 effective MR)");
         TestAssert.Equal(100.0, hundredMr.SpellBlock, "penetration does not alter the target's real MR");
     }
 

@@ -70,6 +70,9 @@ public sealed partial class ClientReplicationStore
         _withoutManager.Clear();
         _healthHidden.Clear();
         _targetable.Clear();
+        _targetableRepeats.Clear();
+        _valueRepeats.Clear();
+        _minions.Clear();
         _buffTooltips.Clear();
         _aggroOnOwner.Clear();
         ClearBatch();
@@ -169,14 +172,22 @@ public sealed partial class ClientReplicationStore
                 UnmanagedBlocks++;
                 return null;
             }
-            if (_targetable.TryGetValue(unit, out var held) && held == state) return null;
+            var changes = _targetable.TryGetValue(unit, out var held);
+            if (changes && held == state) return null;
             _targetable[unit] = state;
+            RepeatTargetable(unit, changes || state != (1, CombatPackets.SFlagTargetableToAll));
             return packet;
         }
         if (bytes[0] == 0xBE && bytes.Length >= 5) ForgetFields(BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]), CastWrites);
         else if (bytes[0] is 0xB6 or 0xA7 or 0x62 or 0x4E && bytes.Length >= 5)
         {
             var netId = BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]);
+            // A dead unit that is no champion leaves the client with its corpse.
+            if (bytes[0] == 0xA7)
+            {
+                _targetableRepeats.Remove(netId);
+                ForgetValueRepeats(netId);
+            }
             ForgetFields(netId, RevealWrites);
             // EnterLocalVisibility: opcode, net id, mMaxHP, mHP (VisionPackets.EnterLocalVisibility).
             if (bytes[0] == 0xB6 && bytes.Length >= 13 && _healthHidden.Contains(netId)) return Zeroed(packet, [9]);
@@ -192,11 +203,15 @@ public sealed partial class ClientReplicationStore
                 _withoutManager.Remove(ids[index]);
                 _healthHidden.Remove(ids[index]);
                 _targetable.Remove(ids[index]);
+                _targetableRepeats.Remove(ids[index]);
+                _minions.Remove(ids[index]);
+                RepeatValues(ids[index]);
             }
             var skin = MinionSkinOffset(bytes[0]);
             if (count == 1 && skin > 0 && bytes.Length >= skin + 64)
             {
                 var character = CharacterName(bytes.Slice(skin, 64));
+                _minions.Add(ids[0]);
                 if (_serverOnlyCharacter(character)) _withoutManager.Add(ids[0]);
                 if (CombatPackets.HidesBarByHealth(character)) _healthHidden.Add(ids[0]);
             }
@@ -349,6 +364,8 @@ public sealed partial class ClientReplicationStore
                 if ((unit.Applied[registry] & (1u << bit)) == 0 || unit.Values(registry)[bit] != value)
                 {
                     keep[registry] |= 1u << bit;
+                    if (registry == SpeedRegistry && 1u << bit == SpeedBit && (unit.Applied[registry] & SpeedBit) != 0 && _minions.Contains(netId))
+                        RepeatValues(netId);
                     unit.Values(registry)[bit] = value;
                     unit.Repeat[registry] &= ~(1u << bit);
                 }

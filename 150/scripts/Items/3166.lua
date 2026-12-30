@@ -8,8 +8,9 @@
 -- (KhazixHuntVictoryR, from the Kha'Zix scripts), he has every bonus, as Head of Kha'Zix (3175) gives.
 -- The item changes in place with the trophies, other icons and the same text (wiki, October 2013): 3166 up to 2 trophies, 3167 from 3, 3168
 -- from 6, 3169 from 9, 3171 at 14, and back when a death takes one away; 3175, Head of Kha'Zix, once the hunt is won. 14 is the most
--- (same page). CharVars.RengarTrophyCarry hands the trophies to the next item; an item that is bought starts at 0. No replay shows when
--- the change is sent: it is made with the count. Items 3167, 3168, 3169 and 3171 are this file.
+-- (same page). CharVars.RengarTrophyCarry hands the trophies to the next item; an item that is bought starts at 0. Items 3167, 3168, 3169 and
+-- 3171 are this file. 3.11 replay: the item changes with the kill or the death, at 3, 6 and 9 trophies; the count is the item's tooltip number and no
+-- trophy buff reaches the client (none in the 19 recorded matches with Rengar), so RengarTrophyStacks is hidden.
 -- Rengar's trophy lines: the 1.0.0.150 stub RengarTrophy6Check preloads rengar_vo_trophy4.troy and RengarTrophy9Bonus rengar_vo_trophy5.troy,
 -- played on Rengar when the count reaches 6 and 9 (their stubs' names; never while he is dead, V1.0.0.147b: "Rengar can no longer speak his
 -- VO lines when he is dead"). RengarTrophy also preloads rengar_vo_trophy1-3; nothing tells at which count they play, so they are not sent.
@@ -86,9 +87,11 @@ UpdateSelfBuffActionsBuildingBlocks = {
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "RengarTrophyStacks",
             BuffAddType = BUFF_STACKS_AND_RENEWS, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 100, NumberOfStacks = 0,
             NumberOfStacksVar = "Effective", Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
-            IsHiddenOnClient = false } },
+            IsHiddenOnClient = true } },
       } },
     } },
+    { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "Effective", Index = 1, SlotNumber = 0, SlotNumberVar = "Slot",
+        SlotType = InventorySlots, SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
     { Function = BBSetVarInTable, Params = { DestVar = "Wanted", SrcValue = 3166 } },
     { Function = BBIf, Params = { Src1Var = "Trophies", Src1VarTable = "InstanceVars", Value2 = 3, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBSetVarInTable, Params = { DestVar = "Wanted", SrcValue = 3167 } },

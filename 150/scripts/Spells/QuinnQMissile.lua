@@ -8,7 +8,7 @@ TargetExecuteBuildingBlocks = {
     { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
         SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
     { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "Middle" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Quinn_aoe_unit_tar.troy", BindObjectVar = "Nothing", PosVar = "Middle",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Quinn_aoe_unit_tar.troy", BindObjectVar = "Nothing", PosVar = "MissilePosition",
         BoneName = "BUFFBONE_GLB_GROUND_LOC", TargetObjectVar = "Target", Flags = 0, SpecificUnitOnlyVar = "Nothing",
         SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
         FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },

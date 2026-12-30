@@ -4,7 +4,11 @@
 -- BbScriptOverrides row on Pyromania.
 -- 3.12: Tibbers's maximum health is Effect2, by rank. His record holds the health of rank 1, so the bonus is what the rank adds.
 -- 3.12 effects: the names are those the 3.12 file preloads; annie_r_cas at the point, Annie as its target, in the 3.12 replays (the variants of skins 2, 5 and 9 not seen).
+-- 3.11 to 3.13 replays: half a second before the first order to Tibbers.
 Patches = {
+  { Global = "SelfExecuteBuildingBlocks", Append = {
+    { Function = BBSetSlotSpellCooldownTimeVer2, Params = { Src = 0.5, SlotNumber = 3, SlotType = SpellSlots, SpellbookType = SPELLBOOK_CHAMPION, OwnerVar = "Owner", BroadcastEvent = false } },
+  } },
   { Global = "SelfExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "Pyromania" },
     Blocks = { { Function = BBIf, Params = { Src1Var = "Count", Value2 = 1, CompareOp = CO_LESS_THAN }, SubBlocks = { { Function = "Matched" } } } } },
   { Global = "SelfExecuteBuildingBlocks", Function = "BBSpawnPet", Where = { Skin = "AnnieTibbers" }, Count = 1,

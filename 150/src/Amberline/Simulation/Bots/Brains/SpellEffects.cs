@@ -94,6 +94,7 @@ public static class SpellEffects
         ["JudicatorReckoning"] = new(0, 0.46, 0, 0, 0, 0, 0), // Kayle
         ["KarmaQ"] = new(0, 0.25, 0, 0, 0, 0, 0), // Karma
         ["KarmaSolKimShield"] = new(0, 0, 0, 0, 0.13, 0, 0.11), // Karma
+        ["KarmaSoulShield"] = new(0, 0, 0, 0, 0.14, 0, 0.11), // OldKarma (1.0.0.132)
         ["KarmaSpiritBind"] = new(2.1, 0, 0, 0, 0, 0, 0), // Karma
         ["KarthusWallOfPain"] = new(0, 0.58, 0, 0, 0, 0, 0), // Karthus
         ["KennenShurikenStorm"] = new(1, 0, 0, 0, 0, 0, 0), // Kennen

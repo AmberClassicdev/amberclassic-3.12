@@ -202,7 +202,11 @@ public sealed partial class MovementSystem
     /// Advances all actors for one movement frame. Direct scenarios retain
     /// this explicit interval; production schedules hero and NPC frames apart.
     /// </summary>
-    public void Tick(double dt) => TickFrame(dt, null);
+    public void Tick(double dt)
+    {
+        RunLeads();
+        TickFrame(dt, null);
+    }
 
     // Production supplies time before spell work and accumulated movement frames.
     // Direct movement callers advance their cohort clocks through Tick instead.
@@ -825,12 +829,20 @@ public sealed partial class MovementSystem
     /// on purpose, so that the stock client draws the dash. Retail's server body of the move natives is not in any client, and nothing shows it
     /// doing the same. The frame rate the step is sized for is a Reconstruction (<see cref="DashDrawnFrameRate"/>).
     /// </summary>
-    internal Position2 OffClientAxis(Position2 origin, Position2 end, double speed)
+    /// <param name="lead">How far along the move the path sent to the client starts (<see cref="LeadForcedMove"/>), 0 for its origin.</param>
+    internal Position2 OffClientAxis(Position2 origin, Position2 end, double speed, double lead = 0.0)
     {
         const double ClientLatticeStep = 2.0;
         // The client's threshold under which a frame's movement component is zeroed.
         const double ZeroedComponent = 0.005;
-        var from = ClientAnchor(origin);
+        // The first point of the client's path to that end.
+        Position2 PathStart(Position2 to)
+        {
+            var (x, z) = (to.X - origin.X, to.Z - origin.Z);
+            var way = Math.Sqrt(x * x + z * z);
+            return lead > 0.0 && lead < way ? ClientAnchor(new Position2(origin.X + x / way * lead, origin.Z + z / way * lead)) : ClientAnchor(origin);
+        }
+        var from = PathStart(end);
         var to = ClientAnchor(end);
         var dx = to.X - from.X;
         var dz = to.Z - from.Z;
@@ -848,9 +860,19 @@ public sealed partial class MovementSystem
         foreach (var side in lean == 0.0 ? new[] { 1.0, -1.0 } : new[] { lean, -lean })
         {
             var candidate = ClientAnchor(crossIsX ? new Position2(from.X + side * offset, to.Z) : new Position2(to.X, from.Z + side * offset));
+            // The start of a path that begins ahead leans to the same side: one lattice step can bring both points back on the axis. The other
+            // side's rounding does not, so it goes first; failing it, one step more.
+            var longer = false;
+            if (lead > 0.0)
+            {
+                var start = PathStart(candidate);
+                longer = Math.Abs(crossIsX ? candidate.X - start.X : candidate.Z - start.Z) < needed;
+                if (longer) candidate = ClientAnchor(crossIsX ? new Position2(candidate.X + side * ClientLatticeStep, to.Z)
+                        : new Position2(to.X, candidate.Z + side * ClientLatticeStep));
+            }
             if (!_navigation.IsMovementWalkable(candidate)) continue;
             if (lean != 0.0) return candidate;
-            var clearance = _navigation.PointClearance(candidate, 200.0);
+            var clearance = _navigation.PointClearance(candidate, 200.0) - (longer ? 1000.0 : 0.0);
             if (clearance > room) (stepped, room) = (candidate, clearance);
         }
         return stepped ?? end;
@@ -1145,7 +1167,37 @@ public sealed partial class MovementSystem
         HeroFollowerRouteValidation(route, StaticBodyObstacles(entity, margin: 0.0), entity.Position,
             Math.Max(0.0, entity.Speed) * FixedTickSeconds).Clear;
 
-    private void AdvanceForcedMove(Entity entity, double dt)
+    // Moves announced since the last movement step whose first champion tick is still to run (LeadForcedMove).
+    private readonly List<(Entity Unit, ForcedMoveState Move)> _leads = [];
+
+    /// <summary>
+    /// Has the running move's first <see cref="HeroTickSeconds"/> run at the start of the next movement step, on top of the time passed. Riot's 3.11
+    /// to 3.13 replays: a champion's dash or knock starts one champion tick into its way in the packet that announces it (11 537 moves, 0.05 s in the
+    /// median) and lands that much sooner. The script that starts the move still finds the unit where it stood.
+    /// </summary>
+    internal void LeadForcedMove(Entity entity)
+    {
+        if (entity.ForcedMove is { Completed: false } move) _leads.Add((entity, move));
+    }
+
+    /// <summary>Raised after each lead: with the champion frame of the same step a unit could otherwise cross a body between two contact tests.</summary>
+    internal Action<Entity>? LeadRun { get; set; }
+
+    /// <summary>Runs the leads asked since the last step, before the champions' frames.</summary>
+    internal void RunLeads()
+    {
+        if (_leads.Count == 0) return;
+        var leads = _leads.ToArray();
+        _leads.Clear();
+        foreach (var (unit, move) in leads)
+        {
+            if (!unit.Alive || !ReferenceEquals(unit.ForcedMove, move)) continue;
+            AdvanceForcedMove(unit, HeroTickSeconds, lead: true);
+            LeadRun?.Invoke(unit);
+        }
+    }
+
+    private void AdvanceForcedMove(Entity entity, double dt, bool lead = false)
     {
         var move = entity.ForcedMove!;
         if (move.Completed) return;
@@ -1153,7 +1205,7 @@ public sealed partial class MovementSystem
         // the part of this simulation step after the move started, including catch-up.
         var elapsed = entity.UnitType == UnitType.Hero
             ? _heroMovementElapsed : _nonHeroMovementElapsed;
-        dt = Math.Min(dt, Math.Max(0.0, elapsed - move.StartedAt));
+        if (!lead) dt = Math.Min(dt, Math.Max(0.0, elapsed - move.StartedAt));
         if (dt <= 0.0) return;
         if (move.FollowNetId is uint targetId)
         {

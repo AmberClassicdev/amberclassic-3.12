@@ -30,11 +30,11 @@ public static class Authored150RunClipsGtoLChecks
     private static void SpeedTo(Match match, double speed)
     {
         if (Buff(match.Hero, "ProbeSpeed") is { } old) match.Runtime.Buffs.RemoveBuff(match.Hero, old.Slot);
-        match.Advance(0.1);
+        match.Advance(0.3);
         if (speed > 0)
         {
             match.Runtime.Buffs.AddBuff(match.Hero, "ProbeSpeed", BuffType.CombatEnhancer, 60.0, match.Hero.NetId, new BuffPayload { MoveSpeedPercent = speed / match.Hero.Speed - 1.0 });
-            match.Runtime.HeroStats.Refresh(match.Hero, push: false);
+            match.Runtime.HeroStats.SettleStats(match.Hero);
             TestAssert.Near(speed, match.Hero.Speed, 0.1, "the probe's speed");
         }
         match.Advance(0.6);

@@ -6,7 +6,7 @@ SelfExecuteBuildingBlocks = {
   { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "RCastTime" } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RCastTime", SrcVar = "RCastTime" } },
-  { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RHits", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RShare", SrcValue = 1 } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RMissile", SrcValue = 0 } },
   { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 3, DestVar = "Level" } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1 } },
@@ -17,6 +17,7 @@ SelfExecuteBuildingBlocks = {
   { Function = BBGetSpellEffect, Params = { DestVar = "Floor", Effect = 2 } },
   { Function = BBMath, Params = { Src1Var = "Floor", Src1Value = 0, Src2Value = 100, MathOp = MO_DIVIDE, DestVarTable = "CharVars", DestVar = "RFloor" } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RTurned", SrcValue = false } },
+  { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RLost", SrcValue = false } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "DravenRDoublecast", IsHiddenOnClient = true, BuffAddType = BUFF_RENEW_EXISTING, BuffType = BUFF_Aura, Duration = 40, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
   -- The axes start on the ground 250 ahead of him and are aimed at the point 350 ahead, wherever the player clicked: the 38 throws of Riot's
   -- 1.0.0.151 replays, without exception (the 151 notes do not change the spell; Draven is in no 150 replay).

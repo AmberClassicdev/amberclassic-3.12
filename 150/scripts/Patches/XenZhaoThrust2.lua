@@ -27,8 +27,9 @@ Patches = {
     { Function = BBSetSlotSpellCooldownTimeVer2, Params = { Src = 0, SrcVar = "OtherCooldown", SlotNumber = 3, SlotType = SpellSlots,
       SpellbookType = SPELLBOOK_CHAMPION, OwnerVar = "Owner", BroadcastEvent = false } },
   } },
-  { Global = "TargetExecuteBuildingBlocks", Append = {
+  { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "xenZiou_ChainAttack_02.troy" }, Count = 1, Blocks = {
     { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "Skin312" } },
-    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "xenziou_wind_chainattack01.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Target", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = "Matched", Set = { EffectName = "xenziou_wind_chainattack01.troy" } } } },
+    { Function = BBElse, Params = {}, SubBlocks = { { Function = "Matched" } } },
   } },
 }

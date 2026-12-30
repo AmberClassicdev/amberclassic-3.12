@@ -60,7 +60,7 @@ public static class BbB909Checks
             // after the hit, then one every 1.037 s).
             TestAssert.True(raise.At - hitAt >= i + 1.0 - 1e-6 && raise.At - hitAt <= i + 1.3, $"raise {i + 1} comes on his first pass {i + 1} s after the hit: " + text);
             TestAssert.Near(raise.At - hitAt, raise.Running, 2 * Step + 1e-4, $"raise {i + 1} tells the client the timer has run since the hit: " + text);
-            TestAssert.Near(4.0 + margin, raise.Duration + raise.Running, 1e-3, $"raise {i + 1} keeps the ring's 4 s total: " + text);
+            TestAssert.Near(3.0 + margin, raise.Duration + raise.Running, 1e-3, $"raise {i + 1} keeps the ring's 3 s total: " + text);
         }
     }
 

@@ -97,7 +97,7 @@ public static class BbMoveChecks
         TestAssert.True(Set(sized, "Success") && Set(sized, "Ended"), "the trip-sized buff was still there when the move landed");
 
         foe.Facing = new Position2(1.0, 0.0);
-        var brief = Activate(match, foe, match.Hero, Script([Point("Dest", 500), Move("Dest", 1000, 0)]), 0.1);
+        var brief = Activate(match, foe, match.Hero, Script([Point("Dest", 500), Move("Dest", 800, 0)]), 0.1);
         TestAssert.Near(0.1, brief.State.ExpiresAt, 1e-9, "the shorter buff keeps the life the script gave it");
         match.Advance(0.4);     // it goes on the match's 0.26 s pass
         TestAssert.True(foe.ForcedMove is { Completed: false }, "the move is still under way");
@@ -116,9 +116,8 @@ public static class BbMoveChecks
         var origin = foe.Position;
         Activate(match, foe, match.Hero, Script([Point("Dest", 400), Move("Dest", 1500, 0, ideal: 120)], hooks: false));
         TestAssert.Near(400.0, BbSpellHostDistance(foe.ForcedMove!.Destination, origin), 4.0, "IdealDistance does not shorten the way");
-        // 1.0.0.150 (20 December 2026, Riot's replays): a flat move longer than its ideal distance is sent at speed x (2 - ideal / travel)
-        // (BbNativeHandlers.IdealSpeed); the fixed time stays for arcs and moves not longer than their ideal.
-        TestAssert.Near(1500.0 * (2.0 - 120.0 / 400.0), foe.ForcedMove!.Speed, 1.0, "the speed is 1500 x (2 - 120 / 400)");
+        // 3.11 to 3.13 replays: every move lasts ideal / speed (BbNativeHandlers.IdealSpeed).
+        TestAssert.Near(1500.0 * 400.0 / 120.0, foe.ForcedMove!.Speed, 1.0, "the speed is 1500 x 400 / 120");
         match.Advance(0.5);
         foe.Position = origin;
         Activate(match, foe, match.Hero, Script([Point("Dest", 400), Move("Dest", 1500, 0, back: 100)], hooks: false));

@@ -88,6 +88,40 @@ public static partial class ChampionLiveRegressionChecks
         Drops150(match, elise, Effect150("LuluW", 3, 1) + 0.3);
         TestAssert.False(HasBuff150(elise, "LuluWTwo"), "the polymorph ends");
         TestAssert.True(elise.ScriptCharacterData is { } back && back.Id == spider!.Id, "and she is a spider again");
+        TestAssert.Equal(spiderQ, elise.ActiveSpellNames[0], "with the spider's spells");
+    }
+
+    [Check("scripting.authored150-lulu-w-leaves-shyvana-her-dragon")]
+    public static void LuluWOnDragonShyvana()
+    {
+        // The first push of each champion's scripts had id 1: Whimsy's end took Shyvana's dragon off (a human with the dragon's spells), and the
+        // second of the two pushes never reached a client, whose view keys a layer by unit and id.
+        foreach (var whimsyFirst in new[] { false, true })
+        {
+            using var match = new Match("Lulu", Team.Order, enemyChampion: "Shyvana");
+            var lulu = match.Hero(0);
+            var shyvana = match.Hero(1);
+            shyvana.Position = new Position2(lulu.Position.X + 400.0, lulu.Position.Z);
+            match.Runtime.Tick(0.5);
+            shyvana.Mana = 100.0;
+            var ahead = new Position2(shyvana.Position.X + 300.0, shyvana.Position.Z);
+            void Dragon() => TestAssert.True(Cast150(match, shyvana, 3, ahead), "Dragon's Descent");
+            void Whimsy() => TestAssert.True(Cast150(match, lulu, 1, shyvana.Position, shyvana), "Whimsy on Shyvana");
+            if (whimsyFirst) { Whimsy(); match.Runtime.Tick(0.1); Dragon(); }
+            else { Dragon(); match.Runtime.Tick(0.6); Whimsy(); }
+            var both = false;
+            for (var i = 0; i < 45 && !both; i++) { match.Runtime.Tick(1.0 / 30.0); both = shyvana.CharacterLayers.Count() == 2; }
+            TestAssert.True(both, "the dragon and the critter");
+            TestAssert.Equal(2, shyvana.CharacterLayers.Select(layer => layer.Id).Distinct().Count(), "each with its own id");
+            for (var i = 0; i < 90 && HasBuff150(shyvana, "LuluWTwo"); i++) match.Runtime.Tick(1.0 / 30.0);
+            TestAssert.False(HasBuff150(shyvana, "LuluWTwo"), "the polymorph ends");
+            TestAssert.True(HasBuff150(shyvana, "ShyvanaTransform"), "Dragon's Descent still runs");
+            TestAssert.Equal("ShyvanaDragon", shyvana.ScriptCharacterData?.SkinName ?? "", "and she looks it");
+            shyvana.Mana = 1.0;
+            for (var i = 0; i < 60 && HasBuff150(shyvana, "ShyvanaTransform"); i++) match.Runtime.Tick(1.0 / 30.0);
+            TestAssert.True(shyvana.ScriptCharacterData is null, "human again when it ends");
+            TestAssert.Equal("ShyvanaDoubleAttack", shyvana.ActiveSpellNames[0], "with her own spells");
+        }
     }
 
     [Check("scripting.authored150-lulu-q-two-lances-hit-once-and-slow")]
@@ -136,6 +170,7 @@ public static partial class ChampionLiveRegressionChecks
         var power = lulu.AbilityPower;
         TestAssert.True(Cast150(match, lulu, 1, lulu.Position, lulu), "Whimsy on Lulu");
         match.Runtime.Tick(0.1);
+        match.Runtime.HeroStats.SettleStats(lulu); // Her next update.
         TestAssert.True(HasBuff150(lulu, "LuluWBuff"), "hasted");
         TestAssert.Near(power + Effect150("LuluW", 2, 1), lulu.AbilityPower, 0.5, "with Effect2 ability power");
     }

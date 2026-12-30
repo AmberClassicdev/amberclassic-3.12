@@ -33,7 +33,7 @@ public static class TeamComposition
         ["Darius"] = "T", ["Diana"] = "Mj", ["DrMundo"] = "TJ", ["Draven"] = "A", ["Elise"] = "Jt", ["Evelynn"] = "Jm", ["Ezreal"] = "Am",
         ["FiddleSticks"] = "Jsm", ["Fiora"] = "T", ["Fizz"] = "M", ["Galio"] = "Tm", ["Gangplank"] = "T", ["Garen"] = "T",
         ["Gragas"] = "MJt", ["Graves"] = "A", ["Hecarim"] = "Jt", ["Heimerdinger"] = "Mt", ["Irelia"] = "Tj", ["Janna"] = "S",
-        ["JarvanIV"] = "Jt", ["Jax"] = "TJ", ["Jayce"] = "Tm", ["Karma"] = "Sm", ["Karthus"] = "M", ["Kassadin"] = "M", ["Katarina"] = "M",
+        ["JarvanIV"] = "Jt", ["Jax"] = "TJ", ["Jayce"] = "Tm", ["Karma"] = "Sm", ["OldKarma"] = "Sm", ["Karthus"] = "M", ["Kassadin"] = "M", ["Katarina"] = "M",
         ["Kayle"] = "Tms", ["Kennen"] = "Tm", ["Khazix"] = "Jmt", ["KogMaw"] = "Am", ["Leblanc"] = "M", ["LeeSin"] = "Jt", ["Leona"] = "S",
         ["Lulu"] = "Sm", ["Lux"] = "Ms", ["Malphite"] = "TJ", ["Malzahar"] = "M", ["Maokai"] = "JT", ["MasterYi"] = "J",
         ["MissFortune"] = "A", ["MonkeyKing"] = "TJ", ["Mordekaiser"] = "Tm", ["Morgana"] = "Ms", ["Nasus"] = "Tj", ["Nautilus"] = "JSt",

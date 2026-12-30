@@ -64,9 +64,10 @@ public static partial class ChampionLiveRegressionChecks
                             if (hash != returnHash && !(hash == outHash && view == 0)) continue;
                             var fields = Decode(packet);
                             var name = $"{ground}: view {view}, {(hash == returnHash ? returning : outgoing)} {MissileNetId(packet):X8}";
+                            // 3.11 and 3.12 replays: a line cast from a raised point leaves at twice its height (BbLineMissile, 100 to 200 for his returns).
                             foreach (var field in new[] { "position", "start_point", "end_point" })
-                                TestAssert.True(Math.Abs(Above(fields.GetProperty(field)) - 100.0) < 0.01,
-                                    $"{name}: its {field} is 100 above the terrain (got {Above(fields.GetProperty(field)):0.##})");
+                                TestAssert.True(Math.Abs(Above(fields.GetProperty(field)) - (hash == returnHash && field != "end_point" ? 200.0 : 100.0)) < 0.01,
+                                    $"{name}: its {field} is {(hash == returnHash && field != "end_point" ? 200 : 100)} above the terrain (got {Above(fields.GetProperty(field)):0.##})");
                             TestAssert.True(Math.Abs(Above(fields.GetProperty("unit_position"))) < 0.01,
                                 $"{name}: the unit position is Talon's own, on the ground (got {Above(fields.GetProperty("unit_position")):0.##})");
                             if (hash == returnHash)

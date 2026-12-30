@@ -26,8 +26,9 @@ TargetExecuteBuildingBlocks = {
     } },
   } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "There" } },
-  { Function = BBOffsetPosition312, Params = { PosVar = "There", FromVar = "LucianRFrom", FromVarTable = "CharVars", ToVar = "LucianRTo",
-      ToVarTable = "CharVars", Along = -100, Side = 0, ResultVar = "Spark" } },
+  -- Riot: the spark is on the shot's own line and 100 below it (Lucian_R_tar, 220 of 225 in the 3.11 and 3.12 replays).
+  { Function = BBOffsetPosition312, Params = { PosVar = "MissilePosition", FromVar = "LucianRFrom", FromVarTable = "CharVars", ToVar = "LucianRTo",
+      ToVarTable = "CharVars", Along = -100, Side = 0, Raise = -100, ResultVar = "Spark" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_R_tar.troy", BindObjectVar = "Nothing", PosVar = "Spark",
       TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,

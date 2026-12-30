@@ -287,7 +287,7 @@ public static class HostUninstall
     private static async Task<IReadOnlyList<ShownRule>?> ReadRulesAsync(HostNetwork network, CancellationToken cancel)
     {
         try { return await network.ReadFirewall(cancel); }
-        catch (InvalidOperationException) { return null; } // netsh did not start: the rules are unreadable
+        catch (InvalidOperationException) { return null; } // the rules are unreadable
     }
 
     /// <summary>The desktop's Amberline icon, when it starts a program in this install (an icon of another Amberline stays).</summary>

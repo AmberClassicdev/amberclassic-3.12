@@ -140,7 +140,9 @@ internal sealed class BbCircleMissile : ISharedSpellProjectile
         _launchAngle = Math.Atan2(radial.Z, radial.X);
         // 1.0.0.150: the orbit travels in the packet's direction field (OrbitOnWire), the velocity is 0.
         system.Effects.SendMissile(Caster, _castInfo, start, OrbitOnWire, default, start,
-            ChampionSpellSupport.Ground(system, _center), ChampionSpellSupport.Ground(system, Caster.Position), needsCastAnnouncement: true);
+            ChampionSpellSupport.Ground(system, _center), ChampionSpellSupport.Ground(system, Caster.Position),
+            // 3.11 and 3.12 replays: Fox-Fire (828 of 891) and Pale Cascade's orbs (63 of 66) have it 100 above the start.
+            casterPosition: ChampionSpellSupport.Raised(start, _centerUnit is null ? 0.0 : BbLineMissile.LaunchHeightWithoutJoint), needsCastAnnouncement: true);
     }
 
     /// <summary>

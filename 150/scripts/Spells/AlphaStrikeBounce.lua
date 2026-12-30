@@ -12,6 +12,8 @@ TargetExecuteBuildingBlocks = {
     { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
         SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
     { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "From" } },
+    -- Riot: each leap leaves 100 above the unit it starts from (306 of 306 in the 3.11 and 3.12 replays).
+    { Function = BBOffsetPosition312, Params = { PosVar = "From", FromVar = "From", ToVar = "From", Along = 0, Side = 0, Raise = 100, ResultVar = "From" } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "BounceRadius", SpellName = "AlphaStrikeBounce" } },
     { Function = BBForNClosestVisibleUnitsInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Target", Range = 0,
         RangeVar = "Reach", Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit",

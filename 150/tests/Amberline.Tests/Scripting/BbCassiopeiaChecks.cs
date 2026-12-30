@@ -110,9 +110,9 @@ public static class BbCassiopeiaChecks
         TestAssert.Equal(NoxiousPerTick, Numbers(poison.Param("SrcValueByLevel")!), "Noxious Blast's poison per tick by rank (SelfExecute)");
         var haste = Blocks(Script("CassiopeiaNoxiousBlast"), "OnBuffDeactivate").First(item => item.Text("DestVar") == "MoveSpeedMod");
         TestAssert.Equal(NoxiousHaste, Numbers(haste.Param("SrcValueByLevel")!), "Noxious Blast's haste by rank (OnBuffDeactivate, Cassiopeia's MoveSpeedMod)");
-        // Batch 352: the poison's add carries the wiki's three seconds (BbScriptOverrides; the shipped literal is 3.25).
+        // 3.12: the shipped literal, as the replays send it (161 poisons of 161).
         var poisonAdd = Blocks(Script("CassiopeiaNoxiousBlast"), "OnBuffDeactivate").First(item => item.Text("BuffName") == "CassiopeiaNoxiousBlastPoison");
-        TestAssert.Equal(3.0, poisonAdd.Number("Duration")!.Value, "Noxious Blast's poison lasts three seconds (the shipped 3.25 overridden)");
+        TestAssert.Equal(3.25, poisonAdd.Number("Duration")!.Value, "Noxious Blast's poison lasts 3.25 seconds (the shipped literal, 3.12 replays)");
         var dart = Blocks(Script("CassiopeiaMiasma"), "SpellOnMissileEnd").First(item => item.Text("DestVar") == "DamagePerTick");
         TestAssert.Equal(MiasmaPerTick, Numbers(dart.Param("SrcValueByLevel")!), "Miasma's damage per second by rank (SpellOnMissileEnd)");
         var slow = Blocks(Script("CassiopeiaMiasma"), "SpellOnMissileEnd").First(item => item.Text("DestVar") == "MoveSpeedMod");
@@ -206,10 +206,8 @@ public static class BbCassiopeiaChecks
                         $"rank {rank}: {NoxiousHaste[rank - 1] * 100}% movement speed (the blast's MoveSpeedMod by rank)");
                 }
             }
-            // The poison ticks at once and then each second (ExecuteImmediately). Batch 352 (owner, 26 October 2026, "wiki value per spell"):
-            // the script's 3.25 seconds gave a fourth tick at three seconds; the tooltip's three seconds, the per-tick table (a third of
-            // 75/115/155/195/235) and the wiki's 90% ratio (three ticks of 0.3) are three, and BbScriptOverrides loads 3.0 into the add.
-            TestAssert.Equal(3, ticks.Count, $"rank {rank}: three poison ticks (the tooltip's three seconds, ticking at once and each second)");
+            // The poison lasts 3.25 seconds and ticks three times, as in the 3.11 and 3.12 replays (0.26, 1.30 and 2.34 s after its add).
+            TestAssert.Equal(3, ticks.Count, $"rank {rank}: three poison ticks");
             foreach (var tick in ticks)
                 TestAssert.Near(Mitigated(NoxiousPerTick[rank - 1], 30.0), tick, 0.5,
                     $"rank {rank}: each tick is {NoxiousPerTick[rank - 1]} magic against 30 magic resist");

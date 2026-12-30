@@ -100,7 +100,7 @@ public static class TwitchReworkChecks
         TestAssert.True(first.Count >= 1 && second.Count >= 1, $"both units are hit ({first.Count}, {second.Count})");
         TestAssert.Near(0.8 * first[0].Raw, second[0].Raw, 0.5, $"the second unit takes 20% less (foe {string.Join(",", first)}; behind {string.Join(",", second)})");
 
-        match.Advance(7.0 - 1.5 + 0.3);
+        match.Advance(7.0 - 1.5 + 0.6);
         TestAssert.True(Buff(match.Hero, "FullAutomatic") is null, "over after 7 s");
         TestAssert.Near(range, match.Hero.AttackRange, 1.0, "the range is back");
     }

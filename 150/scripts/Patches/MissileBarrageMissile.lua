@@ -2,5 +2,5 @@
 -- sent corki_MissleBarrage_std_tar.troy unbound at the hit point, with no target unit (230 of 230 in the 150/151 replays).
 Patches = {
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "corki_MissleBarrage_std_tar.troy" },
-    Set = { BindObjectVar = "Nothing", TargetObjectVar = "Nothing" }, Remove = { "BoneName" }, Count = 3 },
+    Set = { PosVar = "MissilePosition", BindObjectVar = "Nothing", TargetObjectVar = "Nothing" }, Remove = { "BoneName" }, Count = 3 },
 }

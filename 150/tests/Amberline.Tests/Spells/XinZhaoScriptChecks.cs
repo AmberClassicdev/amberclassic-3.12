@@ -230,9 +230,9 @@ public static partial class ChampionLiveRegressionChecks
             var drops = XinFight(match, enemy, 7.0);
             TestAssert.True(drops.Count >= 4, $"{team}: four hits in seven seconds: {drops.Count}");
             // 1.0.0.150, rank 1: 15 + 120% of total attack damage physical (1.0.0.143), the first three hits; the fourth is the plain swing. Each
-            // swing challenges the foe as it lands (armor -15%), before its damage.
+            // swing challenges the foe as it lands (armor -15%), which counts from the foe's next update.
             for (var hit = 0; hit < 3; hit++)
-                TestAssert.Near(XinMitigated(15.0 + 1.2 * attackDamage, armor * 0.85), drops[hit].Damage, 0.5, $"{team}: hit {hit + 1} is the combo");
+                TestAssert.Near(XinMitigated(15.0 + 1.2 * attackDamage, hit == 0 ? armor : armor * 0.85), drops[hit].Damage, 0.5, $"{team}: hit {hit + 1} is the combo");
             TestAssert.Near(XinMitigated(attackDamage, armor * 0.85), drops[3].Damage, 0.5, $"{team}: the fourth hit is a plain swing");
             TestAssert.False(xin.SpellSeals.IsSealed(false, 0), $"{team}: Q is open again");
             TestAssert.True(xin.SpellCooldowns[0] is > 3.0 and <= 10.0, $"{team}: the cooldown (9 s at rank one in 1.0.0.150) began when the third hit ended the combo: {xin.SpellCooldowns[0]}");
@@ -259,9 +259,9 @@ public static partial class ChampionLiveRegressionChecks
         var drops = XinFight(match, enemy, 5.0);
         TestAssert.True(drops.Count >= 3, $"three hits: {drops.Count}");
         // XenZhaoThrust: HitResult == HIT_Critical -> 15 + 2 x attack damage (the swing's roll reaches the spell that replaced the swing), plus the
-        // 1.0.0.143 20% of attack damage, which the crit does not double (1.0.0.148). The first hit challenges the foe (armor -15%, before the damage).
+        // 1.0.0.143 20% of attack damage, which the crit does not double (1.0.0.148). The first hit challenges the foe: his armor is 15% lower from his next update.
         for (var hit = 0; hit < 3; hit++)
-            TestAssert.Near(XinMitigated(15.0 + 2.2 * attackDamage, armor * 0.85), drops[hit].Damage, 0.6, $"hit {hit + 1} of the combo is a critical hit");
+            TestAssert.Near(XinMitigated(15.0 + 2.2 * attackDamage, hit == 0 ? armor : armor * 0.85), drops[hit].Damage, 0.6, $"hit {hit + 1} of the combo is a critical hit");
     }
 
     [Check("scripting.bb-xinzhao-three-talon-strike-third-hit-knocks-the-target-up-for-half-a-second")]

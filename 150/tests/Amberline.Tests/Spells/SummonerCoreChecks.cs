@@ -450,6 +450,8 @@ public static class SummonerCoreChecks
         TestAssert.True(caster.Buffs.Any(buff => buff.Name == "SummonerBoost"),
             "Cleanse must add the three-second duration window");
 
+        // The internal buff every champion carries cuts the controls by the tenacity (3.12); this bare runtime has no champion script to add it.
+        BbM3.ScriptBuff(runtime, caster, "APBonusDamageToTowers", 25000.0);
         var reduced = runtime.Buffs.AddBuff(caster, "HostileSlow", BuffType.Slow,
             10.0, enemy.NetId);
         TestAssert.True(reduced is not null, "hostile slow must be accepted in the window");

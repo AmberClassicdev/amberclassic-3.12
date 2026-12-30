@@ -59,6 +59,27 @@ internal static partial class PlayerInstallWindow
         }
     }
 
+    /// <summary>
+    /// Downloads the added champion's files (<see cref="AddedChampionPack"/>) in the same window; true when they are in the game folder afterwards. After a
+    /// failure or a Cancel a dialog says what the player goes without and offers another try; the start goes on when it is closed.
+    /// </summary>
+    internal static bool FetchAddedChampion(string game)
+    {
+        var profile = PlayerProfile.Current();
+        var work = Path.Combine(profile.PlayerFolder, "champion-packs");
+        while (true)
+        {
+            var why = "";
+            void Log(string text) => PlayerInstall.Log(profile, why = text);
+            if (Download("Champion", "Downloading Karma (S2)…", "Champion download", "Stops the download; the next start asks again.",
+                    (report, stop) => AddedChampionPack.EnsureAsync(game, work, report, stop, Log), exception => Log("champion pack: " + exception.Message)) &&
+                AddedChampionPack.Downloaded(game)) return true;
+            if (!AskTryAgain(new("Champion", "Karma (S2) was not downloaded.",
+                    "You can play, but nobody can pick her in your games until this PC has her files. Close this window to play; the next start asks again.",
+                    why, null))) return false;
+        }
+    }
+
     /// <summary>A small window with a bar and Cancel, on its own Windows thread, while <paramref name="work"/> runs; its result.</summary>
     private static bool Download(string title, string text, string name, string cancelHint, Func<IProgress<InstallProgress>, CancellationToken, Task<bool>> work,
         Action<Exception> failed)

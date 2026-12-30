@@ -1,3 +1,4 @@
+-- 3.12: the burst stands on the spike's own line, 100 above the ground, not on the unit (Khazix_W_detonate, 118 of 118 in the 3.11 and 3.12 replays).
 -- NOT RETAIL. Void Spike's spikes when an evolved cast spends Unseen Threat, 1.0.0.150 (ExtraSpell3; KhazixW.lua fires three of them). The
 -- explosion of KhazixWMissile.lua with khazix_w_detonate_enhanced.troy, and each unit struck also takes Unseen Threat's damage and slow
 -- (KhazixPassive.lua's numbers) with khazix_p_tar.troy: the effects and the slow this spell's 150 file preloads.
@@ -16,7 +17,7 @@ TargetExecuteBuildingBlocks = {
   {Function = BBMath, Params = {Src1Var = "BonusAD", Src2Var = "ADRatio", Src1Value = 0, Src2Value = 0, DestVar = "Damage", MathOp = MO_MULTIPLY}},
   {Function = BBMath, Params = {Src1Var = "Damage", Src2Var = "BaseDamage", Src1Value = 0, Src2Value = 0, DestVar = "Damage", MathOp = MO_ADD}},
   {Function = BBGetUnitPosition, Params = {UnitVar = "Target", PositionVar = "BlastPos"}},
-  {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "BlastPos", EffectName = "khazix_w_detonate_enhanced.troy", Flags = 0,
+  {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "MissilePosition", EffectName = "khazix_w_detonate_enhanced.troy", Flags = 0,
     EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
     FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
   {Function = BBForEachUnitInTargetArea, Params = {AttackerVar = "Owner", CenterVar = "BlastPos", Range = 0, RangeVar = "Radius",

@@ -44,6 +44,7 @@ public static class BbW27bChecks
         TestAssert.Equal((byte)75, bytes[14], "blue is the first colour byte");
         TestAssert.Equal(0.3f, BinaryPrimitives.ReadSingleLittleEndian(bytes[18..]), "max weight");
         TestAssert.Equal(0, remap.EntityReferences.Count, "the tint names no unit");
+        TestAssert.Equal(14, SpellPackets.ColorRemapFx(false, 1.0f, 200, 0, 0).Plaintext.Length, "a fade-out ends after the team (3.11 to 3.13 replays)");
 
         // ChangeCharacterVoice: reset byte at +5, the 64-byte suffix at +6.
         var voice = SpellPackets.ChangeCharacterVoice(0x40000001, "Ult").Plaintext.Span;

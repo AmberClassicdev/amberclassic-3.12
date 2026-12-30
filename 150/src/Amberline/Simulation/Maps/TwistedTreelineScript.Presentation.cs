@@ -31,17 +31,16 @@ namespace Amberline.Simulation.Maps;
 /// <para>
 /// Checked against Riot's own traffic (20 December 2026): the three 1.0.0.151 Twisted Treeline spectator replays (LoLReplay, archive.org
 /// lrpkts_420.7z; the 151 notes change the altars' unlock to 3:00 and their kill gold, nothing else of theirs). From them: every altar effect
-/// and buff goes under the package [Character]TT_Buffplat_L00, the right altar's too; the effects carry flag 0x20 and a fixed orientation per
+/// and buff goes under the package [Character]TT_Buffplat_L00, the right altar's too; the chains carry a fixed orientation per
 /// altar (<see cref="Orientation"/>); each altar is turned by FaceDirection (<see cref="Facing"/>); the meter is CapturePointEvent mode 2
 /// (the smoothed resource flex) with index 0; the altar holds TreelineLanternPostLockNeutral from its spawn and the capturing team's
 /// TreelineLanternPostLockOrder/Chaos from a capture; the lantern (treelinebuffN) shows the owner (5 neutral, 9 Order, 1 Chaos) from the
 /// opening and steps one toward the capturing team per third of a capture of an owned altar; a champion capturing holds
 /// TreelineLanternCap, its beam is bound to it at BUFFBONE_GLB_GROUND_LOC and aimed at the altar, the capture sound is bound to the altar and
-/// aimed at it; a capture stops the altar's animation and pays the capturing champion 80 gold (UnitAddGold from no unit). The 0.26 s and
-/// 3.1 s delays are the replays'. Left out: the 0.5 s buff whose name hash (0x0c4bf8ac) no 1.0.0.150 file has, the two perception bubbles
-/// put on the capturer (radius 400 and 50, 20 s, to the altar's holder; added and removed with that same 0.5 s buff, so they go with it:
-/// no 150 source says standing on an altar reveals), tt_lockcomplete_neutral_l/r.troy (absent from the 150
-/// client), the altars' height (Riot -128.8, ours the floor's) and the AltarLocked icon Riot shows for 0.13 s before AltarInitial.
+/// aimed at it; a capture stops the altar's animation and pays 80 gold (UnitAddGold from no unit; to the whole team in 3.10). The 0.26 s and
+/// 3.1 s delays are the replays'. 3.12: the 0.5 s buff on a
+/// champion standing on an enemy altar is TreelineLanternReveal, with its two bubbles (<see cref="Reveal"/>). Left out: tt_lockcomplete_neutral_l/r.troy (absent from the 150
+/// client) and the AltarLocked icon Riot shows for 0.13 s before AltarInitial.
 /// </para>
 /// </summary>
 public sealed partial class TwistedTreelineScript
@@ -51,8 +50,19 @@ public sealed partial class TwistedTreelineScript
     private const string LockBuff = "TreelineLanternLock";
     private const string NeutralPostLockBuff = "TreelineLanternPostLockNeutral";
     private const string CaptureBuff = "TreelineLanternCap";
+    private const string CaptureDamageBuff = "TreelineLanternCapDamage";
+    private const string InterruptBuff = "TreelineLanternCapInterrupt";
+    private const string RevealBuff = "TreelineLanternReveal";
+    private const double RevealSeconds = 0.5;
     private const double CaptureGold = 80.0;
     private const ushort EffectFlags = 0x20;
+    private const ushort TurnedEffectFlags = 0x30;
+
+    /// <summary>
+    /// The height of both altars and of every effect on them in the 3.11 replays (three games, 48 effect names) and in the 1.0.0.151 ones, some
+    /// 91 under the navigation grid's floor there. Taking the floor's put the chains, the lantern and the captures' flashes that much too high.
+    /// </summary>
+    public const double AltarHeight = -128.8;
 
     /// <summary>[Character]TT_Buffplat_L00: the package of every altar effect in Riot's replays, the right altar's included.</summary>
     private static readonly uint AltarPackage = Patch150Wire.CharacterPackageHash("TT_Buffplat_L", 0);
@@ -99,16 +109,21 @@ public sealed partial class TwistedTreelineScript
         }
         if (name is null) return;
         var id = WithAltarPackage(effects, () => effects.CreateEffect(name, altar.Position, target: altar.Position, targetNetId: unit.NetId,
-            direction: Orientation(altar), ownerPosition: altar.Position, persistent: persistent, flags: EffectFlags));
+            direction: Turned(name) ? Orientation(altar) : default, ownerPosition: altar.Position, persistent: persistent,
+            flags: Turned(name) ? TurnedEffectFlags : EffectFlags), altar);
         if (persistent) slot = id;
     }
 
-    private static uint WithAltarPackage(ISpellEffectSink effects, Func<uint> create)
+    /// <summary>3.11 replays (three Twisted Treeline games): the chains alone carry the altar's orientation, with flag 0x10; the others none.</summary>
+    private static bool Turned(string effect) => effect.StartsWith("tt_lock", StringComparison.Ordinal) || effect.StartsWith("tt_unlock", StringComparison.Ordinal);
+
+    private static uint WithAltarPackage(ISpellEffectSink effects, Func<uint> create, AltarState altar)
     {
         var before = effects.EffectPackage;
         effects.EffectPackage = AltarPackage;
+        effects.EffectPointHeight = (altar.Position, AltarHeight);
         try { return create(); }
-        finally { effects.EffectPackage = before; }
+        finally { effects.EffectPackage = before; effects.EffectPointHeight = null; }
     }
 
     /// <summary>
@@ -117,14 +132,17 @@ public sealed partial class TwistedTreelineScript
     /// altars, type Aura, one stack, replacing an existing one. A plain shipped-buff add has no script run behind it and went out under
     /// [Shared].
     /// </summary>
-    private BuffState? AddAltarBuff(Entity holder, string name, double duration, Entity? caster = null, bool hidden = false)
+    private BuffState? AddAltarBuff(Entity holder, string name, double duration, Entity? caster = null, bool hidden = false,
+        BuffType type = BuffType.Aura, bool renew = false)
     {
         if (_unitScripts.Buffs is not { } buffs) return null;
         buffs.WirePackageOverride150 = AltarPackage;
         try
         {
-            return buffs.Add(new BbBuffRequest(holder, caster ?? holder, name, (int)Amberline.Scripting.BuildingBlocks.Runtime.BbBuffAddType.BUFF_REPLACE_EXISTING,
-                (int)BuffType.Aura, 1, duration, 0.0, false, new Amberline.Scripting.BuildingBlocks.Runtime.BbTable(), HiddenOnClient: hidden));
+            return buffs.Add(new BbBuffRequest(holder, caster ?? holder, name,
+                (int)(renew ? Amberline.Scripting.BuildingBlocks.Runtime.BbBuffAddType.BUFF_RENEW_EXISTING
+                    : Amberline.Scripting.BuildingBlocks.Runtime.BbBuffAddType.BUFF_REPLACE_EXISTING),
+                (int)type, 1, duration, 0.0, false, new Amberline.Scripting.BuildingBlocks.Runtime.BbTable(), HiddenOnClient: hidden));
         }
         finally { buffs.WirePackageOverride150 = 0; }
     }
@@ -209,7 +227,13 @@ public sealed partial class TwistedTreelineScript
                 if (capturers.Any(capturer => capturer.NetId == hero)) continue;
                 effects.KillEffect(beam);
                 altar.Beams.Remove(hero);
-                if (_world.Get(hero) is { } gone) _unitScripts.Buffs?.Remove(gone, CaptureBuff, null);
+                if (_world.Get(hero) is not { } gone) continue;
+                _unitScripts.Buffs?.Remove(gone, CaptureBuff, null);
+                // V1.0.0.153: "Capture interruptions will be denoted by a shiny particle." 3.10 replays: this one, a preload of the 3.12 client's
+                // TreelineLanternCap, on the champion at every end of its beam, a finished capture included (359 of 364).
+                if (gone.Alive)
+                    WithAltarPackage(effects, () => effects.CreateEffect("ezreal_essenceflux_tar.troy", gone.Position, target: gone.Position,
+                        targetNetId: gone.NetId, bindNetId: gone.NetId, ownerPosition: gone.Position, flags: EffectFlags), altar);
             }
             foreach (var hero in capturers)
             {
@@ -217,7 +241,7 @@ public sealed partial class TwistedTreelineScript
                 // Riot: aimed at the altar, bound to the champion at its ground bone.
                 altar.Beams[hero.NetId] = WithAltarPackage(effects, () => effects.CreateEffect($"tt_capturebeam_{Colour(hero.Team)}.troy",
                     hero.Position, target: altar.Position, targetNetId: unit.NetId, bindNetId: hero.NetId, ownerPosition: altar.Position,
-                    boneName: "BUFFBONE_GLB_GROUND_LOC", persistent: true, flags: EffectFlags));
+                    boneName: "BUFFBONE_GLB_GROUND_LOC", persistent: true, flags: EffectFlags), altar);
                 // Riot: hidden (the buff has no icon in the 1.0.0.150 client), cast by the altar. Shown, it put an empty icon in the
                 // capturing champion's buff bar (owner, 0.1.20, 20 December 2026).
                 AddAltarBuff(hero, CaptureBuff, Permanent, caster: unit, hidden: true);
@@ -233,13 +257,12 @@ public sealed partial class TwistedTreelineScript
                     var hero = capturers[0];
                     altar.CaptureSoundFx = WithAltarPackage(effects, () => effects.CreateEffect(
                         $"tt_capture_sound_{(ReferenceEquals(altar, Altars[0]) ? "left" : "right")}.troy", altar.Position, target: hero.Position,
-                        targetNetId: hero.NetId, bindNetId: unit.NetId, ownerPosition: hero.Position, persistent: true, flags: 0x120));
+                        targetNetId: hero.NetId, bindNetId: unit.NetId, ownerPosition: hero.Position, persistent: true, flags: 0x120), altar);
                 }
             }
             if (altar.Opened) ShowLantern(altar, LanternOf(altar), renew: false);
         }
-        var toward = altar.Capturing == Team.Order ? 1.0 : altar.Capturing == Team.Chaos ? -1.0 : 0.0;
-        var mana = unit.MaxMana * (2.0 + toward * Math.Clamp(altar.Progress, 0.0, 1.0)) / 3.0;
+        var mana = unit.MaxMana * (2.0 + Math.Clamp(altar.Meter, -1.0, 1.0)) / 3.0;
         unit.Mana = mana;
         // Every server step the meter moves (30 a second), and nothing while it holds (contested, locked, at rest). The 1.0.0.150 client draws
         // the flex from the unit's mana as it last arrived, with no smoothing of its own (the mode 1 flex value, vtable 0xaf7854, GetValue
@@ -247,6 +270,8 @@ public sealed partial class TwistedTreelineScript
         // 4.17), so the meter is as smooth as its updates. Sent only past a sixtieth of the third (6 a second over an 8 s capture), it moved
         // in visible jumps (owner, 0.1.15, 19 December 2026).
         if (mana == altar.SentMana) return;
+        // Over the 90 s of a lock the meter creeps back: Riot's own tick (57 per 0.2585 s) is enough there.
+        if (altar.Locked && Math.Abs(mana - altar.SentMana) < unit.MaxMana / 3.0 * AltarTickSeconds / AltarLockSeconds) return;
         altar.SentMana = mana;
         if (Send is { } send && SyncId is { } syncId) send(CombatPackets.ReplicationPar(unit.NetId, (float)mana, (float)unit.MaxMana, syncId(unit.NetId)));
     }
@@ -270,8 +295,9 @@ public sealed partial class TwistedTreelineScript
         AddAltarBuff(unit, PostLockBuff(altar.Owner), Permanent);
         Effects?.StopAnimation(unit, blend: false);
         SetLockedAnimation(altar, true);
-        if (capturer is not null && AwardGold is { } award)
-            award(capturer, CaptureGold);
+        // 3.10 replays: 80 to each of the team's champions at every capture, dead or away (the 1.0.0.151 ones: to the capturer alone).
+        if (AwardGold is { } award)
+            foreach (var hero in _world.Heroes().Where(hero => hero.Team == altar.Owner).ToList()) award(hero, CaptureGold);
         ShowLantern(altar, LanternOf(altar), renew: true);
         var west = ReferenceEquals(altar, Altars[0]);
         uint once = 0;

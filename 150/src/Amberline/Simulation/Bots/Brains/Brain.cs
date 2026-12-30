@@ -39,6 +39,8 @@ public sealed class UnitView
     /// <summary>The lane index (0 L, 1 C, 2 R) of a lane minion, -1 otherwise.</summary>
     public int Lane = -1;
     public Position2 Position;
+    /// <summary>3.12: where the bot itself faces, a unit vector; (0, 0) for every other unit.</summary>
+    public Position2 Facing;
     public double Health;
     public double MaxHealth;
     public double Mana;

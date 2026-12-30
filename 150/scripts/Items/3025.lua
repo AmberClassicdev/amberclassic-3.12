@@ -37,6 +37,10 @@ ItemOnHitUnitBuildingBlocks = {
         { Function = BBIf, Params = { Src1Var = "LastFire", Src1VarTable = "InstanceVars", Src2Var = "Now", CompareOp = CO_EQUAL }, SubBlocks = {
           { Function = BBSetVarInTable, Params = { DestVar = "Fires", SrcValue = false } },
         } },
+        -- An attack on a ward does not use the charge (patch notes, V3.03).
+        { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Nothing", BuffName = "SharedWardBuff" }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Fires", SrcValue = false } },
+        } },
         { Function = BBIf, Params = { Src1Var = "Fires", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
           { Function = BBSetVarInTable, Params = { DestVar = "LastFire", DestVarTable = "InstanceVars", SrcVar = "Now" } },
           { Function = BBSetVarInTable, Params = { DestVar = "SpellbladeHit", DestVarTable = "CharVars", SrcVar = "Now" } },

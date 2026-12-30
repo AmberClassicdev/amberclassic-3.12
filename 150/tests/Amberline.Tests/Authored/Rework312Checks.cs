@@ -90,7 +90,7 @@ public static class Rework312Checks
         var speed = match.Hero.Speed;
         TestAssert.True(match.Runtime.Buffs.AddBuff(match.Hero, "Slow", BuffType.Slow, 5.0, match.Foe.NetId) is not null, "a slow on Garen");
         TestAssert.True(match.Cast(0), "Q accepted");
-        match.Advance(0.1);
+        match.Advance(0.3);
         TestAssert.True(Buff(match.Hero, "Slow") is null, "the slow is gone");
         // Above 415 a point of speed counts for 0.8.
         TestAssert.Near(415.0 + (speed * 1.35 - 415.0) * 0.8, match.Hero.Speed, 1.0, "35% movement speed");
@@ -104,7 +104,7 @@ public static class Rework312Checks
     {
         using var match = Arena("Garen", distance: 150.0);
         TestAssert.True(match.Cast(1), "W accepted");
-        match.Advance(0.1);
+        match.Advance(0.3);
         // The buff manager asks the holder's script buffs once for each add, whoever makes it, a stacking one included.
         match.Runtime.Buffs.AddBuff(match.Hero, "ProbeStun", BuffType.Stun, 1.0, match.Foe.NetId, canMitigateDuration: false);
         TestAssert.Near(0.7, Buff(match.Hero, "ProbeStun")!.ExpiresAt, 0.05, "a stun");

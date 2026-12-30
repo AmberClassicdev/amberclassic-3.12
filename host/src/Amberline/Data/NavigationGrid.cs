@@ -313,6 +313,24 @@ public sealed partial class NavigationGrid
         IsMovementWalkable(point) ? point
             : Nearest(WorldToCell(point), IsMovementWalkable, maxRadius: maxCells) is NavCell cell ? CellToWorld(cell) : null;
 
+    /// <summary>Whether the centre of a floor cell lies within <paramref name="distance"/> of the point, on the grid or outside it.</summary>
+    public bool HasFloorWithin(Position2 point, double distance)
+    {
+        if (IsWalkable(point)) return true;
+        var origin = WorldToCell(point);
+        var reach = (int)Math.Ceiling(distance / CellSize) + 1;
+        for (var row = Math.Max(0, origin.Row - reach); row <= Math.Min(CountY - 1, origin.Row + reach); row++)
+        for (var column = Math.Max(0, origin.Column - reach); column <= Math.Min(CountX - 1, origin.Column + reach); column++)
+        {
+            var cell = new NavCell(column, row);
+            if (!IsWalkable(cell)) continue;
+            var centre = CellToWorld(cell);
+            double dx = centre.X - point.X, dz = centre.Z - point.Z;
+            if (dx * dx + dz * dz <= distance * distance) return true;
+        }
+        return false;
+    }
+
     /// <summary>The point itself when the NPC pathing grid accepts it, else the centre of the nearest cell that does.</summary>
     public Position2 ProjectToPathingFloor(Position2 point)
     {

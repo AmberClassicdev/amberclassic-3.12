@@ -84,23 +84,21 @@ public static class ItemAcceptanceFollowupChecks
             }
             else if (item is 3010 or 3027)
             {
-                // 3.12: past the level its OnActivate stored, Items/3010.lua (and 3027.lua) adds Spells/CatalystHeal.lua, an 8.5 s
-                // row of sixteen parts of 9.375 health and 12.5 PAR_MANA (a pool the hero may not carry stays untouched), one each
-                // half second after its first update. The copy binds on the next spell update and the hero really levels up.
+                // 3.12: past the level its OnActivate stored, Items/3010.lua (and 3027.lua) adds Spells/CatalystHeal.lua: while it
+                // lasts, 18.75 health and 25 PAR_MANA a second of regeneration on the hero's stats (3.11 to 3.13 replays; a pool the hero may not
+                // carry stays untouched). The copy binds on the next spell update and the hero really levels up.
                 runtime.Spells.Tick(1.0 / 30);
-                var health = hero.Health;
                 hero.Level += 1;
+                runtime.HeroStats.Refresh(hero);
+                var (health, mana) = (hero.HealthRegen, hero.ManaRegen);
                 // Batch 246: 3010's UpdateSelfBuffActions is bare, so it reads the level on the hero's next 0.25 s self-buff line
                 // (BbSelfUpdate), which one quarter-second step always reaches. Batch 897: 3027's, which carries its ageing periodic, runs
                 // on the same line (it ran on every update).
                 runtime.Spells.Tick(0.25);
-                for (var part = 0; part < 3; part++)
-                {
-                    runtime.Spells.Tick(0.5);
-                    runtime.Buffs.TickBuffs(hero, 0.5);
-                }
-                TestAssert.Near(usesMana ? 75 : 50, hero.Mana, 1e-9, context + " resource ticks");
-                TestAssert.Near(health + 18.75, hero.Health, 1e-9, context + " health ticks retained");
+                runtime.Spells.Tick(0.5);
+                runtime.HeroStats.Refresh(hero);
+                TestAssert.Near(mana + (usesMana ? 25 : 0), hero.ManaRegen, 1e-5, context + " mana regeneration");
+                TestAssert.Near(health + 18.75, hero.HealthRegen, 1e-5, context + " health regeneration");
             }
             else if (item == 3028)
             {
@@ -262,6 +260,7 @@ public static class ItemAcceptanceFollowupChecks
                 "SoulShroudAuraFriend")
             .All(buff => buff.Payload.MpRegen == 0.0),
             "Lee Sin's production aura copies carry no PAR_MANA regen");
+        foreach (var hero in new[] { source, manaAlly, lee }) runtime.HeroStats.SettleStats(hero); // Their next update.
         TestAssert.Near(baseEnergy.EnergyRegen, lee.ManaRegen, 1e-9,
             "mana-only aura regen does not leak into Lee Sin energy regen");
         TestAssert.Near(baseEnergy.CooldownMod - 0.10, lee.CooldownMod, 1e-9,

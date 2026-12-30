@@ -1,18 +1,30 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
+using System.Runtime.InteropServices;
+using Microsoft.CSharp.RuntimeBinder;
 
 namespace Amberline.Platform;
 
 /// <summary>One allow rule: its name, the program it names, its protocol ("TCP" or "UDP") and its local port or range.</summary>
 public sealed record FirewallRule(string Name, string Program, string Protocol, string LocalPort);
 
-/// <summary>One rule block of the read-back: its name and its fields by the label netsh prints.</summary>
-public sealed record ShownRule(string Name, IReadOnlyDictionary<string, string> Fields)
+/// <summary>
+/// One rule as Windows Firewall holds it. The states are Windows' own numbers and switches, never printed text, so they read the same in
+/// every display language. <see cref="Profiles"/> is a sum of 1 (Domain), 2 (Private) and 4 (Public); <see cref="Protocol"/> is the IP
+/// protocol number; <see cref="LocalPorts"/> is a port, a range, a list, or "*" for any.
+/// </summary>
+public sealed record ShownRule(string Name, bool Enabled = false, bool Inbound = false, bool Allows = false, int Profiles = 0, int Protocol = 0,
+    string LocalPorts = "", string Program = "")
 {
-    /// <summary>The printed value of a field, or "" when netsh did not print it.</summary>
-    public string Field(string label) => Fields.TryGetValue(label, out var value) ? value : "";
+    public const int EveryProfile = 1 | 2 | 4;
+
+    /// <summary>
+    /// A rule from the values of Windows' INetFwRule: direction 1 is inbound (NET_FW_RULE_DIR_IN), action 1 allows and 0 blocks (NET_FW_ACTION),
+    /// every network type is 0x7FFFFFFF (NET_FW_PROFILE2_ALL). A program path may hold environment variables.
+    /// </summary>
+    public static ShownRule FromWindows(string? name, bool enabled, int direction, int action, int profiles, int protocol, string? localPorts, string? program) =>
+        new(name ?? "", enabled, direction == 1, action == 1, profiles & EveryProfile, protocol, localPorts ?? "", Environment.ExpandEnvironmentVariables(program ?? ""));
 }
 
 /// <summary>The elevated command: a program by its full path and its arguments. Nothing is looked up on PATH.</summary>
@@ -45,7 +57,7 @@ public enum FirewallState
     Missing,
     /// <summary>An enabled block rule names one of the programs; a block beats any allow rule.</summary>
     Blocked,
-    /// <summary>netsh could not be run, or printed no rule.</summary>
+    /// <summary>Windows Firewall did not answer, or gave no rule.</summary>
     Unreadable,
 }
 
@@ -72,8 +84,6 @@ public static class HostFirewall
 
     /// <summary>ERROR_CANCELLED: the user declined the Windows prompt.</summary>
     private const int ErrorCancelled = 1223;
-
-    private static string NetshPath => Path.Combine(Environment.SystemDirectory, "netsh.exe");
 
     /// <summary>
     /// The two rules for these program files: the sign-in rule on TCP at the public port, and the games rule on UDP at the game ports
@@ -154,33 +164,6 @@ public static class HostFirewall
         : throw new ArgumentException("The system folder must be a full path of plain characters.", nameof(systemDirectory));
 
     /// <summary>
-    /// The blocks of <c>netsh advfirewall firewall show rule name=all verbose</c>: a "Rule Name:" line starts a block, and each "label: value"
-    /// line after it is one of its fields. The first colon splits, so a drive colon stays in the value. The test machine prints English
-    /// labels and key values; the dashed lines, the localized grouping names and "No rules match" carry no rule and are skipped.
-    /// </summary>
-    public static IReadOnlyList<ShownRule> ParseShowRules(string text)
-    {
-        var rules = new List<ShownRule>();
-        string? name = null;
-        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in text.Split('\n'))
-        {
-            var line = raw.TrimEnd('\r');
-            if (line.StartsWith("Rule Name:", StringComparison.OrdinalIgnoreCase))
-            {
-                if (name is not null) rules.Add(new ShownRule(name, fields));
-                name = line["Rule Name:".Length..].Trim();
-                fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                continue;
-            }
-            var colon = line.IndexOf(':');
-            if (name is not null && colon > 0) fields[line[..colon].Trim()] = line[(colon + 1)..].Trim();
-        }
-        if (name is not null) rules.Add(new ShownRule(name, fields));
-        return rules;
-    }
-
-    /// <summary>
     /// The names of our rules that the read-back found, in any state. After a failed read-back, none: a delete of a rule that is not there
     /// would end the command's chain before its add, so the add runs alone and the read-back after the prompt decides.
     /// </summary>
@@ -191,14 +174,14 @@ public static class HostFirewall
     }
 
     /// <summary>
-    /// The state from one read-back (null: netsh could not be read). A block rule for either program wins over everything. Each of our
+    /// The state from one read-back (null: the rules could not be read). A block rule for either program wins over everything. Each of our
     /// rules must be an enabled inbound allow with its program, protocol and ports, and must cover Domain, Private and Public; the
     /// result is the worst state of the two rules.
     /// </summary>
     public static FirewallState Evaluate(IReadOnlyList<FirewallRule> rules, IReadOnlyList<ShownRule>? shown)
     {
         if (shown is null) return FirewallState.Unreadable;
-        if (shown.Any(block => IsOn(block) && Same(block.Field("Action"), "Block") && rules.Any(ours => Same(block.Field("Program"), ours.Program))))
+        if (shown.Any(block => block.Enabled && !block.Allows && rules.Any(ours => Same(block.Program, ours.Program))))
             return FirewallState.Blocked;
         var worst = FirewallState.Allowed;
         foreach (var ours in rules)
@@ -206,8 +189,8 @@ public static class HostFirewall
             var named = shown.Where(block => Same(block.Name, ours.Name)).ToArray();
             var state = named.Any(block => Fits(block, ours) && EveryNetwork(block)) ? FirewallState.Allowed
                 : named.Any(block => Fits(block, ours)) ? FirewallState.SomeNetworks
-                : named.Any(block => !Same(block.Field("Program"), ours.Program)) ? FirewallState.OtherFolder
-                : named.Any(block => Fits(block, ours with { LocalPort = block.Field("LocalPort") })) ? FirewallState.OtherPorts
+                : named.Any(block => !Same(block.Program, ours.Program)) ? FirewallState.OtherFolder
+                : named.Any(block => Fits(block, ours with { LocalPort = block.LocalPorts })) ? FirewallState.OtherPorts
                 : FirewallState.Missing;
             if (state > worst) worst = state;
         }
@@ -237,37 +220,54 @@ public static class HostFirewall
     };
 
     /// <summary>
-    /// The read-back: <c>netsh advfirewall firewall show rule name=all verbose</c>, which needs no elevation. Null when netsh cannot be
-    /// started or prints no rule block: Windows always has built-in rules, so none means the output was not read (fails closed, never
-    /// a false "missing"). No check calls this.
+    /// The read-back: every rule of Windows Firewall through its own interface (HNetCfg.FwPolicy2), which needs no elevation. It was the text
+    /// of <c>netsh advfirewall firewall show rule</c>, whose labels and values are in Windows' display language, so only an English Windows
+    /// could be read. Null when Windows Firewall does not answer or gives no rule: Windows always has built-in rules, so none means the rules
+    /// were not read (fails closed, never a false "missing").
     /// </summary>
     public static async Task<IReadOnlyList<ShownRule>?> ReadRulesAsync(CancellationToken cancel = default)
     {
         if (!OperatingSystem.IsWindows()) return null;
-        var start = new ProcessStartInfo(NetshPath, "advfirewall firewall show rule name=all verbose")
+        return await Task.Run(() =>
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            // The labels and key values are ASCII; a localized grouping name may not decode, and nothing reads it.
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
+            try
+            {
+                var rules = ReadRules(cancel);
+                return rules.Count > 0 ? rules : null;
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException or RuntimeBinderException or UnauthorizedAccessException or IOException)
+            {
+                Console.Error.WriteLine($"Amberline could not read the Windows Firewall rules: {ex.Message}");
+                return null;
+            }
+        }, cancel);
+    }
+
+    private static IReadOnlyList<ShownRule> ReadRules(CancellationToken cancel)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Firewall rules exist on Windows only.");
+        var rules = new List<ShownRule>();
+        dynamic policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
         try
         {
-            using var netsh = Process.Start(start) ?? throw new InvalidOperationException("netsh did not start.");
-            var output = netsh.StandardOutput.ReadToEndAsync();
-            var errors = netsh.StandardError.ReadToEndAsync();
-            await netsh.WaitForExitAsync(cancel);
-            var rules = ParseShowRules(await output);
-            await errors;
-            return rules.Count > 0 ? rules : null;
+            var all = policy.Rules;
+            try
+            {
+                foreach (var rule in all)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    try
+                    {
+                        rules.Add(ShownRule.FromWindows((string?)rule.Name, (bool)rule.Enabled, (int)rule.Direction, (int)rule.Action,
+                            (int)rule.Profiles, (int)rule.Protocol, (string?)rule.LocalPorts, (string?)rule.ApplicationName));
+                    }
+                    finally { Marshal.FinalReleaseComObject(rule); }
+                }
+            }
+            finally { Marshal.FinalReleaseComObject(all); }
         }
-        catch (Win32Exception)
-        {
-            return null;
-        }
+        finally { Marshal.FinalReleaseComObject(policy); }
+        return rules;
     }
 
     /// <summary>
@@ -298,7 +298,7 @@ public static class HostFirewall
     /// The page's flow (design 5.2): read the rules; return at once when they are allowed, or when a block rule exists (the command cannot
     /// remove it); refuse without a prompt when a program path has a character the command line cannot carry; otherwise run the one
     /// elevated command and read the rules back. <paramref name="read"/> and <paramref name="run"/> replace the real read-back and the
-    /// elevated start (the dashboard's checks pass ones that never run netsh or elevate); no check calls this with the real ones.
+    /// elevated start (the dashboard's checks pass ones that never read the firewall or elevate); no check calls this with the real ones.
     /// </summary>
     public static async Task<FirewallAttempt> AllowAsync(IReadOnlyList<FirewallRule> rules, CancellationToken cancel = default,
         Func<CancellationToken, Task<IReadOnlyList<ShownRule>?>>? read = null, Func<ElevatedCommand, CancellationToken, Task<int?>>? run = null)
@@ -347,14 +347,14 @@ public static class HostFirewall
     /// range left from more games at the same time still lets every game in).
     /// </summary>
     private static bool Fits(ShownRule block, FirewallRule ours) =>
-        IsOn(block) && Same(block.Field("Direction"), "In") && Same(block.Field("Action"), "Allow") &&
-        Same(block.Field("Program"), ours.Program) && Same(block.Field("Protocol"), ours.Protocol) && Covers(block.Field("LocalPort"), ours.LocalPort);
+        block.Enabled && block.Inbound && block.Allows && Same(block.Program, ours.Program) &&
+        block.Protocol == (ours.Protocol == "TCP" ? 6 : 17) && Covers(block.LocalPorts, ours.LocalPort);
 
-    /// <summary>The printed port or range <paramref name="shown"/> (or Any) holds every port of <paramref name="ours"/>; anything else must match exactly.</summary>
+    /// <summary>The port or range <paramref name="shown"/> (or "*", any) holds every port of <paramref name="ours"/>; anything else must match exactly.</summary>
     private static bool Covers(string shown, string ours) =>
-        Same(shown, ours) || Same(shown, "Any") || Ends(shown) is { } wide && Ends(ours) is { } wanted && wide.First <= wanted.First && wanted.Last <= wide.Last;
+        Same(shown, ours) || Same(shown, "*") || Ends(shown) is { } wide && Ends(ours) is { } wanted && wide.First <= wanted.First && wanted.Last <= wide.Last;
 
-    /// <summary>A port or a range "first-last" (<see cref="PortsValid"/>) as its two ends; null for anything else ("Any", a list).</summary>
+    /// <summary>A port or a range "first-last" (<see cref="PortsValid"/>) as its two ends; null for anything else ("*", a list).</summary>
     private static (int First, int Last)? Ends(string text)
     {
         text = text.Trim();
@@ -363,13 +363,7 @@ public static class HostFirewall
         return (ends[0], ends[^1]);
     }
 
-    private static bool EveryNetwork(ShownRule block)
-    {
-        var profiles = block.Field("Profiles").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        return new[] { "Domain", "Private", "Public" }.All(wanted => profiles.Any(profile => Same(profile, wanted)));
-    }
-
-    private static bool IsOn(ShownRule block) => Same(block.Field("Enabled"), "Yes");
+    private static bool EveryNetwork(ShownRule block) => block.Profiles == ShownRule.EveryProfile;
 
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 }

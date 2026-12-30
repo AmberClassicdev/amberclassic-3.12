@@ -46,26 +46,15 @@ public sealed partial class CombatService
         // Mordekaiser, 151). Wiki of October 2012, Turret: "Turret armor is not affected by any kind of armor penetration".
         if (source is not null && target.UnitType is not (UnitType.Turret or UnitType.Structure))
         {
-            if (type == DamageType.Physical)
+            // 3.12: the percent penetration comes off first, then the flat one. Season 3 preseason patch notes (1.0.0.152): "% Penetration now
+            // applies before Flat Penetration". Replays: with the earlier order, the hits of attackers holding both were 1.4% too low with
+            // Sorcerer's Shoes and 7% too low with Void Staff. A positive resistance is lowered to zero at most.
+            if (resistance > 0.0)
             {
-                // Riot's April 2011 rule: flat before percent; only reduction can make armor negative.
-                if (resistance > 0.0)
-                    resistance = Math.Max(0.0, resistance - source.ArmorPenetrationFlat) *
-                        (1.0 - source.ArmorPenetrationPercent);
-            }
-            else if (resistance > 0.0)
-            {
-                // Preserve naturally negative spell block. Penetration only
-                // lowers a positive resistance and cannot manufacture a
-                // negative value from a valid positive stat. Patch 1.0.0.126
-                // predates the Season 3 pre-season change, so magic
-                // penetration is flat first, then percent, exactly like
-                // armor above (surrenderat20 April 2011 and the mobafire
-                // theory-crafting thread 8307 quoting the 2011 wiki;
-                // patch126-partial-rules-evidence.md section 4).
-                var percent = Math.Clamp(source.MagicPenetrationPercent, 0.0, 1.0);
-                var flat = Math.Max(0.0, source.MagicPenetrationFlat);
-                resistance = Math.Max(0.0, resistance - flat) * (1.0 - percent);
+                var (flat, percent) = type == DamageType.Physical
+                    ? (source.ArmorPenetrationFlat, source.ArmorPenetrationPercent)
+                    : (source.MagicPenetrationFlat, source.MagicPenetrationPercent);
+                resistance = Math.Max(0.0, resistance * (1.0 - Math.Clamp(percent, 0.0, 1.0)) - Math.Max(0.0, flat));
             }
         }
         return amount * CombatRules.ResistanceMultiplier(resistance);

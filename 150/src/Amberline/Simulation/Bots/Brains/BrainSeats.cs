@@ -1019,6 +1019,7 @@ public sealed class BrainSeats
 
         var self = o.Self;
         self.Unit = View(hero, hero, visible: true);
+        self.Unit.Facing = hero.Facing;
         o.Memory = Memory;
         // This game's attacks with these items, else what past games learned for the champion with these items (bots-memory.json).
         var itemsKey = BotMemory.Key(hero.ChampionName, hero.Inventory.Select(item => item?.ItemId ?? 0));
@@ -1472,7 +1473,7 @@ public sealed class BrainSeats
                 view.Buffs.Add(buff.Name);
                 if (buff.Name == "UndyingRage") view.UndyingFor = Math.Max(view.UndyingFor, buff.ExpiresAt);
                 else if (buff.Name == "ChronoShift") view.RevivesFor = Math.Max(view.RevivesFor, buff.ExpiresAt);
-                else if (buff.Name == "ZhonyasRingShield") (view.InvulnerableFor, view.Stasis) = (Math.Max(view.InvulnerableFor, buff.ExpiresAt), true);
+                else if (StasisBuffs.Is(buff.Name)) (view.InvulnerableFor, view.Stasis) = (Math.Max(view.InvulnerableFor, buff.ExpiresAt), true);
                 else if (buff.Type == BuffType.Invulnerability || buff.Payload.Invulnerable) view.InvulnerableFor = Math.Max(view.InvulnerableFor, buff.ExpiresAt);
             }
         else

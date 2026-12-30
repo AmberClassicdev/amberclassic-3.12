@@ -247,9 +247,9 @@ public static class Map10TreelineChecks
     }
 
     /// <summary>
-    /// The Shadow Altars (wiki "Altar", 2012-11-12; V1.0.0.151 notes "unlock at 3:00 minutes instead of 2:00"): locked until 2:00, taken by
-    /// standing on one alone ~8 s, sealed 90 s after a capture, the capture halted while an opponent stands on it and decaying at the same
-    /// rate when the capturers leave; one altar gives TreelineMasterBuffT1Left/Right, both TreelineMasterBuffT2, every champion carries
+    /// The Shadow Altars (twelve 3.10 Twisted Treeline replays; V1.0.0.151 notes "unlock at 3:00 minutes instead of 2:00"): locked until 3:00,
+    /// taken by standing on one alone 8.8 s, sealed 90 s after a capture, the capture halted while an opponent stands on it and decaying at half
+    /// its rate when the capturers leave; one altar gives TreelineMasterBuffT1Left/Right, both TreelineMasterBuffT2, every champion carries
     /// TreelineMasterBuff (the map's mana regeneration).
     /// </summary>
     [Check("map10.altars-capture-lock-and-tiers", Serial = true, TimeoutSeconds = 300)] // Serial: the match reads the process's map.
@@ -318,17 +318,16 @@ public static class Map10TreelineChecks
             TestAssert.Equal(0, script.FirstSightState(order.NetId, new HashSet<uint> { west.Unit.NetId }).Count, "told once");
 
             // Locked until 3:00.
-            // Owner decision, 19 December 2026: the whole platform counts (430 from the middle). Order stands at its edge, Chaos just off the
-            // East one.
-            order.Position = new Position2(TwistedTreelineScript.WestAltar.X + 420.0, TwistedTreelineScript.WestAltar.Z);
-            chaos.Position = new Position2(TwistedTreelineScript.EastAltar.X + 440.0, TwistedTreelineScript.EastAltar.Z);
+            // 300 from the middle counts. Order stands at the edge, Chaos just off the East one.
+            order.Position = new Position2(TwistedTreelineScript.WestAltar.X + 290.0, TwistedTreelineScript.WestAltar.Z);
+            chaos.Position = new Position2(TwistedTreelineScript.EastAltar.X + 310.0, TwistedTreelineScript.EastAltar.Z);
             Run(179.0);
             TestAssert.Equal(Team.Neutral, west.Owner, "no capture before 3:00");
             TestAssert.Near(0.0, west.Progress, 1e-9, "no progress before 3:00");
             Run(184.0);
             TestAssert.True(west.Unlocked && west.LockFx == 0 && west.UnlockFx != 0, "the unlock ends the chains and plays the unlock effect");
-            TestAssert.True(west.Progress > 0.0, "a champion 420 from the middle is on the altar");
-            TestAssert.Near(0.0, east.Progress, 1e-9, "a champion 440 from the middle is not");
+            TestAssert.True(west.Progress > 0.0, "a champion 290 from the middle is on the altar");
+            TestAssert.Near(0.0, east.Progress, 1e-9, "a champion 310 from the middle is not");
             chaos.Position = chaosHome;
             TestAssert.False(Has(west.Unit, "TreelineLanternLock"), "the lock buff ends at the unlock");
             TestAssert.Equal(0, west.Unit.ScriptAnimationOverrides.Count, "the locked idle ends when the altar opens");
@@ -337,13 +336,13 @@ public static class Map10TreelineChecks
             TestAssert.True(Has(order, "TreelineLanternCap"), "the capturing champion holds TreelineLanternCap");
             TestAssert.Near(40000.0 + 20000.0 * west.Progress, west.Unit.Mana, 1e-6, "an Order capture fills the meter toward 60000");
 
-            // ~8 s alone on it.
-            Run(187.0);
-            TestAssert.Equal(Team.Neutral, west.Owner, "7 s is not enough");
+            // 8.8 s alone on it.
+            Run(188.25);
+            TestAssert.Equal(Team.Neutral, west.Owner, "8.25 s is not enough");
             var goldBefore = order.Gold;
-            Run(188.5);
-            TestAssert.Equal(Team.Order, west.Owner, "Order takes the West altar in 8 s");
-            TestAssert.True(west.LockedUntil > 277.0 && west.LockedUntil < 279.0, $"sealed 90 s ({west.LockedUntil})");
+            Run(189.0);
+            TestAssert.Equal(Team.Order, west.Owner, "Order takes the West altar in 8.8 s");
+            TestAssert.True(west.LockedUntil > 278.5 && west.LockedUntil < 279.5, $"sealed 90 s ({west.LockedUntil})");
             TestAssert.True(west.Unit.Team == Team.Order && west.Locked, "the altar turns to its captor's team and is locked");
             TestAssert.True(west.Beams.Count == 0 && west.CaptureSoundFx == 0 && west.UnlockFx == 0, "the capture's effects end");
             TestAssert.True(west.Lantern == 9 && west.LanternFx != 0, $"the lantern shows Order's 9 ({west.Lantern})");
@@ -351,15 +350,14 @@ public static class Map10TreelineChecks
             TestAssert.True(Has(west.Unit, "TreelineLanternPostLockOrder") && Has(west.Unit, "TreelineLanternPostLockNeutral"),
                 "the altar holds TreelineLanternPostLockOrder beside the neutral one");
             TestAssert.True(order.Gold - goldBefore >= 80.0 - 1e-6 && order.Gold - goldBefore < 85.0, $"the capturer earns 80 gold ({order.Gold - goldBefore:0.0})");
-            TestAssert.Near(40000.0, west.Unit.Mana, 1e-6, "the meter is back at rest");
+            TestAssert.Near(60000.0, west.Unit.Mana, 100.0, "the meter is full at the capture");
             TestAssert.True(Has(west.Unit, "TreelineLanternLock"), "the lock buff is back for the 90 s");
             TestAssert.Equal(0u, west.LockFx, "the chains come 3.1 s after the capture");
-            Run(192.0);
+            Run(192.5);
             TestAssert.True(west.LockFx != 0 && west.LockFlashFx != 0, "the owner's chains and flash");
             var held = script.FirstSightState(chaos.NetId, new HashSet<uint> { west.Unit.NetId });
             TestAssert.True(held.Count == 4 && held[2].Plaintext.Span[0] == 0xE1 &&
                 System.Text.Encoding.ASCII.GetString(held[3].Plaintext.Span[9..20]) == "AltarLocked", "a late client gets the altar's team and locked icon");
-            Run(189.0);
             TestAssert.True(Has(order, "TreelineMasterBuffT1Left") && !Has(order, "TreelineMasterBuffT0"), "Order is at tier 1 (left)");
             TestAssert.True(Has(chaos, "TreelineMasterBuffT0"), "Chaos stays at tier 0");
 
@@ -368,13 +366,13 @@ public static class Map10TreelineChecks
             chaos.Position = TwistedTreelineScript.WestAltar;
             Run(270.0);
             TestAssert.Equal(Team.Order, west.Owner, "sealed altar");
-            TestAssert.Near(40000.0, west.Unit.Mana, 1e-6, "a sealed altar's meter does not move");
+            TestAssert.Near(40000.0 + 20000.0 * (west.LockedUntil - 270.0) / 90.0, west.Unit.Mana, 60.0, "a sealed altar's meter creeps back to its rest over the 90 s");
             TestAssert.Near(0.0, west.Progress, 1e-9, "no progress while sealed");
             Run(west.LockedUntil + 1.0);
             TestAssert.Equal(8, west.Lantern, "Chaos capturing Order's altar: the lantern steps once toward Chaos");
             Run(west.LockedUntil + 4.0);
             TestAssert.Equal(7, west.Lantern, "and once more past a third of the capture");
-            Run(west.LockedUntil + 8.5);
+            Run(west.LockedUntil + 9.25);
             TestAssert.Equal(Team.Chaos, west.Owner, "Chaos takes it once unsealed");
             TestAssert.Equal(1, west.Lantern, "the lantern shows Chaos's 1");
             TestAssert.True(Has(west.Unit, "TreelineLanternPostLockChaos") && !Has(west.Unit, "TreelineLanternPostLockOrder"),
@@ -388,17 +386,17 @@ public static class Map10TreelineChecks
             chaos.Position = TwistedTreelineScript.EastAltar;
             var start = now;
             Run(start + 4.0);
-            TestAssert.Near(0.5, east.Progress, 0.05, "half-way after 4 s");
+            TestAssert.Near(4.0 / 8.789, east.Progress, 0.05, "near half-way after 4 s");
             order.Position = TwistedTreelineScript.EastAltar;
             Run(start + 8.0);
-            TestAssert.Near(0.5, east.Progress, 0.05, "contested: the capture pauses");
+            TestAssert.Near(4.0 / 8.789, east.Progress, 0.05, "contested: the capture pauses");
             TestAssert.Equal(Team.Neutral, east.Owner, "contested: not taken");
             chaos.Position = chaosHome;
             order.Position = orderHome;
             Run(start + 10.0);
-            TestAssert.Near(0.25, east.Progress, 0.05, "left alone: it decays at the capture rate");
+            TestAssert.Near(3.0 / 8.789, east.Progress, 0.05, "left alone: it decays at half the capture rate");
             chaos.Position = TwistedTreelineScript.EastAltar;
-            Run(start + 17.0);
+            Run(start + 17.5);
             TestAssert.Equal(Team.Chaos, east.Owner, "Chaos completes the capture");
             Run(now + 0.5);
             TestAssert.True(Has(chaos, "TreelineMasterBuffT2") && !Has(chaos, "TreelineMasterBuffT1Left"), "both altars: tier 2");

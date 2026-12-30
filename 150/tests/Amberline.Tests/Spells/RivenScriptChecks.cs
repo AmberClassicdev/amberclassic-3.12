@@ -360,6 +360,29 @@ public static partial class ChampionLiveRegressionChecks
         }
     }
 
+    // 3.12: a strike cast inside Valor's dash replaces it. The end of the Valor it cuts short belongs to Valor: the strike still draws its own landing
+    // and keeps its clip until then, as in Riot's 3.11 to 3.13 replays.
+    [Check("scripting.312-riven-broken-wings-cast-inside-valor-keeps-its-own-landing")]
+    public static void RivenStrikeInsideValorKeepsItsLanding()
+    {
+        using var match = new Match("Riven", Team.Order, enemyChampion: "Annie");
+        var riven = match.Hero(0);
+        RivenLearn(match, riven);
+        var at = riven.Position;
+        match.Clear();
+        match.CastGround(0, new Position2(at.X + 900.0, at.Z), slot: 2);
+        RivenRun(match, 0.1);
+        TestAssert.True(riven.ForcedMove is { Completed: false }, "Valor's dash is running");
+        match.CastGround(0, new Position2(at.X + 900.0, at.Z), slot: 0);
+        RivenRun(match, 0.1);
+        TestAssert.True(riven.AnimationLocked && riven.ForcedMove is { Completed: false }, "the strike runs, its clip locked");
+        TestAssert.True(riven.Buffs.Any(buff => buff.Name == "RivenTriCleaveDamage"), "and its own buff is still there");
+        TestAssert.Equal(0, RivenDetonates(match.Captures[0]).Count, "nothing has landed yet");
+        RivenRun(match, 1.0);
+        TestAssert.Equal("exile_Q_01_detonate", string.Join(", ", RivenDetonates(match.Captures[0])), "the strike draws its landing once");
+        TestAssert.False(riven.AnimationLocked, "and its clip is released after it");
+    }
+
     // Owner finding 16, correction lead (24 October 2026, batch 176): a waypoint group the server sends the caster while her dash is in flight cuts
     // the dash and its clip (a plain 0xC1 clears the dash's override speed and replaces its path). See docs/champions/blitzcrank-playability.md. The
     // terminal stop of a completed dash comes at the first tick at or after the arrival, so after the flight (distance over speed). This pins that

@@ -97,6 +97,8 @@ internal sealed partial class BbNativeHandlers
     private void Move(BbCall call)
     {
         var unit = Unit(call, "UnitVar") ?? throw new BbRuntimeException("BBMove has no unit");
+        // NOT RETAIL parameter (3.12, Vilemaw's push): a unit whose own move is not over keeps it.
+        if (call.Value("Riot312NotWhileDashing") is true && unit.ForcedMove is { Completed: false }) return;
         var targetValue = TargetOf(call, "TargetVar");
         var target = PositionOf(targetValue, "BBMove target");
         var origin = unit.Position;
@@ -126,35 +128,31 @@ internal sealed partial class BbNativeHandlers
         // (1.0.0.1501, CN replay ac137bec) all end on the ray, within 0.2 degree, at its furthest walkable point, 10 to 36 units from the wall.
         var ownPush = unit.UnitType is UnitType.Minion or UnitType.Monster && _host.HasFrame && _host.Frame.Caster is { } caster &&
                       !ReferenceEquals(caster, unit) && caster.Team == unit.Team;
-        _host.Moves.Start(unit, requested, IdealSpeed(Sum(call, "Speed"), travel, ideal, gravity), gravity, type, postpone, face,
+        _host.Moves.Start(unit, requested, IdealSpeed(Sum(call, "Speed"), travel, ideal), gravity, type, postpone, face,
             fitBody: !(ideal > 0.0 && targetValue is not Entity) && !ownPush, sizedTravel: ideal > 0.0 && travel > 0.0 ? travel : 0.0,
             // NOT RETAIL parameter (Bladesurge): the seconds of travel the dash's packet starts ahead (VisionPackets.Dash, pathLead).
             pathLead: call.Value("Riot150PathLead") is double lead ? lead : 0.0,
-            ownDash: unit.UnitType == UnitType.Hero && _host.HasFrame && ReferenceEquals(_host.Frame.Caster, unit), landingGiven: strike is not null,
-            freeEndCrosses: call.Value("Riot312FreeEndCrosses") is true);
+            ownDash: unit.UnitType == UnitType.Hero && _host.HasFrame && ReferenceEquals(_host.Frame.Caster, unit),
+            // NOT RETAIL parameter (3.12, Heroic Charge's push): a free point the script chose is the landing itself, however close to a wall.
+            landingGiven: strike is not null || call.Value("Riot312KeepFreeEnd") is true && _host.Spells.Movement.IsLandingFloor(requested, unit),
+            freeEndCrosses: call.Value("Riot312FreeEndCrosses") is true,
+            // NOT RETAIL parameter (3.12, Dark Flight): a blocked end steps back past the origin (MovementSystem.DashLanding).
+            pastOrigin: call.Value("Riot312PastOrigin") is true);
     }
 
     /// <summary>
     /// The speed of a move of <paramref name="travel"/> units whose call gives <paramref name="speed"/> for <paramref name="ideal"/> units, both above 0
-    /// (unchanged otherwise). A move with an arc, or one no longer than its ideal distance, is scaled by travel / ideal, so it lasts ideal / speed
-    /// (see <see cref="Move"/>). A flat move longer than its ideal distance gets speed x (2 - ideal / travel).
+    /// (unchanged otherwise): speed x travel / ideal, so the move lasts ideal / speed (see <see cref="Move"/>).
     /// <para>
-    /// 1.0.0.150 (20 December 2026), measured on Riot's own 1.0.0.150/151 servers (81 replays, the 0x61 speed against the dasher's mMoveSpeed of the
-    /// 0xC1 replication before it): the dashes whose script passes the gap to the target as <c>IdealDistance</c> (<c>BBDistanceBetweenObjects</c>,
-    /// the target's centre as the point) are sent at speed x (travel + both radii) / travel, which is speed x (2 - gap / travel). With the scripts'
-    /// own speeds (1350 + move speed for Resonating Strike and Safeguard, 1400 + for Bladesurge, 1600 + for Shadow Dance and Lunar Rush, 1900 for
-    /// Zenith Blade's 225-unit overshoot), travel x (sent / speed - 1) is 128-133 on champions (65 + 65), 107-114 on minions and 145-178 on the large
-    /// monsters, flat over 200-900 units, for Lee Sin, Irelia, Akali, Diana and Leona; travel / ideal (our rule before) sent Lee Sin 3 687 for 238
-    /// units where Riot sends about 2 600. A gap of 0 is no ideal distance: Riot sends the script's speed (Lee Sin 1 725 at 42 units).
-    /// The moves whose ideal is not shorter than the travel keep a fixed time (Piercing Strike, ideal = travel + 25: 1 385 for 1 450 at 500 units;
-    /// Valor: 0.15 s from 36 to 188 units), and so do the arcs, longer or not (Fling 0.37 s from 443 to 680 units with 420, Dragon Strike 0.31 s
-    /// from 171 to 708 with 500). The result is a float32, as every number the natives read is (<see cref="Sum"/>).
+    /// 3.11 to 3.13 replays: the travel is the whole way from the unit's own place, of which the packet's path leaves out the first 0.05 s
+    /// (<c>MovementSystem.LeadForcedMove</c>). With it one rule holds for every move: Resonating Strike, Safeguard, Shadow Dance, Bladesurge and Zenith
+    /// Blade, whose ideal distance is the gap between the bodies (centre distance less both radii), Dragon Strike (1400 for 500) and Fling (1000 for
+    /// 420). A gap of 0 is no ideal distance: the script's speed. The result is a float32, as every number the natives read is (<see cref="Sum"/>).
     /// </para>
     /// </summary>
-    internal static double IdealSpeed(double speed, double travel, double ideal, double gravity = 0.0)
+    internal static double IdealSpeed(double speed, double travel, double ideal)
     {
         if (!(ideal > 0.0) || !(travel > 0.0)) return speed;
-        if (gravity == 0.0 && travel > ideal) return (float)(speed * (2.0 - ideal / travel));
         return (float)(speed * travel / ideal);
     }
 
@@ -193,7 +191,7 @@ internal sealed partial class BbNativeHandlers
         var requested = new Position2(unit.Position.X + ux * travel, unit.Position.Z + uz * travel);
         var (type, postpone, face) = MoveOptions(call);
         var gravity = Sum(call, "Gravity");
-        _host.Moves.Start(unit, requested, IdealSpeed(Sum(call, "Speed"), travel, ideal, gravity), gravity, type, postpone, face,
+        _host.Moves.Start(unit, requested, IdealSpeed(Sum(call, "Speed"), travel, ideal), gravity, type, postpone, face,
             sizedTravel: ideal > 0.0 ? travel : 0.0);
     }
 
@@ -207,13 +205,12 @@ internal sealed partial class BbNativeHandlers
         if (Unit(call, "TargetVar") is not { } target) return;
         var postpone = call.Value("MovementOrdersType") is double order && (BbOrderMode)(int)order == BbOrderMode.POSTPONE_CURRENT_ORDER;
         // 1.0.0.150: the follow dash's speed takes the ideal distance the same way as BBMove (IdealSpeed), with the centre distance at the call as
-        // its travel: Riot's Resonating Strike dashes (BlindMonkQTwoDash, the gap as IdealDistance) are sent at (1350 + move speed) x (travel + both
-        // radii) / travel, 124-136 on champions; the follow itself still ends in contact. Paranoia names an IdealDistanceVar (DistanceCheck) its
+        // its travel; the follow itself still ends in contact. Paranoia names an IdealDistanceVar (DistanceCheck) its
         // script never sets, so its ideal is 0 and its speed the script's 1800, as Riot sent all 11 of its replayed dashes (119 to 1894 units).
         var gravity = Sum(call, "Gravity");
         var (fx, fz) = (target.Position.X - unit.Position.X, target.Position.Z - unit.Position.Z);
         var travel = Math.Max(0.0, Math.Sqrt(fx * fx + fz * fz) - Math.Max(0.0, Sum(call, "MoveBackBy")));
-        _host.Moves.StartFollow(unit, target, IdealSpeed(Sum(call, "Speed"), travel, Sum(call, "IdealDistance"), gravity), gravity,
+        _host.Moves.StartFollow(unit, target, IdealSpeed(Sum(call, "Speed"), travel, Sum(call, "IdealDistance")), gravity,
             Sum(call, "MaxTrackDistance"), Sum(call, "MoveBackBy"), Sum(call, "TimeOverride"), postpone, faceMovement: true);
     }
 
@@ -310,6 +307,8 @@ internal sealed partial class BbNativeHandlers
     {
         var owner = Unit(call, "Owner") ?? throw new BbRuntimeException("BBGetNearestPassablePosition has no unit");
         var point = PositionOf(TargetOf(call, "PositionVar"), "BBGetNearestPassablePosition");
-        StoreOut(call, "NewPosition", _host.Point(Spells.Movement.Navigation.ClosestSummonPlacement(point, Spells.Movement.MovementRadius(owner))));
+        // NOT RETAIL parameter (3.12): the landing measured for Dark Flight. Other callers were not measured and keep the older search.
+        StoreOut(call, "NewPosition", _host.Point(call.Value("Riot312Leap") is true ? Spells.Movement.LeapLanding(owner.Position, point) :
+            Spells.Movement.Navigation.ClosestSummonPlacement(point, Spells.Movement.MovementRadius(owner))));
     }
 }

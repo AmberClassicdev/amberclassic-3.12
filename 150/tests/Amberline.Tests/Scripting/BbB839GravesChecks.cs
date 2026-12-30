@@ -55,8 +55,8 @@ public static class BbB839GravesChecks
         var stacks = grit.Stacks;
         match.Advance(1.0);
         TestAssert.True(Buff(hero, "GravesPassiveGrit")!.Stacks > stacks, "the counter adds a Grit stack each second in combat");
-        // The counter lasts three seconds after the last hit; Grit goes with it (BuffOnUpdateAmmo).
-        match.Advance(4.5);
+        // The counter and Grit last three seconds after the last hit (3.11 replays: every renewal is 3.00 s).
+        match.Advance(2.0);
         TestAssert.True(Buff(hero, "GravesPassiveGrit") is null, "True Grit ends once Graves is out of combat");
         TestAssert.Near(before, hero.Armor, 0.01, "and the armour bonus goes with it");
         TestAssert.Equal("", Failures(match), "no script failure");
@@ -90,6 +90,27 @@ public static class BbB839GravesChecks
         TestAssert.Equal("", Failures(match), "no script failure");
     }
 
+    /// <summary>
+    /// A jungle buff that changed hands leaves its own spell in the extra slot of Buckshot's fourth missile: the next Buckshot names the slot again
+    /// (as in the recorded matches) and fires its three pellets.
+    /// </summary>
+    [Check("scripting.p312-graves-buckshot-keeps-its-pellets-after-a-jungle-buff")]
+    public static void BuckshotAfterAJungleBuff()
+    {
+        using var match = new Match("Graves");
+        match.Learn(1);
+        match.Refill();
+        match.Foe.Position = new Position2(7300, 7000);
+        const int slot = Amberline.Simulation.Spells.SpellSystem.ExtraSpellSlotStart + 7;
+        while (match.Hero.ActiveSpellNames.Count <= slot) match.Hero.ActiveSpellNames.Add(string.Empty);
+        match.Hero.ActiveSpellNames[slot] = "BlessingOfTheLizardElderLines";
+        TestAssert.True(match.Cast(0, at: match.Foe.Position), "Buckshot is cast at the foe");
+        match.Advance(1.0);
+        TestAssert.Equal(3, HitsOn(match, "Foe").Count, "three pellets hit the foe; log: " + string.Join(" / ", match.Log.Hits));
+        TestAssert.Equal("GravesClusterShotSoundMissile", match.Hero.ActiveSpellNames[slot], "the slot is the missile's again");
+        TestAssert.Equal("", Failures(match), "no script failure");
+    }
+
     // ------------------------------------------------------------------------------------------------------------
     // Smoke Screen (W: GravesSmokeGrenade cloud; GravesSmokeGrenadeBoomSlow; GravesSmokeGrenadeBoom)
     // ------------------------------------------------------------------------------------------------------------
@@ -117,7 +138,7 @@ public static class BbB839GravesChecks
         match.Advance(0.5 + HolderPass150.Lag);
         TestAssert.True(Buff(inside, "GravesSmokeGrenadeBoomSlow") is not null, "the foe in the cloud is slowed; buffs: " + Names(inside));
         TestAssert.True(Buff(inside, "GravesSmokeGrenadeBoom") is not null, "and carries the sight cut; buffs: " + Names(inside));
-        match.Runtime.HeroStats.Refresh(inside, push: false);
+        match.Runtime.HeroStats.SettleStats(inside); // His next update.
         TestAssert.Near(speedBefore * (1.0 + slow), inside.Speed, 0.5, "the slowed foe moves at 85% of his speed");
         TestAssert.True(Buff(outside, "GravesSmokeGrenadeBoomSlow") is null, "a unit outside the cloud is not slowed");
         TestAssert.True(Buff(outside, "GravesSmokeGrenadeBoom") is null, "and keeps its sight");

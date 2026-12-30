@@ -287,8 +287,11 @@ public static class HeroStatCalculator
             (1.0 + ItemTotal("PercentCritDamageMod")));
         var cooldownMod = ItemTotal("PercentCooldownMod") + Modifier(modifiers, "rPercentCooldownMod") +
                            Active(payload => payload.CooldownMod) + dynamicCooldown;
-        // Mastery 642, Tenacious (3.12), multiplies with the other sources (3.12 replays: 2.5 s become 1.381 with 35 % from an item and 15 %).
-        var hardness = 1.0 - (1.0 - Math.Clamp(ItemTotal("PercentHardnessMod") + Active(payload => payload.HardnessPercent), 0.0, 1.0)) * (1.0 - mastery.Combat.Tenacity);
+        // Tenacity, mPercentCCReduction of the 3.11 and 3.12 replays: every source multiplies with the others. Item 35 % and mastery 15 %: 0.4475;
+        // Courage 30 % and 15 %: 0.405; Ionian Fervor 40 % and mastery 10 %: 0.46; Burning Agony 20 % and 15 %: 0.32.
+        var hardnessLeft = (1.0 - Math.Clamp(ItemTotal("PercentHardnessMod"), 0.0, 1.0)) * (1.0 - mastery.Combat.Tenacity);
+        foreach (var buff in input.Buffs) hardnessLeft *= 1.0 - Math.Clamp(buff.Payload.HardnessPercent, 0.0, 1.0);
+        var hardness = 1.0 - hardnessLeft;
         var dodgePiercing = Active(payload => payload.DodgePiercing) > 0.0;
         var armorPenFlat = ItemTotal("FlatArmorPenetrationMod") +
                            Modifier(modifiers, "rFlatArmorPenetrationMod") +

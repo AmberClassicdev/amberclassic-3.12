@@ -16,9 +16,9 @@ namespace Amberline.Platform;
 /// </summary>
 public sealed class AirTunnelPeers
 {
-    private readonly ConcurrentDictionary<(int Port, int Source), (IPAddress Peer, IPAddress? Game)> _peers = new();
-    internal void Add(int port, int source, IPAddress peer, IPAddress? gameAddress = null) =>
-        _peers[(port, source)] = (peer.IsIPv4MappedToIPv6 ? peer.MapToIPv4() : peer, gameAddress);
+    private readonly ConcurrentDictionary<(int Port, int Source), (IPAddress Peer, IPAddress? Game, string? Added)> _peers = new();
+    internal void Add(int port, int source, IPAddress peer, IPAddress? gameAddress = null, string? added = null) =>
+        _peers[(port, source)] = (peer.IsIPv4MappedToIPv6 ? peer.MapToIPv4() : peer, gameAddress, added);
     internal void Remove(int port, int source) => _peers.TryRemove((port, source), out _);
 
     /// <summary>The address to attribute to a connection a loopback listener on <paramref name="port"/> accepted from <paramref name="source"/>.</summary>
@@ -26,6 +26,10 @@ public sealed class AirTunnelPeers
 
     /// <summary>The game address the friend's player tool reported for that connection's tunnel, or null (none, or not a tunnel).</summary>
     public IPAddress? GameAddress(int port, IPEndPoint source) => _peers.GetValueOrDefault((port, source.Port)).Game;
+
+    /// <summary>The version of the added champion's files the friend's player tool reported for that connection's tunnel, or null
+    /// (<see cref="AirRemoteTunnel.AddedChampionsHeader"/>).</summary>
+    public string? AddedChampions(int port, IPEndPoint source) => _peers.GetValueOrDefault((port, source.Port)).Added;
 
     /// <summary>
     /// DIAGNOSTICS: true when the connection reached this PC directly, from loopback and not through a remote tunnel (a tunnel
@@ -67,6 +71,12 @@ public static class AirRemoteTunnel
     /// value is the client's word, so it only ever reaches that same player's own game start.
     /// </summary>
     public const string GameAddressHeader = "X-Game-Address";
+
+    /// <summary>
+    /// NOT RETAIL: on the RTMP tunnel's upgrade, the version of the added champion's files a friend's PC has. A client without them never loads a game
+    /// she is in, so the platform offers her only to a game whose players all have them. A false value only stops the sender's own games.
+    /// </summary>
+    public const string AddedChampionsHeader = "X-Added-Champions";
 
     /// <summary>A strict dotted IPv4 address (four decimal octets 0-255 without a leading zero, nothing else), or null for anything else. A leading zero
     /// is octal to the stock client and .NET ("010" is 8), so such a text is refused rather than read two ways.</summary>
@@ -302,7 +312,8 @@ public static class AirRemoteTunnel
             // Recorded before the first byte is pumped, so the loopback listener finds it when the connection is first used.
             if (peers is not null && context.Connection.RemoteIpAddress is { } peer)
                 peers.Add(targetPort, source = ((IPEndPoint)tcp.Client.LocalEndPoint!).Port, peer,
-                    ParseGameAddress(context.Request.Headers[GameAddressHeader].ToString()));
+                    ParseGameAddress(context.Request.Headers[GameAddressHeader].ToString()),
+                    context.Request.Headers[AddedChampionsHeader].ToString() is { Length: > 0 and <= 16 } added ? added : null);
             using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
             await PumpAsync(tcp.GetStream(), socket, stats, context.RequestAborted).ConfigureAwait(false);
         }

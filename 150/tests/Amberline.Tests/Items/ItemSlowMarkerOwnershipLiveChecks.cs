@@ -162,6 +162,7 @@ public static class ItemSlowMarkerOwnershipLiveChecks
         TestAssert.False(target.Buffs.Any(buff => buff.Name == "ItemSlow" ||
             BuffLifecycle.IsItemSlowRow(buff.Name)),
             $"{attackingTeam} same-tick expiry removes marker and internal rows");
+        runtime.HeroStats.SettleStats(target); // Riot: the speed comes back on the update after the remove.
         TestAssert.Near(baseSpeed, target.Speed, 1e-9,
             $"{attackingTeam} same-tick expiry leaves no stale movement penalty");
 

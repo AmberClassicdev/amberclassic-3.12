@@ -33,7 +33,7 @@ public sealed partial class ItemService
         new Dictionary<int, string>
         {
             [3142] = "SpectralFury",
-            [3157] = "ZhonyasRingShield", [3183] = "Haste", [3184] = "OdinEntropicClaymore",
+            [3090] = StasisBuffs.Witchcap, [3157] = StasisBuffs.Hourglass, [3183] = "Haste", [3184] = "OdinEntropicClaymore",
         };
 
     // The ward actives: Vision Ward, Sight Ward, Wriggle's Lantern and, in 3.12, the two Sightstones (a charge a ward) and Explorer's Ward. Whether a use spends a charge is the inibin's Consumed
@@ -126,6 +126,16 @@ public sealed partial class ItemService
     /// </summary>
     public Action<Entity>? StopChannelForCast { get; set; }
 
+    /// <summary>The spell record's flag for a cast timed as its caster's basic attack.</summary>
+    internal const string AttackCastTime = "SpellData*UseAutoattackCastTime";
+
+    /// <summary>
+    /// Patch 3.12: an item use timed as the holder's basic attack (<see cref="AttackCastTime"/>: Tiamat and Ravenous Hydra). In the 3.11 to 3.13 replays,
+    /// 749 uses by 19 champions: the cast and total times are the attack's (0.10 to 0.52 s and 0.51 to 2.07 s), the holder stands until the blow (no
+    /// path of more than one point before it) and casts nothing else. Arguments: the hero, the spell record, the windup, and the cast to run after it.
+    /// </summary>
+    public Action<Entity, SpellData, double, Action>? CastAfterWindup { get; set; }
+
     /// <summary>
     /// 1.0.0.150: the units a self area item lists in its cast answer (Shurelya's Reverie and Randuin's Omen list their owner and the units their flags
     /// admit). Arguments are the hero and the item's spell record. Wired to <c>BbChampionModule.ListedInArea</c>.
@@ -160,6 +170,18 @@ public sealed partial class ItemService
         if (string.IsNullOrEmpty(spellName) || !HasCastHook(data, spellName)) return null;
         try { return BbChampionModule.Targeting(data.Spell(spellName)); }
         catch (InibinException) { return BbTargetType.TTYPE_Self; }
+    }
+
+    /// <summary>The refusal of a use whose only fault is the distance: the hero walks into range (<see cref="SpellSystem.ApproachForItem"/>).</summary>
+    internal const string OutOfRange = "range";
+
+    /// <summary>The spell of the item in a spell slot (4 to 9) and whether it names a unit; null for an empty slot or an item without a spell.</summary>
+    internal (SpellData Spell, bool TargetsUnit)? AimOf(Entity hero, int slot)
+    {
+        var index = slot - 4;
+        return (uint)index < (uint)hero.Inventory.Count && hero.Inventory[index] is { } item &&
+               ScriptName(item.ItemId) is { } name && SpellOf(name) is { } spell
+            ? (spell, InputTargetsUnit(hero, slot, _data, _catalog)) : null;
     }
 
     public ItemUseResult Use(Entity hero, ItemUseRequest request)
@@ -252,10 +274,10 @@ public sealed partial class ItemService
         }
         if (target is null && targeting is not (BbTargetType.TTYPE_Self or BbTargetType.TTYPE_SelfAOE) &&
             range > 0.0 && DistanceSquared(aim, hero.Position) > range * range)
-            return ItemUseResult.Reject("range");
+            return ItemUseResult.Reject(OutOfRange);
         else if (target is not null && range > 0.0 &&
-                 DistanceSquared(target.Position, hero.Position) > range * range)
-            return ItemUseResult.Reject("range");
+                 !SpellSystem.InUnitCastReach(spell!, range, hero, target))
+            return ItemUseResult.Reject(OutOfRange);
 
         // An active whose script says it cannot be used now costs nothing (Banner of Command with no siege minion near).
         if (CanCastItemSpell is not null && !CanCastItemSpell(hero, spellName, inventorySlot)) return ItemUseResult.Reject("cannot_cast");
@@ -269,12 +291,23 @@ public sealed partial class ItemService
         SetCooldown(hero, inventorySlot, cooldown);
         var at = new Position3(aim.X, _navigation.HeightAt(aim), aim.Z);
         var launch = new Position3(hero.Position.X, _navigation.HeightAt(hero.Position), hero.Position.Z);
+        // Patch 3.12: a use whose record says UseAutoattackCastTime (Tiamat and Ravenous Hydra) winds up like the holder's attack.
+        Stats.HeroAttackTiming? swing = spell?.RawFlag(AttackCastTime) == true && CastAfterWindup is not null
+            ? Stats.HeroAttackTimings.For(hero, _data) : null;
         SendCast(hero, request, spellName, cooldown, at, launch,
             target is not null ? [new SpellCastTarget(target.NetId, at, 0)]
-                : targeting == BbTargetType.TTYPE_SelfAOE && spell is not null ? ListedInArea?.Invoke(hero, spell) : null);
+                : targeting == BbTargetType.TTYPE_SelfAOE && spell is not null ? ListedInArea?.Invoke(hero, spell) : null, swing: swing);
         // 1.0.0.150: Riot's replays (150/151: IronStylus, Zhonya's, Shurelya's, Randuin's, DFG, Youmuu's, the Cutlass and the Ruined
         // King) send the use answer right after the cast answer, before anything the script does.
         SendUse(hero, inventorySlot, slot.Count, slot.Charges);
+
+        if (swing is { } timing)
+        {
+            // The script runs at the cast frame, and its cooldown starts there (its packet follows the blow in the replays).
+            SetCooldown(hero, inventorySlot, Math.Max(cooldown, timing.Windup));
+            CastAfterWindup!(hero, spell!, timing.Windup, () => CastItemSpell?.Invoke(hero, spellName, inventorySlot, at, at, target ?? hero, slot.ItemId));
+            return ItemUseResult.Success;
+        }
 
         // The cast itself. The script's SelfExecute / TargetExecute own what the use does and write the cooldown of
         // every slot that holds the item over the one just set (BBSetSlotSpellCooldownTimeVer2, which sends its own 0x83).
@@ -335,7 +368,7 @@ public sealed partial class ItemService
         var target = new Position2(request.Position.X, request.Position.Z);
         var reach = spell.CastRangeAt(1);
         if (DistanceSquared(target, hero.Position) > reach * reach)
-            return ItemUseResult.Reject("range");
+            return ItemUseResult.Reject(OutOfRange);
 
         var cooldown = AnnouncedCooldown(hero, slot.ItemId);
         InventoryResult? consumedResult = null;
@@ -439,7 +472,7 @@ public sealed partial class ItemService
 
     private void SendCast(Entity hero, ItemUseRequest request, string spellName,
         double cooldown, Position3 target, Position3 launch,
-        IReadOnlyList<SpellCastTarget>? targets = null, bool breaksStealth = true)
+        IReadOnlyList<SpellCastTarget>? targets = null, bool breaksStealth = true, Stats.HeroAttackTiming? swing = null)
     {
         // Batch 823: the client's cast handler force-stops the
         // spellbook's pending windup before it casts any answer of a slot up to 0x29, so this answer runs that windup's cast frame (its cost and
@@ -459,7 +492,7 @@ public sealed partial class ItemService
         _effects.SendCast(hero, new SpellCastInfo(
             SpellPackets.BuffNameHash(spellName), hero.NetId, 1, hero.NetId, 0,
             target, target, targets ?? Array.Empty<SpellCastTarget>(), Float(cooldown), 0.0f,
-            request.Slot, launch));
+            request.Slot, launch) with { DesignerCastTime = Float(swing?.Windup ?? 0.0), DesignerTotalTime = Float(swing?.Period ?? 0.0) });
     }
 
     /// <summary>
@@ -505,6 +538,22 @@ public sealed partial class ItemService
             catch (InibinException) { /* no spell record: every flag takes the client default (false) */ }
         }
         return SpellOwnerGate.CanUse(hero, spell);
+    }
+
+    /// <summary>
+    /// 3.12: whether this slot holds a ready Zhonya's Hourglass (or Wooglet's Witchcap), Tiamat or Ravenous Hydra that only a control effect
+    /// on the hero refuses. The dispatcher keeps such a press (ProductionGameplayDispatcher.ControlHold150 has the replay counts, and why the
+    /// other items are not here). False in a stasis.
+    /// </summary>
+    internal bool WaitsForControlEnd(Entity hero, int slot)
+    {
+        var index = slot - 4;
+        if (!hero.Alive || (uint)index >= Inventory.SlotCount || hero.Inventory[index] is not { } held ||
+            hero.SpellSeals.IsSealed(false, slot) || CanUseItemSpell(hero, held.ItemId)) return false;
+        EnsureCooldowns(hero);
+        return _catalog.Get(held.ItemId)?.SpellName is "ZhonyasHourglass" or "ItemTiamatCleave" && hero.ItemCooldowns[index] <= 0.0 &&
+            !hero.AnyBuffOrStatus(buff => StasisBuffs.Is(buff.Name) ||
+                buff.Type == Amberline.Core.Buffs.BuffType.Invulnerability && buff.DisablesActions);
     }
 
     private static void EnsureCooldowns(Entity hero)

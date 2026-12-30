@@ -46,6 +46,20 @@ internal sealed partial class BbHookRouter
         RunInSpell(flight.Script, "SpellOnMissileUpdate", scope, MissileSpellFrame(flight, "SpellOnMissileUpdate"));
     }
 
+    /// <summary>NOT RETAIL: <c>SpellOnMissileOffMap312</c>, a line that left the map (<see cref="BbLineMissile"/>), at <c>MissilePosition</c>.</summary>
+    internal void RunMissileOffMap(BbMissileFlight flight, Position2 at) => RunMissilePoint(flight, "SpellOnMissileOffMap312", at);
+
+    /// <summary>NOT RETAIL: <c>SpellOnMissileTurn312</c>, a bouncing line at the end of its way out, as it starts back, at <c>MissilePosition</c>.</summary>
+    internal void RunMissileTurn(BbMissileFlight flight, Position2 at) => RunMissilePoint(flight, "SpellOnMissileTurn312", at);
+
+    private void RunMissilePoint(BbMissileFlight flight, string hook, Position2 at)
+    {
+        if (flight.Script.Event(hook) is null) return;
+        var scope = MissileSpellScope(flight, null);
+        scope.Vars["MissilePosition"] = _host.Point(at, flight.Height);
+        RunInSpell(flight.Script, hook, scope, MissileSpellFrame(flight, hook));
+    }
+
     /// <summary>
     /// <c>SpellOnMissileEnd</c> of the spell script, then <c>BuffOnMissileEnd</c> of every script buff on the caster: <c>MissileEndPosition</c> is where
     /// the missile ended (a line's end or the corpse a homing missile reached), <c>SpellName</c> the spell that launched it, Target the unit a homing
@@ -60,7 +74,7 @@ internal sealed partial class BbHookRouter
         if (flight.Script.Event("SpellOnMissileEnd") is not null)
         {
             var scope = MissileSpellScope(flight, target);
-            scope.Vars["MissileEndPosition"] = _host.Point(flight.Position, flight.Height + flight.EndHeightAugment * flight.EndHeightShare);
+            scope.Vars["MissileEndPosition"] = _host.Point(flight.Position, flight.LaunchHeight + flight.EndHeightAugment * flight.EndHeightShare);
             scope.Vars["SpellName"] = flight.SpellName;
             RunInSpell(flight.Script, "SpellOnMissileEnd", scope, MissileSpellFrame(flight, "SpellOnMissileEnd"));
         }
@@ -68,7 +82,7 @@ internal sealed partial class BbHookRouter
         {
             var scope = NewScope(instance.Owner, instance.Owner, target, _host.Spells.World.Get(instance.CasterNetId),
                 instance.SpellRank >= 1 ? instance.SpellRank : null, instance.InstanceVars);
-            scope.Vars["MissileEndPosition"] = _host.Point(flight.Position, flight.Height + flight.EndHeightAugment * flight.EndHeightShare);
+            scope.Vars["MissileEndPosition"] = _host.Point(flight.Position, flight.LaunchHeight + flight.EndHeightAugment * flight.EndHeightShare);
             scope.Vars["SpellName"] = flight.SpellName;
             // The buff script deals the damage of an end hook (Flash Frost's burst): its own spell-shield flags are the ambient ones, as for a
             // buff's update ticks (the owner decision of 18 October 2026, evening).

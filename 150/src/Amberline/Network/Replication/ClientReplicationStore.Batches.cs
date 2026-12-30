@@ -78,8 +78,11 @@ public sealed partial class ClientReplicationStore
         var routes = DrainRoutes();
         if (!force && now - _lastBatch < BatchInterval - 1e-6) return routes;
         _lastBatch = now;
-        if (_held.Count == 0) return routes;
+        var repeats = DueTargetableRepeats(now);
+        HoldValueRepeats(now);
+        if (_held.Count == 0 && repeats.Count == 0) return routes;
         var output = new List<PlaintextPacket>(routes);
+        output.AddRange(repeats);
         output.AddRange(Drain());
         return output;
     }

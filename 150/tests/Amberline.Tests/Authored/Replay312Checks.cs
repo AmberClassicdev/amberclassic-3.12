@@ -191,6 +191,7 @@ public static class Replay312Checks
         match.Foe.Position = new Position2(9000, 7000);
         match.Advance(0.6);
         TestAssert.True(Buff(match.Foe, "VladimirSanguinePoolSlow") is null, "gone 0.6 s after leaving");
+        match.Advance(0.3); // His speed is his own again on his next update.
         TestAssert.True(slowed < 0.75 * match.Foe.Speed, $"it slowed by 40 %: {slowed:0} against {match.Foe.Speed:0}");
     }
 
@@ -231,5 +232,38 @@ public static class Replay312Checks
             TestAssert.False(names.Contains(SpellPackets.BuffNameHash(drawn)), $"{champion}: {drawn} is not");
             TestAssert.False(match.Runtime.GameData.Paths.ParticleNameHashes150().ContainsKey(hash), $"{champion}: the conversion for the client leaves 0x{hash:X8} as it is");
         }
+    }
+
+    // Nidalee in brush: Riot renewed Prowl on every pass of her script, 0.26 s apart (2 969 renewals); ours sent one a second.
+    [Check("scripting.replay-312-prowl-is-renewed-on-every-pass")]
+    public static void ProwlRenewals()
+    {
+        using var match = new Match("Nidalee");
+        var grid = match.Runtime.Navigation;
+        match.Hero.Position = Enumerable.Range(0, grid.CountX * grid.CountY).Select(index => grid.CellToWorld(new NavCell(index % grid.CountX, index / grid.CountX)))
+            .First(point => grid.IsMovementWalkable(point) && grid.BrushIdAt(point) is not null);
+        match.Advance(0.6);
+        var prowl = Buff(match.Hero, "Prowl");
+        TestAssert.True(prowl is not null, "she prowls");
+        var capture = Observe(match, match.Hero.Team, match.Hero);
+        match.Advance(3.0);
+        var renewals = capture.Packets.Count(entry => entry.Packet.Plaintext.Span is var bytes && bytes.Length > 6 && bytes[0] == SpellPackets.BuffUpdateCountOpcode &&
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]) == match.Hero.NetId && bytes[5] == prowl!.Slot);
+        TestAssert.True(renewals is >= 10 and <= 13, $"{renewals} renewals in three seconds");
+    }
+
+    // The cast answer of a cone names the caster's own place as its end point (5 172 casts of seventeen cones, none otherwise).
+    [Check("scripting.replay-312-a-cone-ends-at-its-caster")]
+    public static void ConeEnd()
+    {
+        using var match = Arena("Annie", 300);
+        var capture = Observe(match, match.Hero.Team, match.Hero);
+        TestAssert.True(match.Cast(1, at: match.Foe.Position), "Incinerate");
+        match.Advance(0.5);
+        var answer = capture.Packets.Select(entry => entry.Packet.Plaintext).First(packet => packet.Span[0] == SpellPackets.CastSpellAnswerOpcode &&
+            BinaryPrimitives.ReadUInt32LittleEndian(packet.Span[1..]) == match.Hero.NetId).ToArray();
+        // The cast record starts at byte 9 (length, spell, spell net id, rank, attack speed, caster, missile, then the two points).
+        TestAssert.Near(match.Foe.Position.X, BinaryPrimitives.ReadSingleLittleEndian(answer.AsSpan(9 + 0x17)), 1.0, "the aim");
+        TestAssert.Near(match.Hero.Position.X, BinaryPrimitives.ReadSingleLittleEndian(answer.AsSpan(9 + 0x23)), 1.0, "the end");
     }
 }

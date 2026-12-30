@@ -444,7 +444,7 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// </summary>
     public void RunTargetExecute(BbScript script, Entity hero, int slot, int rank, double manaCost, Position3 position,
         Position3 end, Entity target, int targetsHit = 0, bool attackOverride = false, uint missileNetId = 0,
-        BbLoadoutBinding? binding = null, bool itemActive = false, int itemId = 0)
+        BbLoadoutBinding? binding = null, bool itemActive = false, int itemId = 0, BbTable? missilePosition = null)
     {
         var scope = NewScope(hero, hero, target, hero, rank, binding: binding);
         scope.SpellVars = SpellVars(script);
@@ -458,6 +458,8 @@ internal sealed partial class BbHookRouter : IBbHookSink
         }
         // A missile spell's hit hook reads the missile it rides as MissileNetworkID (62 shipped BBDestroyMissile calls name it).
         if (missileNetId != 0) scope.Vars["MissileNetworkID"] = (double)missileNetId;
+        // 3.12 scripts: where a line met the unit (BbLineMissile.MeetingPoint).
+        if (missilePosition is not null) scope.Vars["MissilePosition"] = missilePosition;
         var frame = SpellFrame("TargetExecute", script, hero, slot, rank, manaCost, position, end, targetsHit, attackOverride,
             missileNetId, itemActive, itemId);
         var absorbed = RunInSpell(script, "TargetExecute", scope, frame, hit: target);
@@ -601,6 +603,8 @@ internal sealed partial class BbHookRouter : IBbHookSink
         // 3.12 (3.11 and 3.12 replays): the same pair for Ryze's Overload (186 of 186), Malphite's Seismic Shard (139 of 139, and the plain effect beside
         // Glacial Malphite's 72 times of 72) and Swain's Torment (25 of 25).
         "Overload", "SeismicShard", "SwainTorment",
+        // Udyr's Phoenix breath (3.11 and 3.13 replays): the pair on every unit in it, 329 of 329.
+        "UdyrPhoenixBreath",
     };
 
     /// <summary>
@@ -958,7 +962,9 @@ internal sealed partial class BbHookRouter : IBbHookSink
             instance.SpellRank >= 1 ? instance.SpellRank : null, instance.InstanceVars);
         // The shipped hooks read the incoming buff as Type (its BUFF_* number: Boots of Mobility, Noxious Trap and 60 other tables test
         // Fear, Net, Silence ...), MaxStack (76 marks the Shaco box rule) and Duration (37037 is BBBreakSpellShields' marker).
+        // Type312 is the type as 3.12 has it: tenacity shortens a stun and not a knock-up, which the older tables take for one (TypeForOldScripts).
         scope.Vars["Type"] = BbBuffRuntime.TypeForOldScripts(buffType);
+        scope.Vars["Type312"] = buffType;
         scope.Vars["MaxStack"] = maxStack;
         scope.Vars["Duration"] = duration;
         scope.Vars["BuffName"] = buffName;
@@ -985,6 +991,7 @@ internal sealed partial class BbHookRouter : IBbHookSink
         if (CharacterOf(target) is not { } script || script.Event("BuffOnAllowAdd") is null || !Owns(target)) return true;
         var scope = NewScope(target, adder, target, adder, null, CharInstanceVars(target));
         scope.Vars["Type"] = BbBuffRuntime.TypeForOldScripts(buffType);
+        scope.Vars["Type312"] = buffType;
         scope.Vars["MaxStack"] = maxStack;
         scope.Vars["Duration"] = duration;
         scope.Vars["BuffName"] = buffName;
@@ -1008,6 +1015,7 @@ internal sealed partial class BbHookRouter : IBbHookSink
     {
         var scope = NewScope(target, adder, target, adder, binding.Rank, binding: binding);
         scope.Vars["Type"] = BbBuffRuntime.TypeForOldScripts(buffType);
+        scope.Vars["Type312"] = buffType;
         scope.Vars["MaxStack"] = maxStack;
         scope.Vars["Duration"] = duration;
         scope.Vars["BuffName"] = buffName;
@@ -1846,6 +1854,21 @@ internal sealed partial class BbHookRouter : IBbHookSink
     /// </summary>
     internal Position3? CastPoint { get; set; }
 
+    /// <summary>The champion cast being started has a windup: the buffs of <see cref="CastFrameBuffs"/> wait for its cast frame.</summary>
+    internal bool CastWindsUp { get; set; }
+
+    // Buffs whose BuffOnSpellCast runs at the cast frame of a windup spell. Riot's 3.11 and 3.12 replays: Visionary leaves Nunu there (Ice Blast 63 of
+    // 63 casts), and Malzahar's charge leaves him, with his voidling's spawn, there too (87 of 87 with Call of the Void). The others run at the
+    // press: Kassadin's Force Pulse counter (149 of 156 with Null Lance), Camouflage, Deceive, Riven's Runic Blade.
+    private static readonly HashSet<string> CastFrameBuffs = new(StringComparer.OrdinalIgnoreCase) { "Visionary", "AlZaharSummonVoidling" };
+
+    /// <summary>The cast hooks a windup spell left for its cast frame (<see cref="CastFrameBuffs"/>), after the spell's script.</summary>
+    internal void RunCastFrameHooks(Entity hero, int slot, string spellName, BbScript spell, int rank)
+    {
+        foreach (var instance in Buffs.WithHook(hero, "BuffOnSpellCast"))
+            if (CastFrameBuffs.Contains(instance.Name)) RunBuffSpellCast(hero, slot, spellName, spell, rank, instance);
+    }
+
     /// <summary>
     /// The hero and slot of the windup spell whose <c>SelfExecute</c> is running (its cast frame), until a <c>BBSetSpell</c> on that slot retired the
     /// client's cast. The stock client keeps a windup cast active until <c>FinishCast</c> (0x39) and asserts when the slot's spell is replaced
@@ -1873,15 +1896,18 @@ internal sealed partial class BbHookRouter : IBbHookSink
         }
         if (!buffHooks) return;
         foreach (var instance in Buffs.WithHook(hero, "BuffOnSpellCast"))
+            if (!CastWindsUp || !CastFrameBuffs.Contains(instance.Name)) RunBuffSpellCast(hero, slot, spellName, spell, rank, instance);
+    }
+
+    private void RunBuffSpellCast(Entity hero, int slot, string spellName, BbScript? spell, int rank, BbBuffInstance instance)
+    {
+        // Caster is the buff's caster, as in every other buff hook: Kassadin's Force Pulse sits on every hero in range and reads CharVars through it.
+        var scope = NewScope(hero, hero, CastTarget, _host.Spells.World.Get(instance.CasterNetId) ?? hero, rank >= 1 ? rank : null, instance.InstanceVars);
+        scope.SpellVars = SpellVars(spell);
+        Run(instance.Script, "BuffOnSpellCast", scope, new BbHookFrame("BuffOnSpellCast", instance.Name, hero)
         {
-            // Caster is the buff's caster, as in every other buff hook: Kassadin's Force Pulse sits on every hero in range and reads CharVars through it.
-            var scope = NewScope(hero, hero, CastTarget, _host.Spells.World.Get(instance.CasterNetId) ?? hero, rank >= 1 ? rank : null, instance.InstanceVars);
-            scope.SpellVars = SpellVars(spell);
-            Run(instance.Script, "BuffOnSpellCast", scope, new BbHookFrame("BuffOnSpellCast", instance.Name, hero)
-            {
-                Caster = hero, SpellSlot = slot, SpellRank = rank, SpellName = spellName, Buff = instance, CastPosition = CastPoint,
-            });
-        }
+            Caster = hero, SpellSlot = slot, SpellRank = rank, SpellName = spellName, Buff = instance, CastPosition = CastPoint,
+        });
     }
 
     private bool _inChildCastHooks;

@@ -17,6 +17,8 @@ internal static class Fx312
         // The walls of The Box and what goes with them end at the next corner. Riot's server names a unit standing there; the point is the same.
         "Thresh_R_wall.troy", "Thresh_R_wall_barbs_green.troy", "Thresh_R_wall_barbs_red.troy", "Thresh_R_wall_break.troy",
         "Thresh_R_warning_green.troy", "Thresh_R_warning_red.troy", "Thresh_Skin02_R_Sparks.troy",
+        // 400 in front of Udyr (3 of 3).
+        "Udyr_PhoenixBreath_cas.troy",
     };
 
     // The target point is the effect's own point, every time.
@@ -24,6 +26,8 @@ internal static class Fx312
     {
         "Aatrox_EMissile_Hit.troy", "Jinx_E_Mine_Explosion.troy", "Lissandra_E_End.troy", "QuinnValor_R_end.troy", "Quinn_Respawn.troy",
         "Zac_W_cas.troy", "zed_ult_pop_kill.troy", "zed_ult_pop_nokill.troy",
+        // 273 of 273, 23 of 23 and 119 of 170.
+        "ZiggsE_green.troy", "CurseBandages_cas1.troy", "cryo_FlashFrost_tar.troy",
     };
 
     // The fourth net id is the caster's in at least 90 % of the creates.
@@ -99,12 +103,13 @@ internal static class Fx312
         "Jinx_Q_Minigun_Cas_PointBlank.troy", "Jinx_Q_Minigun_Cas_Short.troy", "Jinx_Q_Minigun_Cas_Medium.troy", "Jinx_Q_Minigun_Cas_Long.troy",
         "Jinx_Q_Minigun_Cas_Long2.troy", "Jinx_Q_Minigun_Crit_Cas_PointBlank.troy", "Jinx_Q_Minigun_Crit_Cas_Short.troy",
         "Jinx_Q_Minigun_Crit_Cas_Medium.troy", "Jinx_Q_Minigun_Cas_Crit_Long.troy", "Jinx_Q_Minigun_Cas_Crit_Long2.troy",
-        "Lissandra_R_Mark.troy", "Nami_E_cas.troy", "Thresh_Lantern_cas_red.troy", "Thresh_Q_whip_pull_beam.troy", "Thresh_W_LightShaft.troy",
+        "Lissandra_R_Mark.troy", "Nami_E_cas.troy", "Thresh_Lantern_cas_red.troy", "Thresh_Lantern_cas_green.troy", "Thresh_Q_whip_pull_beam.troy", "Thresh_W_LightShaft.troy",
         // The champions 1.0.0.150 already had: Sejuani 2 340 of 2 340, Master Yi 167, Nautilus 125, Soraka 152, Rengar 55 of 55; Deathfire Grasp 34 of 34.
         "Sejuani_Passive.troy", "Sejuani_Passive_Self.troy", "MasterYi_Base_Q_Cas.troy", "MasterYi_Base_R_Buf.troy", "MasterYi_Base_R_Buf_Lvl2.troy",
         "MasterYi_Base_R_Buf_Lvl3.troy", "Nautilus_Passive_Root_02.troy", "Nautilus_Q_mis_tar_base.troy", "Nautilus_Q_mis_tar_self.troy",
         "Nautilus_Q_impact_enemy_sound.troy", "Nautilus_Q_impact_terrain_sound.troy", "Soraka_AstralBless_buf.troy", "Wish_tar.troy",
-        "RengarWheal.troy", "obj_DeathfireGrasp_debuff.troy",
+        "Soraka_Cleric_AstralBless_buf.troy", "Soraka_Cleric_Wish_tar.troy",
+        "RengarWheal.troy", "obj_DeathfireGrasp_debuff.troy", "TT_BlackfireTorch.troy",
     };
 
     // Names Riot's 3.12 server sent whole and the client has no file for, so it draws nothing: Fizz's splash with its trailing space (11 of 11), the
@@ -151,11 +156,12 @@ internal static class Fx312
     };
 
     // No target object, though the script names one: Graves's shots 1 238 of 1 238, Zyra's enraged plants 120 of 120, Nidalee's pounce 594 of 594, the
-    // Equalizer's burn 42 of 42.
+    // Equalizer's burn 42 of 42, Flash Frost's end 170 of 170.
     private static readonly HashSet<string> NoTarget = new(StringComparer.OrdinalIgnoreCase)
     {
         "Graves_Base_BA_tar.troy", "Graves_Base_BA_tar_crit.troy", "zyra_plant_enrage.troy", "Nidalee_cougarPounce_land.troy",
         "rumble_ult_impact_burn_teamID_green.troy", "rumble_ult_impact_burn_teamID_red.troy",
+        "cryo_FlashFrost_tar.troy",
     };
 
     internal static string? BoneOf(string effect, string? named) => Bones.TryGetValue(effect, out var at) && at.Bone is { } bone ? (bone.Length == 0 ? null : bone) : named;

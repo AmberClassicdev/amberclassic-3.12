@@ -68,6 +68,10 @@ SelfExecuteBuildingBlocks = {
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
       Duration = 6, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
 }
+-- 3.11 to 3.13 replays: 50 more attack range while the attack is armed (268 of 268 changes).
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 50 } },
+}
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSealSpellSlot, Params = { State = true, SlotType = SpellSlots, SpellSlot = 2, TargetVar = "Owner",

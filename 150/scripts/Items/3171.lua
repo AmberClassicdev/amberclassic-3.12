@@ -72,9 +72,11 @@ UpdateSelfBuffActionsBuildingBlocks = {
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "RengarTrophyStacks",
             BuffAddType = BUFF_STACKS_AND_RENEWS, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 100, NumberOfStacks = 0,
             NumberOfStacksVar = "Effective", Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false,
-            IsHiddenOnClient = false } },
+            IsHiddenOnClient = true } },
       } },
     } },
+    { Function = BBSetSpellToolTipVar, Params = { Value = 0, ValueVar = "Effective", Index = 1, SlotNumber = 0, SlotNumberVar = "Slot",
+        SlotType = InventorySlots, SlotBook = SPELLBOOK_CHAMPION, TargetVar = "Owner" } },
     { Function = BBSetVarInTable, Params = { DestVar = "Wanted", SrcValue = 3166 } },
     { Function = BBIf, Params = { Src1Var = "Trophies", Src1VarTable = "InstanceVars", Value2 = 3, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBSetVarInTable, Params = { DestVar = "Wanted", SrcValue = 3167 } },

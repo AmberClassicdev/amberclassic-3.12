@@ -45,6 +45,33 @@ public sealed partial class MovementSystem
         throw new InvalidOperationException($"No movement floor near {requested}.");
     }
 
+    /// <summary>
+    /// The point Dark Flight goes to, chosen at the cast. A walkable point is kept, whatever terrain lies between. A blocked one with floor within
+    /// two cells moves there as a teleport does (<see cref="TeleportLanding"/>), on either side of the wall and past the range when it is so. One
+    /// deeper in the terrain comes back along the ray, 50 at a time, to the caster's own side.
+    /// <para>
+    /// 3.11 replays: 501 of 503 free points kept; 14 of 17 blocked points with floor within two cells land within 5 units of this, one within 30, two
+    /// 41 and 62 away (not explained). The two leaps aimed deeper ended 148 and 0 ahead, where this gives 150 and 0: that they do not cross is seen, the
+    /// step of 50 only fits them.
+    /// </para>
+    /// </summary>
+    internal Position2 LeapLanding(Position2 origin, Position2 requested)
+    {
+        const double step = 50.0;
+        const int rings = 2;
+        var centre = _navigation.WorldToCell(requested);
+        if (_navigation.IsMovementWalkable(ClientAnchor(requested)) ||
+            Spiral(rings).Any(cell => _navigation.IsMovementWalkable(new NavCell(centre.Column + cell.Column, centre.Row + cell.Row))))
+            return TeleportLanding(requested);
+        var distance = Distance(origin, requested);
+        for (var travel = distance - step; travel > 0.0; travel -= step)
+        {
+            var point = ClientAnchor(new Position2(origin.X + (requested.X - origin.X) * travel / distance, origin.Z + (requested.Z - origin.Z) * travel / distance));
+            if (_navigation.IsMovementWalkable(point)) return point;
+        }
+        return ClientAnchor(origin);
+    }
+
     /// <summary>The cells around (0, 0), ring by ring, in the order the landings show: up the east side, west along the north, down the west, east along the south.</summary>
     internal static IEnumerable<(int Column, int Row)> Spiral(int rings)
     {
@@ -65,8 +92,12 @@ public sealed partial class MovementSystem
     /// older search). Eight of the others land 50 back on the ray, where ten more did not although it was free: not explained, so not
     /// written. Which side comes first is not known either: no measured dash had both free. Null when nothing on the way back is free.
     /// </para>
+    /// <para>
+    /// <paramref name="pastOrigin"/>: a dash shorter than one step takes the first step back too, which ends beyond its origin. The first move of
+    /// Dark Flight, 50 back: 510 free ends reached, and with a wall there (3 of 3) it goes 50 ahead instead.
+    /// </para>
     /// </summary>
-    internal Position2? DashLanding(Position2 origin, Position2 requested, Entity unit)
+    internal Position2? DashLanding(Position2 origin, Position2 requested, Entity unit, bool pastOrigin = false)
     {
         if (IsLandingFloor(requested, unit)) return ClientAnchor(requested);
         var dx = requested.X - origin.X;
@@ -74,7 +105,7 @@ public sealed partial class MovementSystem
         var distance = Math.Sqrt(dx * dx + dz * dz);
         dx /= distance;
         dz /= distance;
-        for (var travel = distance - DashLandingStep; travel > 0.0; travel -= DashLandingStep)
+        for (var travel = distance - DashLandingStep; travel > (pastOrigin ? -DashLandingStep : 0.0); travel -= DashLandingStep)
             foreach (var side in (ReadOnlySpan<double>)[0.0, 50.0, -50.0, 100.0, -100.0])
             {
                 var point = new Position2(origin.X + dx * travel - dz * side, origin.Z + dz * travel + dx * side);

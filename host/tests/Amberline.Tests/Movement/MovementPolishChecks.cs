@@ -72,7 +72,7 @@ public static class MovementPolishChecks
     [Check("movement.polish-melee-wave-progress")]
     public static void MeleeApproach()
     {
-        foreach (var champion in ChampionCatalog.PlayableNames)
+        foreach (var champion in ChampionCatalog.PlayableNames.Where(name => AddedChampions.Served(GameData.Default.Paths, name)))
             Approach(champion);
     }
 

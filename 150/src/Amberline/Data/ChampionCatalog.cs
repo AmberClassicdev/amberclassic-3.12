@@ -319,6 +319,8 @@ public static class ChampionCatalog
         ("Aatrox", "top", 6300),
         ("Lucian", "adc", 6300),
         ("Jinx", "adc", 6300),
+        // NOT RETAIL: the added champion (AddedChampions). 3150 IP is Karma's row above.
+        (AddedChampions.OldKarma, "support", 3150),
     ];
 
     private sealed record Loaded(ChampionInfo[] All, ChampionInfo[] Playable,
@@ -374,19 +376,20 @@ public static class ChampionCatalog
         var swf = AirChampionData.ResolveSwf();
         var all = AirChampionData.Read(swf).OrderBy(row => row.Id).Select(row =>
         {
-            var playable = seats.TryGetValue(row.Name, out var seat);
+            var playable = seats.TryGetValue(row.Name, out var seat) && AddedChampions.Served(data.Paths, row.Name);
             return new ChampionInfo(row.Id, row.Name, row.SkinCount, row.Tags, row.Icons,
                 data.ClientNamesBot(row.Name), playable ? seat.Role : null, playable ? seat.DefaultIp : null);
         }).ToArray();
         var byName = all.ToDictionary(champion => champion.Name, StringComparer.OrdinalIgnoreCase);
         // A misspelt curated name must fail loudly, not silently drop a champion: a name the AIR catalog lacks must still be a shipped character
         // of the game data (DATA/Characters/<Name>/<Name>.inibin: a champion an older AIR client does not list).
-        var unknown = seats.Keys.Where(name => !byName.ContainsKey(name) &&
+        // An added champion is absent until her files are installed.
+        var unknown = seats.Keys.Where(name => !byName.ContainsKey(name) && !AddedChampions.IsAdded(name) &&
             !File.Exists(data.Paths.Data($"Characters/{name}/{name}.inibin"))).ToArray();
         if (unknown.Length > 0)
             throw new InvalidOperationException("Curated champion names missing from the catalog: " + string.Join(", ", unknown));
         LoadedFrom = swf;
-        return new Loaded(all, PlayableRoster.Where(seat => byName.ContainsKey(seat.Name)).Select(seat => byName[seat.Name]).ToArray(),
+        return new Loaded(all, PlayableRoster.Where(seat => byName.TryGetValue(seat.Name, out var row) && row.Playable).Select(seat => byName[seat.Name]).ToArray(),
             all.ToDictionary(champion => champion.Id), byName);
     }
 }

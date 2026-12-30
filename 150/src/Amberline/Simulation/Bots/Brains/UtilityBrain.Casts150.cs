@@ -31,9 +31,9 @@ public sealed partial class UtilityBrain
     /// Where a dash of <paramref name="reach"/> takes it away from the enemy: ground it can stand on, on whichever side the walk home gets
     /// shortest and the enemy heroes farthest. A dash or a teleport whose end is free lands there whatever wall is between (3.12:
     /// MovementSystem.DashLanding, TeleportLanding), so only free ends are looked at. <paramref name="whole"/>: a dash that always goes its
-    /// whole length. Null when no spot is worth the dash.
+    /// whole length. <paramref name="open"/>: the spots the dash can be aimed at, all without it. Null when no spot is worth the dash.
     /// </summary>
-    private static Position2? WayOut(Observation o, double reach, bool whole = false)
+    private static Position2? WayOut(Observation o, double reach, bool whole = false, Func<Position2, bool>? open = null)
     {
         var me = o.Self.Unit;
         var foes = o.Enemies.Where(e => !e.Dead && e.Kind == UnitKind.Hero && Distance(e.Position, me.Position) < 1500.0).Select(e => e.Position).ToList();
@@ -49,6 +49,7 @@ public sealed partial class UtilityBrain
             {
                 var angle = ahead + turn * Math.PI / 8.0;
                 var spot = new Position2(me.Position.X + share * reach * Math.Cos(angle), me.Position.Z + share * reach * Math.Sin(angle));
+                if (open is not null && !open(spot)) continue;
                 if (o.Walkable is { } walkable && !walkable(spot)) continue;
                 if (!covered && UnderEnemyTurret(o, spot, 50.0)) continue;
                 var worth = home - Home(spot) + 0.6 * (Clear(spot) - clear);

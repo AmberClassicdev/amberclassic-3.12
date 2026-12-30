@@ -130,6 +130,83 @@ public static class NewChampions312Checks
         }
     }
 
+    // The last castable bit of a slot sent to the player: set 0 of the internal 0xCD block, mCanCastBits1 at bit 1 (after mGold).
+    private static bool? CastableBit(WireCapture wire, Entity hero, int slot)
+    {
+        bool? open = null;
+        foreach (var p in wire.Packets.Select(sent => sent.Packet.Plaintext.ToArray()))
+        {
+            if (p.Length < 23 || p[0] != 0xCD || (p[10] & 1) == 0 || BitConverter.ToUInt32(p, 11) != hero.NetId) continue;
+            var mask = BitConverter.ToUInt32(p, 15);
+            if ((mask & 2) != 0) open = (BitConverter.ToUInt32(p, (mask & 1) != 0 ? 23 : 19) >> slot & 1) != 0;
+        }
+        return open;
+    }
+
+    // Three 3.12 replays: the R slot's bit is clear until the shadow stands (22 ults of 22, open 1.04 to 1.22 s after the cast), and either shadow's
+    // slot is clear while Zed is more than about 1130 from it. The client refuses a press by that bit, so it has to change with the shadow.
+    [Check("authored312.zed-swaps-are-open-only-while-the-shadow-is-in-reach")]
+    public static void ZedSwapReach()
+    {
+        foreach (var slot in new[] { 3, 1 })
+        {
+            using var match = Arena("Zed", 7400);
+            var wire = Observe(match, Team.Order, match.Hero);
+            var start = match.Now;
+            TestAssert.True(slot == 3 ? match.Cast(3, match.Foe) : match.Cast(1, at: new Position2(7000, 7500)), $"slot {slot}: cast");
+            if (slot == 3)
+            {
+                match.Advance(0.9);
+                TestAssert.True(CastableBit(wire, match.Hero, 3) is false, "clear while the shadow is on its way");
+                while (CastableBit(wire, match.Hero, 3) is false && match.Now - start < 2) match.Advance(1.0 / 30.0);
+                TestAssert.True(match.Now - start is >= 1.0 and <= 1.25, $"open {match.Now - start:0.00} s after the cast");
+            }
+            else match.Advance(1.0);
+            var shadow = match.Runtime.World.Entities.Values.First(unit => Buff(unit, slot == 3 ? "ZedRShadowBuff" : "ZedWShadowBuff") is not null).Position;
+            foreach (var (away, open) in new[] { (1100.0, true), (1200.0, false), (1100.0, true) })
+            {
+                match.Hero.Position = new Position2(shadow.X - away, shadow.Z);
+                match.Advance(0.15);
+                TestAssert.Equal(open, CastableBit(wire, match.Hero, slot) ?? true, $"slot {slot}: the bit {away:0} away");
+                TestAssert.Equal(open, match.CanCast(slot).Allowed, $"slot {slot}: a press {away:0} away");
+            }
+        }
+    }
+
+    // Pressed before the shadow stands, the second cast found nothing to trade with and still put its cooldown on the slot: the swap was lost.
+    [Check("authored312.zed-death-mark-second-press-is-never-lost")]
+    public static void ZedSwaps()
+    {
+        foreach (var (what, first, every, dies) in new[]
+                 { ("one early press, one later", 0.9, 1.1, false), ("pressed all along", 0.1, 0.1, false), ("one later press", 2.0, 9.0, false), ("the target dead since", 2.0, 9.0, true) })
+        {
+            using var match = Arena("Zed", 7400);
+            var start = match.Now;
+            TestAssert.True(match.Cast(3, match.Foe), $"{what}: R casts");
+            var next = first;
+            var swapped = 0.0;
+            while (match.Now - start < 3 && swapped == 0)
+            {
+                match.Advance(1.0 / 30.0);
+                if (dies && match.Foe.Alive && match.Now - start > 1.2) match.Runtime.Combat.ApplyHit(match.Hero.NetId, match.Foe.NetId, 100000.0);
+                if (match.Now - start < next) continue;
+                next += every;
+                var from = match.Hero.Position;
+                var taken = match.Cast(3);
+                match.Advance(1.0 / 30.0);
+                if (match.Module.SpellName(match.Hero, 3) == "ZedUlt")
+                {
+                    swapped = match.Now - start;
+                    TestAssert.True(Math.Abs(from.X - match.Hero.Position.X) > 200, $"{what}: he takes the shadow's place");
+                }
+                else TestAssert.False(taken, $"{what}: a press at {match.Now - start:0.00} s with no shadow to go to is refused");
+            }
+            TestAssert.True(swapped > 0, $"{what}: he swaps");
+            TestAssert.True(match.Hero.SpellCooldowns[3] > 30, $"{what}: Death Mark's own cooldown is back ({match.Hero.SpellCooldowns[3]:0.0})");
+            if (dies) TestAssert.False(match.Foe.Alive, $"{what}: it died");
+        }
+    }
+
     // Mission.inibin names the recall item by mode: 2005 (OdinRecall) in ODIN, 2007, which has no spell, in ARAM.
     [Check("authored312.recall-item-of-each-map", Serial = true)]
     public static void RecallItems()
@@ -729,7 +806,7 @@ public static class NewChampions312Checks
         TestAssert.Near(mana - 25, match.Hero.Mana, 3, "half of the 50 mana");
     }
 
-    // Riot: the slow goes with ViQLaunch, a quarter second or so before the charge ends; the right to attack is back when the dash starts.
+    // Riot: the slow goes with ViQLaunch (her speed on the update after), a quarter second or so before the charge ends; the right to attack is back when the dash starts.
     [Check("authored312.vi-the-slow-of-a-kept-charge-ends-first-and-the-dash-gives-the-attack-back")]
     public static void ViQKept()
     {
@@ -748,7 +825,7 @@ public static class NewChampions312Checks
         TestAssert.Near(speed * 0.85, match.Hero.Speed, 0.5, "15 percent slower");
         TestAssert.True(!Attacks(), "no attack while she charges");
         var fast = 0.3 + Ends(() => match.Hero.Speed > speed - 0.5);
-        TestAssert.True(fast is > 3.95 and < 4.45 && Buff(match.Hero, "ViQ") is not null && !Attacks(), $"the slow ends first ({fast})");
+        TestAssert.True(fast is > 3.95 and < 4.6 && Buff(match.Hero, "ViQ") is not null && !Attacks(), $"the slow ends first ({fast})");
         var end = fast + Ends(() => Buff(match.Hero, "ViQ") is null);
         TestAssert.True(end is > 4.4 and < 4.7 && Attacks(), $"the charge ends by itself ({end})");
 
@@ -802,6 +879,28 @@ public static class NewChampions312Checks
         }
     }
 
+    // Riot, 3.11 and 3.12 replays: aims 67, 73 and 162 degrees off the first direction land 43 to 46 degrees off it, as far as they were aimed.
+    [Check("authored312.elastic-slingshot-leaps-within-45-degrees-of-the-charge")]
+    public static void SlingshotCone()
+    {
+        foreach (var (aimed, far, lands, reach) in new[] { (0.0, 600.0, 0.0, 600.0), (30.0, 600.0, 30.0, 600.0), (-40.0, 600.0, -40.0, 600.0), (73.0, 600.0, 45.0, 600.0), (-67.0, 600.0, -45.0, 600.0), (162.0, 500.0, 45.0, 500.0), (-170.0, 4000.0, -45.0, 1150.0) })
+        {
+            using var match = Arena("Zac", 9000);
+            match.Advance(0.3);
+            var from = match.Hero.Position;
+            TestAssert.True(match.Cast(2, at: new Position2(from.X + 800, from.Z)), "E starts");
+            match.Advance(1.6);
+            var turn = aimed * Math.PI / 180.0;
+            match.Runtime.Spells.UpdateCharge(match.Hero, new Amberline.Network.Protocol.ChargePackets.ChargeUpdate(2, false, true, (float)(from.X + far * Math.Cos(turn)), 0f, (float)(from.Z + far * Math.Sin(turn))));
+            match.Advance(0.1);
+            TestAssert.True(Buff(match.Hero, "ZacEMove") is not null, $"{aimed}: he leaps");
+            match.Advance(2.0);
+            var (x, z) = (match.Hero.Position.X - from.X, match.Hero.Position.Z - from.Z);
+            TestAssert.Near(lands, Math.Atan2(z, x) * 180.0 / Math.PI, 1.5, $"aimed {aimed} degrees off");
+            TestAssert.Near(reach, Math.Sqrt(x * x + z * z), 30.0, $"aimed {aimed} degrees off: how far");
+        }
+    }
+
     [Check("authored312.the-end-of-a-charge-names-the-charge-after-a-summoner-spell")]
     public static void ChargeEndAfterSummoner()
     {
@@ -838,6 +937,22 @@ public static class NewChampions312Checks
         TestAssert.True(match.Cast(0, match.Foe), "Q casts");
         match.Advance(0.6);
         TestAssert.Equal(1, SpellHits(match, "Beyond").Count, "the line points ahead of a champion that moves (V3.12)");
+    }
+
+    [Check("authored312.jinx-zap-is-aimed-at-the-point-of-the-cast")]
+    public static void JinxWAim()
+    {
+        // Riot (3.12 replays, 352 casts): the bolt's own cast names the point of the cast up to 1390 units, and a point 1350 units ahead (1346 to 1351) from 1407 on.
+        foreach (var (at, aimed) in new[] { (500.0, 500.0), (1390.0, 1390.0), (1450.0, 1350.0), (3000.0, 1350.0) })
+        {
+            using var match = Arena("Jinx", 8380);
+            TestAssert.True(match.Cast(1, at: new Position2(7000 + at, 7000)), "W casts");
+            match.Advance(1.4);
+            var bolt = match.Log.Casts.Single(cast => cast.SpellHash == Amberline.Simulation.Spells.SpellSystem.ProtocolHash("JinxWMissile"));
+            TestAssert.Near(7000 + aimed, bolt.TargetPosition.X, 3.0, $"the point the bolt is aimed at, cast at {at}");
+            TestAssert.Near(7000, bolt.TargetPosition.Z, 1.0, "on the line of the cast");
+            TestAssert.Equal(1, SpellHits(match).Count, $"the bolt flies its full range, cast at {at}");
+        }
     }
 
     [Check("authored312.jinx-rockets-burst-and-cost-mana-and-the-minigun-winds-up")]
@@ -1070,7 +1185,7 @@ public static class NewChampions312Checks
             Amberline.Network.Sessions.MatchRuntimeNetwork.Configure150(units, match.Runtime);
             if (crit)
                 match.Runtime.Buffs.AddBuff(match.Hero, "TestCritChance", BuffType.Internal, 60.0, match.Hero.NetId, new BuffPayload { CritChance = 1.0 });
-            match.Runtime.HeroStats.Refresh(match.Hero);
+            match.Advance(0.3);
             var slots = new List<int>();
             foreach (var _ in normal)
             {

@@ -13,6 +13,13 @@ public sealed partial class CombatService
         return HealingMultiplier(hero);
     }
 
+    /// <summary>The multiplier of one heal of <paramref name="amount"/> from <paramref name="healer"/>: some auras only touch self-heals.</summary>
+    public double HealingReceivedMultiplier(Entity hero, Entity? healer, double amount)
+    {
+        ArgumentNullException.ThrowIfNull(hero);
+        return HealingMultiplier(hero, healer: healer, amount: amount > 0.0 ? amount : 1.0);
+    }
+
     // sp_RegenTickInterval boundaries crossed by this step (whole seconds of the global simulation clock for both fountains).
     private double FountainTicks(double dt) =>
         Math.Floor((_time + 1e-9) / _fountainTickSeconds) - Math.Floor((_time - dt + 1e-9) / _fountainTickSeconds);
@@ -137,18 +144,18 @@ public sealed partial class CombatService
         1.0 + entity.Buffs.Where(buff => buff.Payload.Has(BuffPayloadField.HealingReceivedMult))
             .Sum(buff => buff.Payload.HealingReceivedMult) > 0.0;
 
-    private double HealingMultiplier(Entity hero, bool lifeSteal = false)
+    private double HealingMultiplier(Entity hero, bool lifeSteal = false, Entity? healer = null, double amount = 1.0)
     {
         // BuffOnHeal of the unit's script buffs: the ghouls' and the revenant's buffs return Health * 0 (they cannot be healed), the zombie
         // buff does once its own full heal is done. Reconstruction: the hook returns the heal for the amount it is given and the shipped ones
-        // are all multiples of it, so it is read once for the amount 1 and the answer is the factor. The Spirit Visage window is one of
+        // are all multiples of it, so the answer over the amount is the factor. The Spirit Visage window is one of
         // them now (batch 149 step 2): Spells/SpiritVisage.luaobj returns Health * 1.15 for a heal whose target is the holder, and its
         // REPLACE_EXISTING window keeps only one such buff however many copies the holder wears, so the amplification is the script's.
         // The hand-written inventory-row x1.15 is gone with it See docs/maintenance/2026-09-21-healing-order.md.
         // Owner-adopted rule, 21 September 2026: reduce the received heal first (the Grievous Wounds stage below), then amplify it
         // once with the scripted factor. The sustain stats are the scripts' own concern, not this stage's: the window raises them
         // and GrievousWound.luaobj's own gated stats hook cuts them, each in its own payload.
-        var scripted = _hooks.ScriptHealingScale(hero, lifeSteal);
+        var scripted = _hooks.ScriptHealingScale(hero, lifeSteal, healer, amount);
         if (scripted <= 0.0) return 0.0;
         var multiplier = Math.Max(0.0, 1.0 + hero.Buffs
             .Where(buff => buff.Payload.Has(BuffPayloadField.HealingReceivedMult))

@@ -840,13 +840,13 @@ public static class BotControllerChecks
     public static void EveryRosterChampionIsABotDrivenByItsCastTemplate()
     {
         var data = GameData.Default;
-        var roster = ChampionCatalog.PlayableNames;
+        var roster = ChampionCatalog.PlayableNames.Where(name => AddedChampions.Served(GameData.Default.Paths, name)).ToArray();
         // The only per-champion data the scripts read is Characters/<Name>/Scripts/TaskCastSpell.luaobj;
         // the Bot/Task scripts themselves are shared (DATA/Scripts). Every champion the shipped files
         // cover runs that file, and every other one is the reconstruction's.
         var withTemplate = roster.Where(champion =>
             File.Exists(data.Paths.Data($"Characters/{champion}/Scripts/TaskCastSpell.luaobj"))).ToArray();
-        TestAssert.True(withTemplate.Length > 0 && withTemplate.Length < roster.Count,
+        TestAssert.True(withTemplate.Length > 0 && withTemplate.Length < roster.Length,
             $"the roster splits into champions with their own TaskCastSpell ({withTemplate.Length}) and the rest");
         TestAssert.True(withTemplate.Contains("Annie"),
             "Annie ships the template the reconstruction is modelled on");
@@ -860,7 +860,7 @@ public static class BotControllerChecks
         // task is not outranked by a kill-hero one.
         var draws = new Dictionary<string, int>();
         var casts = new Dictionary<string, int>();
-        for (var offset = 0; offset < roster.Count; offset += 5)
+        for (var offset = 0; offset < roster.Length; offset += 5)
         {
             var group = roster.Skip(offset).Take(5).ToArray();
             var seat = new List<SessionParticipantDefinition>

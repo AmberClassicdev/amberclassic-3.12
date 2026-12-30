@@ -274,7 +274,7 @@ public static class SpellKnowledge
         ["TrundleCircle"] = new(0, 0, 0, 0.45, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.Displaces, false, false), // Trundle E
         ["trundledesecrate"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.4, false, SpellMove.None, false, false), // Trundle W
         ["TrundlePain"] = new(0, 0, 0, 0, 0, 250, 0.6, 250, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Trundle R
-        ["TrundleTrollSmash"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.Dash, false, false), // Trundle Q
+        ["TrundleTrollSmash"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Trundle Q
         ["TwoShivPoison"] = new(0, 0, 0, 0.3, 3, 200, 1, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Shaco E
         ["UdyrBearStance"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.27, 0, false, SpellMove.None, false, false), // Udyr E
         ["UdyrPhoenixStance"] = new(0, 0, 0, 0, 0, 35, 0.25, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Udyr R

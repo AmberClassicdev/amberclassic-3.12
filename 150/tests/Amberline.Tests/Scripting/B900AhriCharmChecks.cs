@@ -19,13 +19,13 @@ public static class B900AhriCharmChecks
     {
         Row("champion 600 away", bot: false, clicks: false);
         Row("champion clicking away every 0.25 s", bot: false, clicks: true);
-        Row("bot champion 600 away", bot: true, clicks: false);
+        Row("bot champion 700 away", bot: true, clicks: false);
 
         static void Row(string name, bool bot, bool clicks)
         {
             using var match = new Match("Ahri", foeChampion: bot ? "Annie" : "Orianna", foeIsBot: bot);
             match.Hero.Facing = new Position2(1, 0);
-            match.Foe.Position = match.Hero.Position + new Position2(600, 0);
+            match.Foe.Position = match.Hero.Position + new Position2(bot ? 700 : 600, 0); // The bot stays out of its own attack range (625).
             var wire = Observe(match, Team.Order, match.Hero);
             match.Advance(0.2);
             match.Learn(5);
@@ -34,8 +34,9 @@ public static class B900AhriCharmChecks
             bool stunned = false, couldCast = false, couldAttack = false;
             // 1.0.0.150: the bot's brain now starts on its first pass, in the first step, and walks it off the charm's line before the missile
             // lands. This row is about the control, not the bot's dodge: a near-total slow holds it until the charm lands.
-            var hold = bot ? match.Runtime.SpellBuffs.Add(match.Foe, "B900TestHold", Amberline.Core.Buffs.BuffType.Slow, 10.0, match.Hero.NetId,
+            var hold = bot ? match.Runtime.SpellBuffs.Add(match.Foe, "Slow", Amberline.Core.Buffs.BuffType.Slow, 10.0, match.Hero.NetId,
                 new Amberline.Core.Buffs.BuffPayload { MoveSpeedMult = -0.99 }) : null;
+            if (hold is not null) match.Runtime.HeroStats.SettleStats(match.Foe); // His next update: he stays out of his own attack range.
             var clickAt = 0.0;
             var run = B900FearCharmChecks.Follow(match, wire, match.Foe, "AhriSeduce", 3.5, () =>
             {

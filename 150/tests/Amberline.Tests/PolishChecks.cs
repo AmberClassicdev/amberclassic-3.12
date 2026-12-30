@@ -426,6 +426,8 @@ public static class PolishChecks
         annie.Runtime.HeroStats.Refresh(caster);
         annie.Runtime.Tick(0.01);
         TestAssert.True(annie.Cast(0, annie.Hero(1)), "Disintegrate is cast");
+        // 3.11 to 3.13 replays: the item answers at the end of the wind-up, not at the press.
+        for (var i = 0; i < 20; i++) annie.Runtime.Tick(0.0324);
         TestAssert.True(caster.Buffs.Any(b => b.Name == "Sheen"), "an unflagged spell arms Sheen as before");
     }
 

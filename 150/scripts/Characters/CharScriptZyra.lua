@@ -8,6 +8,10 @@ CharOnActivateBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ChampionChampionDelta",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
       Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+  -- The internal buffs every champion carries: the live part of the masteries and the tenacity, and the help to the smaller team.
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "APBonusDamageToTowers",
+      BuffAddType = BUFF_RENEW_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+      Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
 }
 -- Tooltip numbers (the 150 client fills them from the script; Riot's 1.0.0.150 replay f71e8496 of Zyra, SpellTooltipVariables of her own
 -- spellbook): Deadly Bloom and Grasping Roots (+@f3@) = what a plant deals, 6 x her level + 8 (68 at level 10 up to 116 at level 18, +6 at

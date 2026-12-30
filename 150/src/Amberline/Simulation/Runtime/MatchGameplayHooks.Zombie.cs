@@ -105,7 +105,8 @@ public sealed partial class MatchGameplayHooks
         return true;
     }
 
-    public double ScriptHealingScale(Entity unit, bool lifeSteal = false) => Sinks is null ? 1.0 : Sinks.OnHeal(unit, 1.0, lifeSteal);
+    public double ScriptHealingScale(Entity unit, bool lifeSteal = false, Entity? healer = null, double amount = 1.0) =>
+        Sinks is null || amount <= 0.0 ? 1.0 : Sinks.OnHeal(unit, amount, lifeSteal, healer) / amount;
 
     /// <summary>
     /// A swing of Yorick's ghoul or revenant: <c>BuffOnHitUnit</c> of the script buffs the unit holds (<c>YorickSpectralLogic</c> ...,

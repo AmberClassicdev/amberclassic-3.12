@@ -247,7 +247,7 @@ public static partial class ChampionLiveRegressionChecks
         var ally = match.Hero(2);
         ally.Inventory = [new(3065), null, null, null, null, null];
         // Batch 149 step 2: the Spirit Visage window opens from the copy's own OnActivate on the next spell update.
-        Advance(match, .12);
+        Advance(match, .6);
         match.Runtime.HeroStats.Refresh(ally);
         match.Runtime.Buffs.AddBuff(ally, "GrievousWound", BuffType.CombatDehancer, 8,
             match.Hero(1).NetId, new BuffPayload { HealingReceivedMult = -.5 });
@@ -261,11 +261,11 @@ public static partial class ChampionLiveRegressionChecks
         // regeneration exactly instead of hiding it in a tolerance. The window's own +0.2 to HP regeneration is already in the stat.
         var regenPerSecond = ally.HealthRegen;
         TestAssert.Near(.5 * 1.2, match.Runtime.Combat.HealingReceivedMultiplier(ally), 0,
-            "the recipient's window multiplies the heal after the wound, once");
+            "the recipient's window multiplies its own heals after the wound, once");
         Advance(match, .3);
-        TestAssert.Near(100 + 35 * .5 * 1.2 + regenPerSecond * .3, ally.Health, .02, "Monsoon immediate heal uses recipient modifiers");
+        TestAssert.Near(100 + 35 * .5 + regenPerSecond * .3, ally.Health, .02, "Monsoon immediate heal takes the wound, not Spirit Visage (3.12: self-healing)");
         Advance(match, 1.1);
-        TestAssert.Near(100 + 105 * .5 * 1.2 + regenPerSecond * 1.4, ally.Health, .02, "Monsoon later pulses use the same rule");
+        TestAssert.Near(100 + 105 * .5 + regenPerSecond * 1.4, ally.Health, .02, "Monsoon later pulses use the same rule");
         match.Runtime.Buffs.AddBuff(ally, "HealingBlock", BuffType.Internal, 5,
             ally.NetId, new BuffPayload { HealingReceivedMult = -1 });
         TestAssert.Near(0, match.Runtime.Combat.HealingReceivedMultiplier(ally), 0,

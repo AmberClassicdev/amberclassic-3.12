@@ -40,7 +40,7 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
         "RegenerationPotion", "FlaskOfCrystalWater", "CatalystHeal",
         // 3.12: OracleElixirSight is no longer here, it outlives a death (Riot's replays; 150/scripts/Spells/OracleElixirSight.lua).
         "OracleExtractSight", "SpectralFury", "Haste",
-        "ZhonyasRingShield", "LightstrikerBuff", "OdinEntropicClaymore",
+        StasisBuffs.Hourglass, StasisBuffs.Witchcap, "LightstrikerBuff", "OdinEntropicClaymore",
         "Sheen", "LichBane", "SheenDelay", "Rageblade", "WitsEndCounter",
         // 1.0.0.150: BansheesVeilTimer is no longer here, the release's own stub of that script sets PersistsThroughDeath
         // (150/scripts/Patches/BansheesVeilTimer.lua).
@@ -291,13 +291,16 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
         // CharOnSpellCast and BuffOnSpellCast of the script engine, right after cost and cooldown (Reconstruction).
         var spellName = slot is >= 0 and < SpellSystem.ChampionSlotCount ? Spells.ChampionSpellName(hero, slot) : null;
         if (Sinks is not null && spellName is not null) Sinks.OnSpellCast(hero, slot, spellName);
-        // ItemOnSpellCast of the copies the caster wears (batch 147): the same moment as the script cast hooks,
-        // before the hand-written items below. The four converted spell-cast items test
-        // SpellVars.DoesntTriggerSpellCasts themselves (Sivir's Q and W, Ashe's Frost Shot ...).
-        if (spellName is not null) Spells.ItemScripts?.OnSpellCast(hero, slot, spellName);
         // Batch 149 step 5: the Tear family's cast charge is Spells/TearOfTheGoddessTrack.luaobj's own
         // BuffOnSpellCast (BBIf SpellVars.DoesntTriggerSpellCasts … / BBElse if InstanceVars.CooldownResevoir > 0),
         // so nothing is left for a hand-written cast reaction.
+    }
+
+    // ItemOnSpellCast of the copies the caster wears (batch 147). The converted spell-cast items test SpellVars.DoesntTriggerSpellCasts themselves
+    // (Sivir's Q and W, Ashe's Frost Shot ...).
+    public void OnSpellCastDone(Entity hero, int slot, string spellName)
+    {
+        if (slot is >= 0 and < SpellSystem.ChampionSlotCount) Spells.ItemScripts?.OnSpellCast(hero, slot, spellName);
     }
 
     // The same cast hooks for a summoner slot or Recall (batch 164): a cast that is not a champion slot still crosses
@@ -504,6 +507,8 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
         // BuffOnPreMitigationDamage of the target's script buffs (BuildingBlocks engine): the target-side slot after the raw-damage
         // snapshot and before resistance. (BuffOnPreDamage is the slot after resistance, ModifyDamageAfterMitigationBeforeShields.)
         if (Sinks is not null) amount = Sinks.OnPreMitigationDamage(target, source, amount, damageType, sourceKind);
+        // ItemOnPreMitigationDamage of the copies the target wears: the flat block of Doran's Shield comes off the hit before armor.
+        amount = Spells.ItemScripts?.OnPreMitigationDamage(target, source, amount, damageType, sourceKind, sourceKind is null) ?? amount;
         // These target-side scripts run after the raw-damage snapshot but
         // before resistance.  Keeping this boundary explicit preserves item
         // splash/on-hit raw damage.
@@ -1018,6 +1023,7 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
         public CombatBuffView(MatchGameplayHooks owner) => _owner = owner;
         public bool IsPendingActionBlocked(Entity unit) => _owner.IsPendingActionBlocked(unit);
         public double HealingMultiplier(Entity unit) => _owner.Combat.HealingReceivedMultiplier(unit);
+        public double HealingMultiplier(Entity unit, Entity? healer, double amount) => _owner.Combat.HealingReceivedMultiplier(unit, healer, amount);
         public void InterruptBasicAttack(Entity unit) => _owner.Combat.InterruptBasicAttack(unit);
         public void InterruptBasicAttack(Entity unit, out bool cancelledWindup) =>
             cancelledWindup = _owner.Combat.InterruptBasicAttack(unit) > 0;
@@ -1062,8 +1068,16 @@ public sealed partial class MatchGameplayHooks : ICombatHooks, IHeroStatsHooks, 
             _owner.Spells.OnUnitBuffRemoved(unit, buff);
             _owner.LoadoutHooks?.OnBuffRemoved(unit, buff);
         }
-        public bool AllowBuffAdd(Entity unit, string name, BuffType type, ref double duration, Entity adder, int? maxStack) =>
-            _owner.Sinks?.AllowBuffAdd(unit, adder, name, ref duration, (double)type, maxStack ?? 1) ?? true;
+        // Tenacity never shortens a knock-up or a knock-back: in 52 recorded matches of 3.11 to 3.13 they last their full time on every champion
+        // (Dragon Strike 369 of 370, Rupture 315 of 315, Apprehend 298 of 299). The scripts' tables see them as stuns
+        // (BbBuffRuntime.TypeForOldScripts), so they may refuse one and not change its duration.
+        public bool AllowBuffAdd(Entity unit, string name, BuffType type, ref double duration, Entity adder, int? maxStack)
+        {
+            var full = duration;
+            var allowed = _owner.Sinks?.AllowBuffAdd(unit, adder, name, ref duration, (double)type, maxStack ?? 1) ?? true;
+            if (type is BuffType.Knockup or BuffType.Knockback) duration = full;
+            return allowed;
+        }
         public void OnAmmoTimer(Entity unit, BuffState buff) => _owner.Sinks?.OnAmmoTimer(unit, buff);
     }
 

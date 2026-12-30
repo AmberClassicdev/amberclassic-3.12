@@ -3,7 +3,7 @@ using Amberline.Simulation.Bots.Brains;
 
 namespace Amberline.Tests.Bots;
 
-/// <summary>1.0.0.150 (23 December 2026): the hard bots' fights on the Crystal Scar ("hard@dominion", BotTuning.Firmer).</summary>
+/// <summary>1.0.0.150 (23 December 2026): the hard bots' fights on the Crystal Scar ("hard@dominion").</summary>
 public static partial class BrainChecks
 {
     [Check("brain.150-hard-bots-hold-an-even-fight-on-the-crystal-scar")]
@@ -11,7 +11,7 @@ public static partial class BrainChecks
     {
         var set = BotTuning.BuiltIn();
         var scar = set["hard", BotTuning.ModeOf(GameMaps.CrystalScar, false)];
-        var rift = set["hard", BotTuning.ModeOf(1, false)];
+        var plain = BotTuning.Hard;
 
         TeamMind.Stance Alone(BotTuning tuning, double health)
         {
@@ -25,11 +25,11 @@ public static partial class BrainChecks
         }
 
         TestAssert.Equal(TeamMind.Stance.Engage, Alone(scar, 500), "it goes into an even fight");
-        TestAssert.Equal(TeamMind.Stance.Even, Alone(rift, 500), "on the Rift it waits for better");
+        TestAssert.Equal(TeamMind.Stance.Even, Alone(plain, 500), "the profile itself waits for better");
         TestAssert.Equal(TeamMind.Stance.Even, Alone(scar, 560), "a little behind, it holds its ground");
-        TestAssert.Equal(TeamMind.Stance.Leave, Alone(rift, 560), "on the Rift it leaves");
-        TestAssert.Equal(TeamMind.Stance.Leave, Alone(scar, 3000), "a lost fight is still left");
+        TestAssert.Equal(TeamMind.Stance.Leave, Alone(plain, 560), "where the profile itself leaves");
+        // It learned to stay longer: it leaves where it would fall for next to nothing.
+        TestAssert.Equal(TeamMind.Stance.Leave, Alone(scar, 8000), "a lost fight is still left");
         TestAssert.Equal(BotTuning.Normal.TeamEngage, set["normal", "dominion"].TeamEngage, "the other difficulties keep their own numbers");
-        TestAssert.Equal(BotTuning.Hard.TeamEngage, set["hard", "aram"].TeamEngage, "and so do the other modes");
     }
 }

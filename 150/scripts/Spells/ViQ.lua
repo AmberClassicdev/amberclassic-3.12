@@ -115,8 +115,9 @@ BuffOnUpdateActionsBuildingBlocks = {
           PositionVar = "EndPos" } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViQLaunch", ResetDuration = 0 } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViQVFX", ResetDuration = 0 } },
+      -- ViQMissile leaves from her feet and stays on the ground (458 of 458 in the 3.11 to 3.13 replays), as a cast from her own position does.
       { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "EndPos", EndPosVar = "EndPos",
-          OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
+          OverrideCastPosition = true, OverrideCastPosVar = "Owner", SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
           OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
           UpdateAutoAttackTimer = false } },
       { Function = BBEndChargeCast150, Params = { OwnerVar = "Owner", SlotNumber = 0, AimVar = "Aim" } },

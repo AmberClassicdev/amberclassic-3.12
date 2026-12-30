@@ -54,14 +54,11 @@ UpdateSelfBuffStatsBuildingBlocks = {
 }
 -- The rotation starts on the first damage Vilemaw takes (CharScriptWorm's CharOnPreDamage answers the same way) and its timers then run while Vilemaw
 -- lives; they act only while Leashed.luaobj holds a target (TT_ActionTimer).
--- Reconstruction: the first timer is CharScriptWorm's 0.5 s ActionTimer poll (Spells/ActionTimer.luaobj, 1.0.0.132). The Vortex waits 20 s from
--- the first hit (TT_SpiderbossVortexCD): Riot's Vilemaw did not cast it in a 12 s fight (replay 1.0.0.151 0b45a6be), see TT_ActionTimer.
+-- Reconstruction: the first timer is CharScriptWorm's 0.5 s ActionTimer poll (Spells/ActionTimer.luaobj, 1.0.0.132). The Vortex is
+-- ready from the first hit (3.03 and 3.10 replays), see TT_ActionTimer.
 CharOnPreDamageBuildingBlocks = {
   { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "TT_ActionTimer" }, SubBlocks = {
     { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "TT_ActionTimer2" }, SubBlocks = {
-      { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "TT_SpiderbossVortexCD", BuffAddType = BUFF_REPLACE_EXISTING,
-        StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 20, BuffVarsTable = "NextBuffVars", TickRate = 0,
-        CanMitigateDuration = false, IsHiddenOnClient = true } },
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "TT_ActionTimer", BuffAddType = BUFF_REPLACE_EXISTING,
         StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 0.5, BuffVarsTable = "NextBuffVars", TickRate = 0,
         CanMitigateDuration = false, IsHiddenOnClient = true } },

@@ -318,19 +318,23 @@ public static class SpellPackets
     /// ColorRemapFX (<c>0xE4</c>, 22 bytes): <c>[0xE4][0 u32][fading in u8][fade time f32][team i32][color b,g,r,a][max weight f32]</c>.
     /// The stock client's handler (the 0xE4 case) reads the flag at 5 and the team at 10 only: a team other than 0 must be the local
     /// player's (100 with no player), otherwise the packet is dropped; then the flag picks the colour-remap manager's fade in or fade out. The
-    /// header carries no unit, so the packet is global. Fade-outs carry no colour (<c>BBFadeOutColorFadeEffect</c> has only the time and the team).
+    /// header carries no unit, so the packet is global. Fade-outs carry no colour (<c>BBFadeOutColorFadeEffect</c> has only the time and the team):
+    /// they end after the team, 14 bytes, in the replays of 3.11 to 3.13.
     /// </summary>
     public static PlaintextPacket ColorRemapFx(bool fadeIn, float fadeTime, int teamId, uint color, float maxWeight)
     {
         if (!float.IsFinite(fadeTime) || fadeTime < 0 || !float.IsFinite(maxWeight)) throw new ArgumentOutOfRangeException(nameof(fadeTime));
-        using var writer = ProtocolEncoding.Writer(22, out var stream);
+        using var writer = ProtocolEncoding.Writer(fadeIn ? 22 : 14, out var stream);
         writer.Write((byte)0xE5);
         writer.Write(0u);
         writer.Write((byte)(fadeIn ? 1 : 0));
         writer.Write(fadeTime);
         writer.Write(teamId);
-        writer.Write(color);
-        writer.Write(maxWeight);
+        if (fadeIn)
+        {
+            writer.Write(color);
+            writer.Write(maxWeight);
+        }
         writer.Flush();
         return Packet(stream, LeaguePacketReliability.Reliable);
     }

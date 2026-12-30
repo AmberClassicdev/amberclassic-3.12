@@ -22,6 +22,10 @@ OnBuffActivateBuildingBlocks = {
         EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = false,
         FollowsGroundTilt = false, FacesTarget = false } },
+    -- Seen by Zac's own player only (3.11: 200 of 200 chunks in the game he recorded, none in the four others).
+    { Function = BBSpellEffectCreate, Params = { EffectName = "ZacChunk_SelfHighlight.troy", BindObjectVar = "Owner", TargetObjectVar = "Nothing",
+        Flags = 0, EffectIDVar = "Glow", SpecificUnitOnlyVar = "Attacker", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = true,
+        FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false, SendsCaster = true } },
   } },
 }
 BuffOnUpdateActionsBuildingBlocks = {

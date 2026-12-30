@@ -144,6 +144,7 @@ public static class BbXerathChecks
         TestAssert.True(Buff(hero, "XerathLocusOfPower") is not null, "still on after seven and a half seconds");
         match.Advance(1.0);
         TestAssert.True(Buff(hero, "XerathLocusOfPower") is null, "off after its eight seconds");
+        match.Runtime.HeroStats.SettleStats(hero); // His next update.
         TestAssert.Near(0.0, hero.MagicPenetrationPercent - penetration, 0.001, "and the penetration is gone");
         TestAssert.True(CharacterState.Of(hero).CanMove, "he can move again");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));

@@ -6,6 +6,10 @@
 -- attack applies may count; Effect5 (15-55) is not used.
 -- While the strike is held Darius stands and runs with the axe raised: Spell2_Idle and Spell2_Run of the 150 animation file replace
 -- Idle1, Idle2 and Run (the RiotZed 4.17 kit names the same three; there the stance ends about 0.3 s after the cast, here with the buff).
+-- 3.11 to 3.13 replays: 20 more attack range while the strike is held (298 of 298 changes).
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 20 } },
+}
 OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "DamagePercent", RequiredVarTable = "InstanceVars" } },
   { Function = BBRequireVar, Params = { RequiredVar = "SlowPercent", RequiredVarTable = "InstanceVars" } },

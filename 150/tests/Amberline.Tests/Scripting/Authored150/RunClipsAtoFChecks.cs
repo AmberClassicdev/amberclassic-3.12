@@ -16,8 +16,10 @@ public static partial class ChampionLiveRegressionChecks
     {
         if (hero.Buffs.FirstOrDefault(b => b.Name == "ProbeHaste") is { } old) match.Runtime.Buffs.RemoveBuff(hero, old.Slot);
         match.Runtime.Tick(0.1);
+        match.Runtime.HeroStats.SettleStats(hero); // His next update.
         if (speed > hero.Speed)
             match.Runtime.Buffs.AddBuff(hero, "ProbeHaste", BuffType.Haste, 60.0, hero.NetId, new BuffPayload { MoveSpeedPercent = speed / hero.Speed - 1.0 });
+        match.Runtime.HeroStats.SettleStats(hero);
         match.Runtime.Tick(0.6);
         if (speed > 0.0) TestAssert.Near(speed, hero.Speed, 0.05, "the speed asked for");
     }

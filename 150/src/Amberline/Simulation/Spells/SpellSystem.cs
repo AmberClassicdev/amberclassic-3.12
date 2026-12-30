@@ -58,6 +58,9 @@ public sealed partial class SpellSystem
     /// </summary>
     internal Bb.BbUnitCharacterModule? UnitScripts { get; set; }
 
+    /// <summary>Runs the <c>BuffOnUpdateStats</c> of a hero's buffs at the start of his pass: one handler for each buff runtime of the match.</summary>
+    internal Action<Entity>? StatsHooksOfPass { get; set; }
+
     /// <summary>The mastery/loadout hooks, so the summoner bindings can reach the hero's <c>BbLoadoutOwner</c>.</summary>
     internal Bb.BbLoadoutHooks? LoadoutHooks { get; set; }
 
@@ -70,8 +73,8 @@ public sealed partial class SpellSystem
     // Recall's windup, channel length and buff time are the shipped Recall.luaobj's (ChannelDuration 8.0, BBSpellBuffAdd 7.9).
     public const int RecallSlot = 10;
     // Reconstruction: retail walks the caster into range and casts on arrival, but the rule that does it (approach point, re-plan
-    // cadence, when it gives up) is server-only native code; no capture or binary here contains it and Hero.lua has no approach
-    // rule. The 4 s give-up time and the approach details are this emulator's.
+    // cadence, when it gives up) is server-only native code; no binary here contains it and Hero.lua has no approach
+    // rule. The 4 s give-up time is this emulator's; the approach to a unit follows Riot's 3.11 to 3.15 replays (ApproachDepth312).
     public const double PendingCastTimeoutSeconds = 4.0;
     // 1.0.0.132 (batch 772, wiki 129.44): SummonerFlash.luaobj's SelfExecute clamps the cast point to 400 along the facing (BBIf Distance > 400,
     // BBGetPointByUnitFacingOffset 400); 126's script read 475. The announced landing and its staging search take the script's reach.
@@ -108,6 +111,13 @@ public sealed partial class SpellSystem
     private double _passNextAt = double.NegativeInfinity;
     private double _passStep = double.NaN;
     private bool _passDue;
+
+    // One counter each for the match, shared by every champion's, item's and mastery's scripts (BbSpellHost.NextCharacterDataId, NextFadeId): the
+    // client keys a unit's layers and fades by the id alone. Riot's ids in the 3.11 and 3.12 replays grow through the match (Shyvana's dragon: 3310, 6253, 7260).
+    private uint _characterDataId;
+    private short _fadeId;
+    internal uint NextCharacterDataId() => unchecked(++_characterDataId);
+    internal short NextFadeId() => unchecked(++_fadeId);
 
     public SpellSystem(
         WorldState world,
@@ -390,14 +400,12 @@ public sealed partial class SpellSystem
             return Failure("spell slot is sealed (BBSealSpellSlot)", SpellCastFailure.Disabled);
         // the owner's can-use callback with the spell's own flags: silence, fear, sleep,
         // taunt, suppression and the other cannot-cast states, and CantCastWhileRooted (Deceive, EzrealArcaneShift, BlindMonkQTwo,
-        // BlindMonkWOne and Pounce) for a unit that cannot move. A cast requested during a dash whose clip is locked is queued until
-        // the landing, so that forced move does not count as a root here (owner decision B3 #10, HandleCastRequest); during an unlocked
-        // dash the cast goes at once (owner, 3 November 2026), so the dash's CanMove-off counts, as it does for Flash and as the client
-        // greys the slot.
+        // BlindMonkWOne and Pounce) for a unit that cannot move. 3.12: a dash is not a root by itself, only its script can take the
+        // move bit (HeroStatsService.Snapshot); in Riot's 3.11 to 3.13 replays Broken Wings is cast inside Valor's dash (9 times).
         SpellData? spellData = null;
         try { spellData = CastSpellData(hero, slot); }
         catch (InibinException) { /* no spell record: every flag takes the client default (false) */ }
-        if (!SpellOwnerGate.CanUse(hero, spellData, forcedMoveClearsCanMove: !hero.AnimationLocked))
+        if (!SpellOwnerGate.CanUse(hero, spellData))
             return Failure("caster cannot cast in its control state", SpellCastFailure.Disabled);
         return null;
     }
@@ -416,7 +424,7 @@ public sealed partial class SpellSystem
         try { spell = CastSpellData(hero, slot); }
         catch (InibinException) { return false; }
         if (!SpellOwnerGate.ControlBlocks(hero, spell) || spell.RawFlag("SpellData*UseChargeChanneling") ||
-            hero.AnyBuffOrStatus(buff => buff.Name == "ZhonyasRingShield" || buff.Type == BuffType.Invulnerability && buff.DisablesActions))
+            hero.AnyBuffOrStatus(buff => StasisBuffs.Is(buff.Name) || buff.Type == BuffType.Invulnerability && buff.DisablesActions))
             return false;
         var probe = new Position3(hero.Position.X, 0.0, hero.Position.Z);
         var verdict = _championDispatcher.Validate(this, hero, slot, 0u, probe, now);
@@ -466,18 +474,16 @@ public sealed partial class SpellSystem
         var queued = hero.PendingCast;
         hero.PendingCast = null;
         var req = request;
-        // Owner decision, 3 November 2026 ("Cast at once", batch 663; replaces playtest B3 #10's "every cast requested mid-dash queues"):
-        // the original game casts a spell pressed during a dash at once (Riven's Blade of the Exile and Ki Burst during Valor: the shipped
-        // Broken Wings seals only Valor for its own dash, a block a retail queue would not need). Only a dash whose clip is locked holds it:
-        // its script's BBPlayAnimation Lock=true (Lee Sin's Q2 and W, Tumble, Pounce, Bladesurge, Broken Wings' strikes ...), whose lock the
-        // stock client keeps until the landing's 0x2B unlock and while which it refuses every other play, so the cast's gesture would be
-        // lost (B3 #10: Lee Sin's Q2 -> R showed no kick). Such a cast queues without an approach, in press order (batch 659), and Tick
-        // fires it on the first spell tick after the landing. Valor plays Spell3 with Lock=false, Rocket Jump, Cataclysm and the net's flip
-        // play no clip. What a script blocks still blocks: the spell's own flags, SetCanCast, a seal, a silence (CanCast refuses at once).
-        // Foreign displacements carry a Stun that already rejects spells; their summoners (Cleanse, Ignite) keep the immediate path.
+        // A champion spell pressed during the hero's own dash. 3.12: an instacast goes at once, the dash's clip locked or not. In Riot's 3.11 to 3.13
+        // replays (142 matches) they go off under a locked clip by the hundred: Iron Will inside Safeguard (Lee Sin, 326), Ruthless Predator
+        // inside Slice and Dice (Renekton, 52), Feint inside Shadow Dash (Shen, 13), Bloodlust inside Spinning Slash (Tryndamere, 13), Broken Wings' buffer.
+        // A spell that is no instacast does not (Ki Burst: 0 of the 290 cast within a second of a Broken Wings strike). Reconstruction: it waits for the
+        // end of the dash, in press order (batch 659), and Tick fires it on the first spell tick after the landing. The client does send such a
+        // press; the replays show when a spell goes off, not whether Riot's server kept an early press. A dash whose clip is not locked (Valor,
+        // Rocket Jump, Cataclysm) holds nothing.
+        // What a script blocks still blocks: the spell's own flags, SetCanCast, a seal, a silence (CanCast refuses at once).
+        // Foreign displacements carry a Stun that already rejects spells.
         var held = hero.AnimationLocked;
-        var dashing = hero.Alive && hero.ForcedMove is { Completed: false } move &&
-            move.SourceNetId == hero.NetId && held;
         // A script dash records the unit that ADDED its buff as the move's source (BbScriptMoves.Origin: Rocket Grab's pull is Blitzcrank's), and
         // Lee Sin's Q2 buff is added with the marked enemy as its attacker, so his own dash is not "his own" by that id. For a champion spell the
         // source does not matter: a foreign displacement stuns, and CanCast refuses the stunned hero before this flag is read.
@@ -489,14 +495,10 @@ public sealed partial class SpellSystem
             // A summoner slot a script sealed (Zhonya's stasis, Yorick's ghouls, Gate, Xerath's Locus, Skarner's Impale ...) is disabled in the
             // second spellbook's cast bits (SpellSlotSeals); the refusal comes before any queueing or approach.
             if (hero.SpellSeals.IsSealed(true, req.Slot)) return false;
-            // Summoners share the queue behind a locked dash; HandleSummonerCast validates at landing. During an unlocked dash
-            // they cast at once. Flash and Revive fall through and are refused now (retail greys them).
-            if (dashing && (uint)req.Slot < SummonerSlots.Length && !SummonerRefusesDash(hero, req.Slot))
-            {
-                OnSpellRequestAccepted(hero);
-                hero.PendingCast = QueueBehindDash(queued, new PendingCastState(req, now + PendingCastTimeoutSeconds));
-                return true;
-            }
+            // 3.12: a summoner spell goes at once during any dash, its clip locked or not. Riot's 3.11 to 3.13 replays: Flash inside Pounce,
+            // Shadow Dash, Spinning Slash, Broken Wings, Leap Strike, Rocket Jump and Arctic Assault, Barrier inside Tumble and Pounce, Ignite
+            // inside Broken Wings, Exhaust inside Urchin Strike. Flash ends the dash where it lands (BbScriptMoves.Teleport); a dash whose
+            // script takes the move bit (Tumble, Slice and Dice, Unstoppable Force) refuses it through Flash's own CanCast.
             // Reconstruction: a unit-targeted summoner (Ignite, Exhaust, Smite) requested out of range walks into range like any
             // other unit-targeted cast instead of being refused; the stock server's approach is native code.
             if (SummonerOutOfRangeTarget(hero, req) is { } farTarget)
@@ -516,6 +518,8 @@ public sealed partial class SpellSystem
             // script has no such block, so the stop is made here). The 150 summoner records carry BelongsToAvatar: their cast goes to the avatar's
             // spellbook, not to the champion's, where the channel is.
             if (teleports) OnSpellRequestAccepted(hero);
+            // A champion spell already held behind this locked dash keeps its place: the summoner spell went out on its own.
+            if (moving && hero.Alive) hero.PendingCast ??= queued;
             hero.MatchStatistics.RecordCast(req.Slot, summoner: true);
             return true;
         }
@@ -524,8 +528,10 @@ public sealed partial class SpellSystem
         if (HoldsCharge(hero)) return false;
         NoteChargePress(hero, req.Slot);
         var validation = CanCast(hero, req.Slot, req.TargetNetId, req.Position, now, req.EndPosition);
-        if (!validation.Allowed || moving)
+        if (!validation.Allowed || moving && !CastSpellData(hero, req.Slot).IsInstant)
         {
+            // A press that is refused, a Broken Wings under its own cooldown say, leaves the spells held behind the dash alone.
+            if (moving) hero.PendingCast = queued;
             if (!validation.Allowed && validation.Failure != SpellCastFailure.Range) return false;
             var point = PendingCastPoint(hero, req);
             if (point is null) return false;
@@ -540,7 +546,9 @@ public sealed partial class SpellSystem
         if (!KeepsChannel(hero, req.Slot)) OnSpellRequestAccepted(hero);
         StopCastGesture(hero);
         // Batch 929: a press that replaces a cast walking into range finds that approach as the hero's route, which is not a walk to hand back.
-        ExecuteCastEndingApproach(hero, req, now, queued is not null);
+        ExecuteCastEndingApproach(hero, req, now, queued is not null && !moving);
+        // The spells held behind the locked dash keep their place: the instacast went out on its own.
+        if (moving && hero.Alive) hero.PendingCast ??= queued;
         return true;
     }
 
@@ -712,6 +720,14 @@ public sealed partial class SpellSystem
         // keeps Annie, Shaco, and pet projectiles in the same source order.
         TickSharedProjectiles(dt);
         _championDispatcher.TickSharedProjectilePhase(this, dt);
+        // The pass begins with every hero's stats (HeroStatsService.SettleStats): before the buffs that end on it leave, and before its hooks add any.
+        if (_heroStats is not null && Buffs.ExpiresOnHolderPass)
+            foreach (var hero in _world.Entities.Values.Where(entity => entity.UnitType == UnitType.Hero).ToArray())
+            {
+                if (_time + 1e-9 < _passNextAt && hero.SettledBuffs is not null) continue;
+                StatsHooksOfPass?.Invoke(hero);
+                _heroStats.SettleStats(hero);
+            }
         // A pending Infernal Guardian may register Tibbers while the hero
         // loop is running. Snapshot the ordered collection before ticking so
         // registration cannot invalidate its enumerator.
@@ -860,16 +876,24 @@ public sealed partial class SpellSystem
         // Batch 362 (owner finding 3, Ashe E: "does not cast when Ashe arrives the required spot when it's really far away"): the give-up clock
         // restarts each time a champion's walk closes in on its point, so a walk that makes progress fires on arrival however long it takes
         // (Hawkshot from 5000 units walks about eleven seconds, and the clock used to drop the cast on the way). A hero that does not get closer
-        // for PendingCastTimeoutSeconds still gives up. Reconstruction: the give-up time is this emulator's, not retail's; summoner approaches keep
-        // the plain clock (their ranges are short). The gap is measured to the cast's point (PendingCastPoint); the firing point lies on the line
-        // to it, so closing in on the point is closing in on the range.
-        if (!pending.Request.IsSummoner && PendingCastPoint(hero, pending.Request) is { } aimedAt)
+        // for PendingCastTimeoutSeconds still gives up. Reconstruction: the give-up time is this emulator's, not retail's. 3.12: summoner spells
+        // and items too (a target a little slower than the hero is reached after more than four seconds). The gap is measured to the cast's
+        // point (PendingCastPoint); the firing point lies on the line to it, so closing in on the point is closing in on the range.
+        if (PendingCastPoint(hero, pending.Request) is { } aimedAt)
         {
             var gap = Distance(hero.Position, aimedAt);
             if (gap < pending.BestGap - 1.0)
             {
                 pending.BestGap = gap;
+                pending.BestGapAt = _time;
                 pending.Deadline = _time + PendingCastTimeoutSeconds;
+            }
+            // 3.12: a unit that walks away is first farther than at the press (the hero starts from a stand), so the gap is compared with a
+            // second ago, not with the closest of the whole walk: the hero kept closing in and the cast was still dropped after four seconds.
+            else if (_time >= pending.BestGapAt + 1.0)
+            {
+                pending.BestGap = gap;
+                pending.BestGapAt = _time;
             }
         }
         if (_time >= pending.Deadline)
@@ -886,8 +910,15 @@ public sealed partial class SpellSystem
                 return;
             }
             hero.PendingCast = null;
-            if (HandleSummonerCast(hero, pending.Request, _time))
-                hero.MatchStatistics.RecordCast(pending.Request.Slot, summoner: true);
+            var walk = ApproachEnd(hero);
+            if (!HandleSummonerCast(hero, pending.Request, _time)) return;
+            hero.MatchStatistics.RecordCast(pending.Request.Slot, summoner: true);
+            StopApproach(hero, walk);
+            return;
+        }
+        if (IsItemSlot(pending.Request))
+        {
+            TickPendingItem(hero, pending);
             return;
         }
         var check = CanCast(hero, pending.Request.Slot, pending.Request.TargetNetId,
@@ -896,7 +927,9 @@ public sealed partial class SpellSystem
         if (check.Allowed)
         {
             hero.PendingCast = null;
+            var walk = ApproachEnd(hero);
             ExecuteCastEndingApproach(hero, pending.Request, _time, endsApproach: true);
+            StopApproach(hero, walk);
             return;
         }
         if (check.Failure != SpellCastFailure.Range)
@@ -913,12 +946,77 @@ public sealed partial class SpellSystem
         ContinueApproach(hero, pending, point.Value);
     }
 
-    /// <summary>The re-plan cadence of a queued cast that walks into range (champion spells and summoners alike).</summary>
+    /// <summary>The match's item uses, for an item pressed out of range (<see cref="ApproachForItem"/>); null leaves such a use refused.</summary>
+    internal Items.ItemService? ItemUses { get; set; }
+
+    private static bool IsItemSlot(SpellCastRequest request) =>
+        !request.IsSummoner && request.Slot >= ChampionSlotCount && request.Slot < ChampionSlotCount + Inventory.SlotCount;
+
+    /// <summary>
+    /// 3.12: an item used out of its range walks into range and is used there, like a spell. Riot's 3.11 to 3.15 replays: Bilgewater Cutlass and
+    /// Blade of the Ruined King used at 557 to 578 units end a walk whose route stops about half their 450 range from the target, and the
+    /// wards placed at 570 to 605 units one that stops about 300 units from the point.
+    /// </summary>
+    internal bool ApproachForItem(Entity hero, SpellCastRequest request, double now)
+    {
+        if (!hero.Alive || !IsItemSlot(request) || HoldsCharge(hero) || PendingCastPoint(hero, request) is not { } point) return false;
+        OnSpellRequestAccepted(hero);
+        hero.PendingCast = new PendingCastState(request, now + PendingCastTimeoutSeconds)
+            { LastMovePoint = point, NextMoveRetryAt = now + HeroAttackOrderSystem.ScanSeconds, ItemId = ItemIn(hero, request.Slot) };
+        ApproachCastPoint(hero, request, point);
+        return true;
+    }
+
+    private static int ItemIn(Entity hero, int slot) => hero.Inventory[slot - ChampionSlotCount]?.ItemId ?? 0;
+
+    private void TickPendingItem(Entity hero, PendingCastState pending)
+    {
+        var request = pending.Request;
+        // Sight is read on every step, as for a spell: a target that steps into fog ends the approach.
+        if (ItemIn(hero, request.Slot) == pending.ItemId && PendingCastPoint(hero, request) is { } point)
+        {
+            // Cleared before the use, whose script may give the hero an order of its own.
+            hero.PendingCast = null;
+            var walk = ApproachEnd(hero);
+            var used = ItemUses!.Use(hero, new Items.ItemUseRequest(
+                checked((byte)request.Slot), request.Position, request.EndPosition, request.TargetNetId, false));
+            if (used.Accepted) StopApproach(hero, walk);
+            else if (used.Reason == Items.ItemService.OutOfRange)
+            {
+                hero.PendingCast = pending;
+                ContinueApproach(hero, pending, point);
+            }
+            return;
+        }
+        hero.PendingCast = null;
+    }
+
+    private static Position2? ApproachEnd(Entity hero) => hero.Waypoints.Count > 0 ? hero.Waypoints[^1] : null;
+
+    /// <summary>
+    /// The approach's route goes on well inside the range (<see cref="ApproachDepth312"/>), so the cast that ends it stops the hero. Riot's 3.11 to
+    /// 3.15 replays: a one-point path at the cast's own position within 0.4 s of most such casts (Ignite, Exhaust, Smite, the Cutlass and the
+    /// Ruined King). A champion spell sends its own stop (BbChampionModule); a route the cast itself replaced and a dash are left alone.
+    /// </summary>
+    private void StopApproach(Entity hero, Position2? end)
+    {
+        if (end is null || !hero.Alive || hero.ForcedMove is not null || ApproachEnd(hero) != end) return;
+        hero.Waypoints.Clear();
+        hero.Target = null;
+        if (_effects.IsReferenceReady(hero)) _effects.SendWaypoints(hero, _movement.InstallStop(hero), _world.Clock.SyncId());
+    }
+
+    /// <summary>
+    /// The re-plan cadence of a queued cast that walks into range (champion spells, summoners and items alike). 3.12: toward a unit, when it
+    /// enters another 50-unit cell, as an attack's chase does; in Riot's 3.11 to 3.15 replays 190 of 208 new routes of such an approach to a
+    /// moving unit came after its cell changed, 0.1 to 0.25 s apart for most.
+    /// </summary>
     private void ContinueApproach(Entity hero, PendingCastState pending, Position2 point)
     {
         var previous = pending.LastMovePoint;
         if (hero.AnyBuffOrStatus(buff => buff.Type == BuffType.Snare || buff.Payload.MovementDisabled)) return;
-        if (previous is Position2 old && DistanceSquared(old, point) <= 120.0 * 120.0 &&
+        if (previous is Position2 old && (AimsAtUnit(hero, pending.Request)
+                ? HeroAttackOrderSystem.CellOf(old) == HeroAttackOrderSystem.CellOf(point) : DistanceSquared(old, point) <= 120.0 * 120.0) &&
             (hero.Waypoints.Count > 0 || hero.Target is not null || _time < pending.NextMoveRetryAt)) return;
         pending.LastMovePoint = point;
         pending.NextMoveRetryAt = _time + HeroAttackOrderSystem.ScanSeconds;
@@ -952,6 +1050,19 @@ public sealed partial class SpellSystem
         finally { hero.Position = home; }
     }
 
+    /// <summary>
+    /// 3.12: the part of its cast range a walk toward a unit goes to; the cast goes off on the way, as soon as the unit is in range. Riot's 3.11 to
+    /// 3.15 replays, casts made at the edge of the range (Ignite 600, Exhaust 550, Malefic Visions 650, Null Lance 650, Leap Strike 700 and others):
+    /// the last route before the cast ends at 0.5 of the range from the target, whatever the spell. A route that ended at the edge itself left the
+    /// hero standing there while the unit walked on: he stopped, walked, stopped again, and Ignite never went off on a unit walking away.
+    /// </summary>
+    private const double ApproachDepth312 = 0.5;
+
+    private bool AimsAtUnit(Entity hero, SpellCastRequest request) =>
+        request.IsSummoner ? SummonerSpellData(hero, request.Slot)?.TargetsUnit == true
+        : IsItemSlot(request) ? ItemUses?.AimOf(hero, request.Slot)?.TargetsUnit == true
+        : SlotTargetsUnit(hero, request.Slot);
+
     private void ApproachCastPoint(Entity hero, SpellCastRequest request, Position2 point)
     {
         // Playtest B2 NL2: keep the queued cast but send nothing mid-dash; a
@@ -965,26 +1076,30 @@ public sealed partial class SpellSystem
         hero.LastAttackStopPoint = null;
         if (attacking && _effects.IsReferenceReady(hero)) _effects.SendStopAttack(hero);
         Func<Entity, bool>? visible = _targetVisible is null ? null : other => _targetVisible(hero, other);
-        var spell = request.IsSummoner ? SummonerSpellData(hero, request.Slot)! : CastSpellData(hero, request.Slot);
-        // Playtest B2 AE4: walk to the nearest firing point inside the
+        var item = IsItemSlot(request);
+        var spell = request.IsSummoner ? SummonerSpellData(hero, request.Slot)! :
+            item ? ItemUses!.AimOf(hero, request.Slot)!.Value.Spell : CastSpellData(hero, request.Slot);
+        // Playtest B2 AE4: walk to a point inside the
         // centre-to-centre cast range, as attack pursuit does. Routing to the
         // unit centre ends in a wait anchor when a wave surrounds the target.
-        var unitCast = request.IsSummoner ? spell.TargetsUnit : SlotTargetsUnit(hero, request.Slot);
+        var unitCast = AimsAtUnit(hero, request);
         var target = unitCast && _heroOrders is not null ? _world.Get(request.TargetNetId) : null;
         // The firing point follows the range the champion's own validation applies: the one for the current rank.
         // Batch 331: plus the hero's FlatCastRangeMod, as the champion validation adds it (BbChampionModule.Validate).
         var range = request.IsSummoner ? SummonerCastRange(spell.Name)
+            : item ? spell.CastRangeAt(1)
             : (_championDispatcher.CastRange(hero, request.Slot)
                ?? spell.CastRangeAt((uint)request.Slot < hero.SpellRanks.Count ? hero.SpellRanks[request.Slot] : 0)) + hero.FlatCastRangeMod;
         // Batch 175 (owner finding 21, 24 October 2026: "casting R out of range creates odd minimap pathing: he heads to the teleport target and
         // then back"): a point cast out of range walks to the nearest firing point inside its range, as a unit cast does (playtest B2 AE4), not to
         // the point itself. Gate's cast from the minimap walked 1023 units toward its 6499-unit target before the cast fired at 5497 units.
         // Reconstruction: retail's point approach is native code; the firing point is the one the unit approach uses.
-        var firing = unitCast ? point : FiringPoint(hero.Position, point, range);
+        // 3.12: a ward's walk ends at half its range, as a unit cast's (ApproachForItem).
+        var firing = unitCast ? point : FiringPoint(hero.Position, point, range, item ? range * ApproachDepth312 : Math.Max(0.0, range - 3.0));
         var reach = target is null ? range : UnitCastReach(spell, range, hero, target);
         var route = target is { Alive: true }
             ? _movement.CommitMoveOrder(hero, _heroOrders!.ApproachWithin(hero, target,
-                Math.Max(0.0, reach - 3.0), reach))
+                range * ApproachDepth312, reach))
             : _movement.SetMoveOrder(hero.NetId, firing, visible);
         if (_effects.IsReferenceReady(hero))
             _effects.SendWaypoints(hero, route.Count > 0 ? route : _movement.InstallStop(hero), _world.Clock.SyncId());
@@ -1000,15 +1115,20 @@ public sealed partial class SpellSystem
     internal static double UnitCastReach(SpellData spell, double range, Entity caster, Entity target) =>
         spell.CastRangeUseBoundingBoxes ? range + HitRadius.Of(caster) + HitRadius.Of(target) : range;
 
+    internal static bool InUnitCastReach(SpellData spell, double range, Entity caster, Entity target)
+    {
+        var reach = UnitCastReach(spell, range, caster, target);
+        return DistanceSquared(caster.Position, target.Position) <= reach * reach;
+    }
+
     /// <summary>
     /// The point the approach walks to for a point cast: <paramref name="point"/> itself when <paramref name="from"/> is in range of it, else the
-    /// nearest point inside the range on the way from <paramref name="from"/> (3 units short, as the unit approach keeps).
+    /// point <paramref name="reach"/> short of it on the way from <paramref name="from"/>.
     /// </summary>
-    private static Position2 FiringPoint(Position2 from, Position2 point, double range)
+    private static Position2 FiringPoint(Position2 from, Position2 point, double range, double reach)
     {
         var gap = Distance(from, point);
         if (gap <= range) return point;
-        var reach = Math.Max(0.0, range - 3.0);
         return new Position2(point.X + (from.X - point.X) / gap * reach, point.Z + (from.Z - point.Z) / gap * reach);
     }
 
@@ -1061,6 +1181,14 @@ public sealed partial class SpellSystem
 
     private Position2? PendingCastPoint(Entity hero, SpellCastRequest request)
     {
+        if (request.IsSummoner) return _world.Get(request.TargetNetId) is { Alive: true } summoned ? summoned.Position : null;
+        if (IsItemSlot(request))
+        {
+            if (ItemUses?.AimOf(hero, request.Slot) is not { } aim) return null;
+            if (!aim.TargetsUnit) return new Position2(request.Position.X, request.Position.Z);
+            return _world.Get(request.TargetNetId) is { Alive: true } unit &&
+                   (!WorldState.IsEnemy(hero, unit) || _targetVisible?.Invoke(hero, unit) != false) ? unit.Position : null;
+        }
         // A cone walks to the start the client's targeter puts in front of the aim (the cone targeter's final position, Cone.Fire).
         if (!SlotTargetsUnit(hero, request.Slot))
             return SlotTargetingType(hero, request.Slot) == 3 && Bb.Cone.Fire(CastSpellData(hero, request.Slot), hero.Position,
@@ -1154,7 +1282,7 @@ public sealed partial class SpellSystem
             hero.HeldManaCosts = _heroStats.Snapshot(hero).ManaCosts;
         }
         if (invokeChampionHook) _championHooks.OnSpellCast(hero, slot, now);
-        return new ChampionCastContext(data, rank, manaCost, cooldown, atCastFrame);
+        return new ChampionCastContext(data, rank, manaCost, cooldown, atCastFrame, invokeChampionHook);
     }
 
     /// <summary>
@@ -1184,6 +1312,17 @@ public sealed partial class SpellSystem
         // Reconstruction (batch 378): the same push a resource change of a spell uses everywhere else (BbSpellHost, BbNativeHandlers); the
         // store's delta sends only the fields that changed: the mana, and the costs a hook changed while the windup held them.
         if (_effects.IsReferenceReady(hero)) _heroStats?.Push(hero);
+    }
+
+    /// <summary>
+    /// The items' cast hooks (Sheen, Lich Bane, Iceborn Gauntlet, the Tear family, Guinsoo's Rageblade), once the spell's script has run. Riot's 3.11 to
+    /// 3.13 replays: a windup spell gives them at its cast frame, 0.25 s after the press for most (Sheen 1 321 casts of Mystic Shot, Parley, Wither...; the Tear's
+    /// effect on Volley 214, Rift Walk 255, Null Lance 163 of 175), an instacast at the press. They ran at the press of every spell before, so a swing that landed inside the
+    /// windup already carried the Sheen of the spell. The champions' own hooks stay at the press (Cassiopeia's Deadly Cadence, 309 of 311).
+    /// </summary>
+    internal void FinishChampionCast(Entity hero, int slot, ChampionCastContext cast)
+    {
+        if (cast.ItemHooks) _championHooks.OnSpellCastDone(hero, slot, cast.Data.Name);
     }
 
     // The caller retires its pending state before refunding. Annie's shared
@@ -1234,9 +1373,9 @@ public sealed partial class SpellSystem
     /// Riot's 1.0.0.151 player replay 1cadb5b9: each of the 3 evolutions (OverrideCastTime 2.0, CantCancelWhileWindingUp) stopped Kha'Zix
     /// (a one-point path or no path at all) and his next path or attack came 2.0 s after the cast answer.
     /// </summary>
-    internal void InterruptOrderForChildWindup(Entity hero, SpellData data)
+    internal void InterruptOrderForChildWindup(Entity hero, SpellData data, double? windup = null)
     {
-        PostponedHeroOrders.PostponeForCast(this, hero, data.CastDelay, _time + SendLead);
+        PostponedHeroOrders.PostponeForCast(this, hero, windup ?? data.CastDelay, _time + SendLead);
         _combat.InterruptBasicAttack(hero);
         hero.Waypoints.Clear();
         hero.Target = null;
@@ -1244,7 +1383,19 @@ public sealed partial class SpellSystem
         hero.HeroPursuit = null;
         hero.AttackMoveGoal = null;
         hero.LastAttackStopPoint = null;
-        HoldIdleAttacks(hero, data);
+        if (windup is { } held) _heroOrders?.HoldIdleAttacks(hero, held);
+        else HoldIdleAttacks(hero, data);
+    }
+
+    /// <summary>Patch 3.12: the holder of an item used with an attack's windup stops where he stands and takes his order back at its cast frame.</summary>
+    internal void HoldForItemWindup(Entity hero, SpellData data, double windup)
+    {
+        var attackingNow = hero.AttackTarget is not null;
+        var dashingNow = hero.ForcedMove is { Completed: false };
+        InterruptOrderForChildWindup(hero, data, windup);
+        if (dashingNow || !_effects.IsReferenceReady(hero)) return;
+        if (attackingNow) _effects.SendStopAttack(hero);
+        _effects.SendWaypoints(hero, Movement.InstallStop(hero), World.Clock.SyncId());
     }
 
     // Reconstruction: scripts define their own order/timer changes; the retail

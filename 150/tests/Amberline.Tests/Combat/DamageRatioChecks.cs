@@ -90,7 +90,7 @@ public static class DamageRatioChecks
         TestAssert.Near(11, Raw(melee, minion), 1e-9, "melee minion against a minion");
         TestAssert.Near(11, Raw(melee, monster), 1e-9, "melee minion against a monster");
 
-        // Cannon: 40 x 0.5 here, the MechCannon script restores x2 against turrets (production check).
+        // Cannon: 40 x 0.5 here, the MechCannon script of 1.0.0.132 doubled it against turrets, not the 3.12 (production check).
         var siege = Unit(11, EntityKind.Minion, UnitType.Minion, Team.Order, 40);
         siege.MinionType = MinionType.Siege;
         TestAssert.Near(20, Raw(siege, turret), 1e-9, "siege ratio before its script x2");
@@ -146,7 +146,7 @@ public static partial class ChampionLiveRegressionChecks
 {
     /// <summary>
     /// Production composition: the ratio is a raw-damage factor applied at queue time, before the
-    /// character scripts' on-hit scalars (cannon x2 vs turrets, super x0.25 vs structures), the turret
+    /// character scripts' on-hit scalars (siege and super minions take x0.7 from turrets, super x0.25 vs structures), the turret
     /// ramp and mitigation. Spells and direct ApplyHit calls are not basic-attack ratios.
     /// </summary>
     [Check("combat.damage-ratios-production-basic-attacks")]
@@ -201,10 +201,10 @@ public static partial class ChampionLiveRegressionChecks
         melee.Position = nexus.Position + new Position2(0, -60);
         TestAssert.Near(5.5, Landed(melee, nexus), 1e-6, "melee minion hits the nexus for 50%");
 
-        // Cannon: 40 x 0.5 (ratio) x 2 (MechCannon CharOnHitUnit vs turrets) = 40; no script factor vs the nexus.
+        // Cannon: 40 x 0.5 (ratio). The 1.0.0.132 script doubled it against a turret; the 3.12 replays show no bonus (Patches/CharScript*_Minion_MechCannon.lua).
         var siege = Spawn(Team.Order, MinionType.Siege, dummyTurret.Position + new Position2(0, 150));
         TestAssert.Near(40, siege.AttackDamage, 1e-9);
-        TestAssert.Near(40, Landed(siege, dummyTurret), 1e-6, "siege minion keeps its full 40 against a turret");
+        TestAssert.Near(20, Landed(siege, dummyTurret), 1e-6, "siege minion against a turret: 40 x 0.5");
         siege.Position = nexus.Position + new Position2(0, -150);
         TestAssert.Near(20, Landed(siege, nexus), 1e-6, "siege minion against the nexus: 40 x 0.5");
 
@@ -226,6 +226,12 @@ public static partial class ChampionLiveRegressionChecks
             "the first hit is the ratio alone (V3.5: 105% damage to champions for the first attack)");
         var victim = Spawn(Team.Chaos, MinionType.Melee, turret.Position + new Position2(0, 300));
         TestAssert.Near(turret.AttackDamage * 1.2, Landed(turret, victim), 1e-6, "turret against a lane minion");
+        // V3.5 and the 3.12 replays: 70% of the turret's hit, from 50%.
+        foreach (var type in new[] { MinionType.Siege, MinionType.Super })
+        {
+            var heavy = Spawn(Team.Chaos, type, turret.Position + new Position2(0, 300));
+            TestAssert.Near(turret.AttackDamage * 1.2 * 0.7, Landed(turret, heavy), 1e-6, $"turret against a {type} minion");
+        }
 
         // Direct ApplyHit (spells, scripted effects) is not a basic-attack ratio.
         champion.Health = champion.MaxHealth = 1_000_000;

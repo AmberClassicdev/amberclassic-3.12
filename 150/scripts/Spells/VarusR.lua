@@ -1,7 +1,7 @@
 -- Varus, Chain of Corruption (R), as of 1.0.0.150. NOT RETAIL: written for Amberline (150/scripts/README.md).
 -- A tendril (VarusRMissile, extra slot 4) flies toward the target point and stops on the first enemy champion: Effect1 + Coefficient * AP
--- magic damage, a root, and Blight detonates. For the root's time the corruption spreads from that champion to every other enemy champion
--- within 550 units (VarusRRoot): a tether latches on, and a champion still within 600 units of it 2 seconds later takes the
+-- magic damage, a root, and Blight detonates. As the root lands the corruption spreads from that champion to every other enemy champion
+-- within 550 units (VarusRRoot): a tether latches on, and a champion it still holds 2 seconds later (VarusRSecondary) takes the
 -- same damage and root (VarusRSecondary) and spreads it on in turn, until no unstruck champion is in reach (a guide of September 2012
 -- quoting the tooltip). A champion is struck once per cast (VarusRImmune).
 -- Sources: the 1.0.0.150 tooltip (2 s); V1.0.0.145 notes (spread range 550, tendril break range 600); the 2 s before the spread: LoL

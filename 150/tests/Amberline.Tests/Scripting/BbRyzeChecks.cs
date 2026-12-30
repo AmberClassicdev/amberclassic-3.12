@@ -301,6 +301,7 @@ public static class BbRyzeChecks
             match.Advance(0.1);
             TestAssert.True(Buff(match.Hero, "Overload") is { Type: BuffType.Internal }, $"rank {rank}: CharOnLevelUpSpell added the Overload buff");
             TestAssert.Equal(1, match.Hero.Buffs.Count(buff => buff.Name == "Overload"), "REPLACE_EXISTING keeps one buff");
+            match.Runtime.HeroStats.SettleStats(match.Hero); // His next update.
             TestAssert.Near(bonus[rank - 1], match.Hero.CooldownMod, 1e-9, $"rank {rank}: cooldown modifier");
         }
         match.Hero.SpellRanks[1] = 1;
@@ -444,9 +445,9 @@ public static class BbRyzeChecks
             NearF32(raw, hit.Raw, "rank 2: 70 + 1% of maximum mana + 0.35 AP on every hop (V1.0.0.139, Spells/SpellFlux.lua)");
             TestAssert.True(hit.Kind == "SpellAoe", "damage source SPELLAOE");
         }
-        // The first hit already meets the shred (the buff is added before the damage): 15 less magic resistance for the first hit.
-        NearF32(Mitigated(raw, spellBlock + shred[1]), hits[0].Dealt, "the first hop is mitigated by the shredded resistance");
-        NearF32(Mitigated(raw, spellBlock + shred[1]), hits[2].Dealt, "so is the last (the shred renews, it does not stack)");
+        // The hit that adds the shred does not meet it: a buff's stats count from the holder's next update (73 of 76 Spell Flux in the replays).
+        NearF32(Mitigated(raw, spellBlock), hits[0].Dealt, "the first hop meets the whole resistance");
+        NearF32(Mitigated(raw, spellBlock + shred[1]), hits[2].Dealt, "the last is mitigated by the shredded resistance (the shred renews, it does not stack)");
         var leg = 300.0 / 1000.0;
         TestAssert.Near(data.CastDelay + leg, hits[0].At - cast, 0.1, "the orb reaches the first unit after the windup plus 300 / 1000");
         TestAssert.Near(2.0 * leg, hits[1].At - hits[0].At, 0.1, "and the next Foe hit comes after a leg to Ryze and one back");
@@ -459,6 +460,7 @@ public static class BbRyzeChecks
             "the hit effect plays on every hop, Ryze's included");
         match.Advance(5.0);
         TestAssert.True(Buff(match.Foe, "SpellFlux") is null, "the shred ends after five seconds");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         TestAssert.Near(spellBlock, match.Foe.SpellBlock, 1e-6, "resistance restored");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
     }

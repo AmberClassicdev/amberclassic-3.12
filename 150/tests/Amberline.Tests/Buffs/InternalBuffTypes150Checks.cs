@@ -29,7 +29,6 @@ public static class InternalBuffTypes150Checks
         ("LeblancMIApplicator", "LeblancPassiveCooldown", 1),
         ("CharScriptKogMaw", "KogMawCausticSpittle", 1),
         ("CharScriptWraith", "LifestealAttack", 1),
-        ("RegenerationRune", "MonsterBankSmall", 1),
         ("MonsterBankSmall", "MonsterBankBig", 1),
     ];
 

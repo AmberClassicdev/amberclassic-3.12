@@ -163,7 +163,7 @@ public static class BbMalphiteChecks
         Near(0.14 * foeSpeed, match.Hero.Speed - ownSpeed, 1.5, "Malphite still has the speed he took, one second after the kill");
         match.Advance(2.0);
         TestAssert.True(match.Hero.Speed > ownSpeed + 0.5 * 0.14 * foeSpeed, "still faster at three seconds");
-        match.Advance(2.0);
+        match.Advance(2.3);
         Near(ownSpeed, match.Hero.Speed, 0.5, "the speed is gone after four seconds");
     }
 

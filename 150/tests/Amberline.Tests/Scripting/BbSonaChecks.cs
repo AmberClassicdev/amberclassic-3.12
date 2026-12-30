@@ -127,10 +127,9 @@ public static class BbSonaChecks
         var minion = HitsOn(match, "Minion");
         TestAssert.Equal(1, champion.Count, "the nearest champion is hit once");
         TestAssert.Equal(1, minion.Count, "with one champion in reach (650) the nearest minion within 850 is hit once");
-        // 50 at rank one plus 0.7 of her ability power; the Hymn aura's four is on her by the time the missile lands.
-        var expected = 50.0 + 0.7 * match.Hero.AbilityPower;
-        TestAssert.Near(expected, champion[0].Raw, 1e-6, "rank one: 50 magic plus 0.7 of her ability power (the aura's four)");
-        TestAssert.Near(expected, minion[0].Raw, 1e-6, "the minion takes the same");
+        // 50 at rank one plus 0.7 of her ability power; the Hymn aura's four counts from her next update, between the two missiles.
+        TestAssert.Near(50.0, champion[0].Raw, 1e-6, "rank one: 50 magic, before the aura's four ability power counts");
+        TestAssert.Near(50.0 + 0.7 * match.Hero.AbilityPower, minion[0].Raw, 1e-6, "the minion's missile lands after it: plus 0.7 of the four");
         TestAssert.Equal(0, HitsOn(match, "Ally").Count, "an ally is never hit");
         TestAssert.Equal("", Failures(match), "no script failure");
     }

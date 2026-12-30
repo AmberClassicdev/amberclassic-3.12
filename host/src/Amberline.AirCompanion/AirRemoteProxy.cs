@@ -454,6 +454,7 @@ public sealed class AirRemoteProxyHandle : IAsyncDisposable
                     await Task.Run(() => StockClientLauncher.GameAddress(invitation.Host), stop.Token).ConfigureAwait(false));
             }
             catch (Exception error) when (error is IOException or SocketException or ArgumentException) { }
+            if (AirRemoteProxy.AddedChampions is { } added) socket.Options.SetRequestHeader(AirRemoteProxy.AddedChampionsHeader, added);
             await socket.ConnectAsync(websocketUri, stop.Token).ConfigureAwait(false);
             using var stream = connection.GetStream();
             await AirRemoteProxy.PumpAsync(stream, socket, stop.Token).ConfigureAwait(false);
@@ -675,6 +676,11 @@ public static class AirRemoteProxy
     private const int MaxWebSocketMessageBytes = 256 * 1024;
     /// <summary>The platform's <c>AirRemoteTunnel.GameAddressHeader</c>: the IPv4 address this PC reached the host at (spec §7).</summary>
     internal const string GameAddressHeader = "X-Game-Address";
+
+    /// <summary>The platform's <c>AirRemoteTunnel.AddedChampionsHeader</c>, and what this start sends in it: the version of the added champion's files
+    /// on this PC, null while it has none.</summary>
+    internal const string AddedChampionsHeader = "X-Added-Champions";
+    internal static string? AddedChampions { get; set; }
     /// <summary>NOT RETAIL (batch 853): the host's route for spectator requests, the platform's <c>AirRemoteTunnel.SpectatePath</c>.</summary>
     internal const string SpectatePath = "/air/spectate";
 

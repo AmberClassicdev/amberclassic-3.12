@@ -1,6 +1,7 @@
 -- NOT RETAIL. The missile of Blackfire Torch (Spells/ItemBlackfireTorch.lua): 20% of the maximum health in 6 parts, one a second, and 20%
 -- more magic damage taken for the same 6 seconds. Reconstruction: the damage of the torch itself is raised too ("all subsequent magic
--- damage"), and one part a second. In no 3.12 replay.
+-- damage"), and one part a second. In no 3.12 replay; the effect on the target is
+-- TT_BlackfireTorch (3.11, maps 8 and 10: 44 of 44).
 CastingBreaksStealth = true
 DoesntBreakShields = false
 DoesntTriggerSpellCasts = true
@@ -15,7 +16,7 @@ TargetExecuteBuildingBlocks = {
       BuffVarsTable = "NextBuffVars", TickRate = 1, CanMitigateDuration = false, IsHiddenOnClient = false } },
 }
 OnBuffActivateBuildingBlocks = {
-  { Function = BBSpellEffectCreate, Params = { EffectName = "obj_DeathfireGrasp_debuff.troy", BindObjectVar = "Owner",
+  { Function = BBSpellEffectCreate, Params = { EffectName = "TT_BlackfireTorch.troy", BindObjectVar = "Owner",
       TargetObjectVar = "Nothing", Flags = 0, EffectIDVar = "Doom", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",
       SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10,
       SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },

@@ -69,7 +69,7 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.True(Cast150(match, rengar, 2, annie.Position, annie), "Bola Strike is cast");
             for (var i = 0; i < 45 && !HasBuff150(annie, "RengarESlow"); i++) match.Runtime.Tick(1.0 / 30.0);
             TestAssert.True(HasBuff150(annie, "RengarESlow"), "slowed");
-            match.Runtime.HeroStats.Refresh(annie);
+            for (var i = 0; i < 9; i++) match.Runtime.Tick(1.0 / 30.0);
             return Uncapped150(annie.Speed) / before;
         }
 

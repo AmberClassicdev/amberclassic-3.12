@@ -39,8 +39,10 @@ public static partial class ChampionLiveRegressionChecks
             {
                 if (nautilus.Buffs.FirstOrDefault(b => b.Name == "ProbeHaste") is { } old) match.Runtime.Buffs.RemoveBuff(nautilus, old.Slot);
                 match.Runtime.Tick(0.1);
+                match.Runtime.HeroStats.SettleStats(nautilus); // His next update.
                 var raw = speed > 475.0 ? 490.0 + (speed - 475.0) / 0.5 : speed; // the movement speed caps: 80 % from 415, half from 490
                 match.Runtime.Buffs.AddBuff(nautilus, "ProbeHaste", BuffType.Haste, 60.0, nautilus.NetId, new BuffPayload { MoveSpeedPercent = raw / nautilus.Speed - 1.0 });
+                match.Runtime.HeroStats.SettleStats(nautilus);
                 match.Runtime.Tick(0.6);
                 TestAssert.Near(speed, nautilus.Speed, 0.2, "the haste");
             }

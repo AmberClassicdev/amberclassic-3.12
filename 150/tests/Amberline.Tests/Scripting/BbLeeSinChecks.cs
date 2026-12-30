@@ -116,6 +116,8 @@ public static class BbLeeSinChecks
         TestAssert.Equal(1, match.Log.DestroyedMissiles.Count(id => id == announced.MissileNetId), "the missile is destroyed once, on the hit");
 
         // The recast: a self-area instacast that spends 30 energy and dashes to the marked unit.
+        // From 800 units: the strike lasts the gap between the bodies at its speed, and its first 0.05 s are already done as it starts.
+        match.Foe.Position = new Position2(match.Hero.Position.X + 800.0, match.Hero.Position.Z);
         var energy = match.Hero.Mana;
         TestAssert.True(match.Cast(0, null), "Resonating Strike is accepted with a marked unit in range");
         TestAssert.Near(energy - 30.0, match.Hero.Mana, 1.0, "30 energy");
@@ -189,7 +191,7 @@ public static class BbLeeSinChecks
         TestAssert.Near(0.0, match.Hero.SpellCooldowns[1], 1e-6, "the recast is ready");
         var armor = match.Hero.Armor;
         TestAssert.True(match.Cast(1, null), "Iron Will");
-        match.Advance(0.1);
+        match.Advance(0.3);
         var buff = Buff(match.Hero, "BlindMonkWTwo");
         TestAssert.True(buff is not null, "Iron Will: " + Names(match.Hero));
         TestAssert.Near(armor, match.Hero.Armor, 0.5, "no armor (3.12)");

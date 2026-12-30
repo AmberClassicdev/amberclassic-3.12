@@ -62,6 +62,9 @@ public static class SceneMesh
         return Math.Abs(placed.X - central.X) < 0.01 && Math.Abs(placed.Y - central.Y) < 0.01 && Math.Abs(placed.Z - central.Z) < 0.01 ? central : placed;
     }
 
+    /// <summary>The height of <see cref="PlacementPoint"/>'s rule on any map: the middle of the mesh's box plus its <c>Move</c>.</summary>
+    public static double PlacementHeight(string scbPath, Position3 move = default) => BoxMiddle(scbPath).Y + move.Y;
+
     /// <summary>The middle of the header's bounding box: its low corner, then its size.</summary>
     private static Position3 BoxMiddle(string path)
     {

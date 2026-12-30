@@ -16,6 +16,8 @@ SelfExecuteBuildingBlocks = {
   { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Pix", SrcVar = "Pix", SrcVarTable = "CharVars" } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Pix", PositionVar = "PixPos" } },
+  -- Riot: Pix's bolt leaves from 10 above the ground (78 of 78 in the 3.11 and 3.12 replays).
+  { Function = BBOffsetPosition312, Params = { PosVar = "PixPos", FromVar = "PixPos", ToVar = "PixPos", Along = 0, Side = 0, Raise = 10, ResultVar = "PixPos" } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "OwnerPos" } },
   { Function = BBFaceDirection, Params = { TargetVar = "Pix", LocationVar = "TargetPos", FromVar150 = "OwnerPos", DoLerp150 = true } },
   { Function = BBFaceDirection, Params = { TargetVar = "Pix", LocationVar = "TargetPos", DoLerp150 = true } },

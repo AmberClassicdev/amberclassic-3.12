@@ -122,11 +122,17 @@ public static class HeroChaseStopChecks150
         var stop = new byte[] { 0x33, 0x06, 0x00, 0x00, 0x40, 0x02 };
         var other = new byte[] { 0x33, 0x07, 0x00, 0x00, 0x40, 0x02 };
         var route = VisionPackets.WaypointList(0x40000006u, [new Position2(1000, 1000), new Position2(1200, 1000)], 5u);
-        TestAssert.True(Patch150Batch.HeldBeforeRoute(route, [other, stop]), "the unit's held stop leaves before its route");
-        TestAssert.False(Patch150Batch.HeldBeforeRoute(route, [other]), "another unit's held packet waits for the batch");
-        TestAssert.False(Patch150Batch.HeldBeforeRoute(route, []), "nothing held");
-        TestAssert.False(Patch150Batch.HeldBeforeRoute(CombatPackets.NpcInstantStopAttack(0x40000006u, 0x02), [stop]),
-            "only a route sends the batch early");
+        TestAssert.True(Patch150Batch.HeldBefore(route, [other, stop]), "the unit's held stop leaves before its route");
+        TestAssert.False(Patch150Batch.HeldBefore(route, [other]), "another unit's held packet waits for the batch");
+        TestAssert.False(Patch150Batch.HeldBefore(route, []), "nothing held");
+        TestAssert.False(Patch150Batch.HeldBefore(CombatPackets.NpcInstantStopAttack(0x40000006u, 0x02), [stop]),
+            "only a route or a replication block sends the batch early");
+        // 3.12: a new unit's values, before its creation, were dropped by the client.
+        var values = CombatPackets.MinionStats(0x40000006u, new MinionStatsSnapshot(455, 12, 325), 5u);
+        var batch = ProtocolEncoding.Packet(LeagueProtocolConstants.LowPriorityChannel, values.Plaintext.ToArray(), true,
+            LeaguePacketReliability.Unsequenced, [.. values.EntityReferences]);
+        TestAssert.True(Patch150Batch.HeldBefore(batch, [other, stop]), "the unit's held creation leaves before its values");
+        TestAssert.False(Patch150Batch.HeldBefore(batch, [other]), "no packet of the unit held");
     }
 
     private static uint Unit(ReadOnlySpan<byte> packet) => BinaryPrimitives.ReadUInt32LittleEndian(packet[1..]);

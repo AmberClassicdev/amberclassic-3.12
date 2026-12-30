@@ -224,7 +224,7 @@ public static class BbTaricChecks
         TestAssert.Near(mana - 50.0, match.Hero.Mana, 1.0, "rank 2 costs 50 mana");
         TestAssert.Near(10.0, match.Hero.SpellCooldowns[1] + 0.2, Step + 1e-6, "cooldown 10 s");
         TestAssert.True(match.Log.Effects.Any(line => line.Contains("Shatter_nova.troy", StringComparison.Ordinal)), "the nova plays at the cast frame");
-        var raw = 90.0 + 0.6 * ap + 0.2 * (heroArmorBefore + 0.12 * (heroArmorBefore + 15.0)); // V3.03: plus 20 percent of his armor; his aura still holds 12 percent of the armor of the second before, own bonus of 15 included
+        var raw = 90.0 + 0.6 * ap + 0.2 * (heroArmorBefore + 15.0); // V3.03: plus 20 percent of his armor; the own bonus the cast takes off counts until his next update (14 of 14 in the replays)
         foreach (var name in new[] { "Foe", "Minion" })
         {
             var hits = HitsOn(match, name);
@@ -239,21 +239,25 @@ public static class BbTaricChecks
         // 1.0.0.132: Shatter's add names BUFF_Shred (Shatter.luaobj pc 0199-0200; 126: BUFF_CombatDehancer), the type 132 adds at byte 0x1B.
         TestAssert.True(Buff(match.Foe, "Shatter") is { Type: BuffType.Shred }, "the armor shred is on the enemy");
         TestAssert.Near(4.0, Buff(match.Foe, "Shatter")!.ExpiresAt, 0.4, "for four seconds");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         TestAssert.Near(armorBefore - 15.0, match.Foe.Armor, 1e-6, "rank 2 shred: -15 armor");
         TestAssert.True(match.Log.Assists.Any(line => line.Contains("Taric->Foe", StringComparison.Ordinal)), "assist marker on the enemy");
         match.Advance(4.2);
         TestAssert.True(Buff(match.Foe, "Shatter") is null, "the shred ends");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         TestAssert.Near(armorBefore, match.Foe.Armor, 1e-6, "armor restored");
 
         // The passive: allies within 1000 hold ShatterAura (+15 armor at rank 2); Taric also has ShatterSelfBonus while the
         // spell is ready, and loses it for the cooldown after the cast.
         TestAssert.True(Buff(match.Ally, "ShatterAura") is { Type: BuffType.Aura }, "the ally holds the aura");
-        NearF32(allyArmorBefore + 0.12 * match.Hero.Armor, match.Ally.Armor, "ally armor: 12 percent of Taric's (V3.04)");
+        // The aura is counted again on his passes, the ally's armor on theirs: it holds the share of the pass before.
+        TestAssert.Near(allyArmorBefore + 0.12 * match.Hero.Armor, match.Ally.Armor, 0.001, "ally armor: 12 percent of Taric's (V3.04)");
         TestAssert.True(Buff(match.Foe, "ShatterAura") is null && Buff(match.FarFoe, "ShatterAura") is null, "enemies are not covered");
         TestAssert.True(Buff(match.Hero, "ShatterSelfBonus") is null, "the self bonus waits for the cooldown (10 s)");
         // Batch 340: the 10 s run from the cast frame, not the press, so the poll that restores the bonus comes later.
         match.Advance(6.6);
         TestAssert.True(Buff(match.Hero, "ShatterSelfBonus") is not null, "the cooldown is over: the self bonus is back");
+        match.Advance(0.3); // His next update.
         TestAssert.True(match.Hero.Armor > heroArmorBefore + 15.0 && match.Hero.Armor < (heroArmorBefore + 15.0) * 1.15, "Taric holds the self bonus (+15) and the aura (12 percent, counted again each second)");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
     }
@@ -436,6 +440,8 @@ public static class BbTaricChecks
         // Radiance: Taric gains the full bonus, allies within 1000 half of it (heroes) or a third of the attack damage (minions).
         TestAssert.True(Buff(match.Hero, "Radiance") is { Type: BuffType.CombatEnhancer }, "Radiance is on Taric");
         TestAssert.Near(10.0, Buff(match.Hero, "Radiance")!.ExpiresAt, 0.5, "for ten seconds");
+        match.Runtime.HeroStats.SettleStats(match.Hero); // Their next updates.
+        match.Runtime.HeroStats.SettleStats(match.Ally);
         TestAssert.Near(heroAttack + 50.0, match.Hero.AttackDamage, 1e-6, "rank 2: +50 attack damage");
         TestAssert.Near(ap + 50.0, match.Hero.AbilityPower, 1e-6, "rank 2: +50 ability power");
         TestAssert.True(Buff(match.Ally, "RadianceAura") is { Type: BuffType.Aura }, "the ally hero holds the aura");

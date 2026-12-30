@@ -32,6 +32,20 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     /// GameDTO's statusOfParticipants).
     /// </summary>
     public TimeSpan PopAcceptTime { get; init; }
+    /// <summary>
+    /// NOT RETAIL: whether an account's PC has the added champion's files (<see cref="PlatformSessions.HasAddedChampions"/>). A client without them never
+    /// finishes loading a game she is in, whoever plays her, so she is offered only where every player and spectator has them. Null: nobody is asked.
+    /// </summary>
+    public Func<long, bool>? HasAddedChampions { get; init; }
+    public const string AddedChampionMissing = "A player in this game does not have this champion's files yet. They download when the game is started again.";
+
+    private bool HasFilesFor(long account, int champion) => !AddedChampions.IsAdded(champion) || HasAddedChampions?.Invoke(account) != false;
+    private bool EveryoneHasFilesFor(Lobby game, int champion) => !AddedChampions.IsAdded(champion) ||
+        game.Members.All(m => HasFilesFor(m.Account.Id, champion)) && game.Observers.All(o => HasFilesFor(o.Id, champion));
+    /// <summary>Whether the account's PC can show every champion the game has already.</summary>
+    private bool HasFilesFor(long account, Lobby game) =>
+        game.Members.All(m => HasFilesFor(account, m.Champion)) && game.Bots.All(b => HasFilesFor(account, b.Champion));
+
     /// <summary>1.0.0.150 line: the Honor crests a player wears in champion select (<see cref="PlatformKudos.Badges"/>); null for none.</summary>
     public Func<PlatformAccount, int>? HonorBadges { get; set; }
 
@@ -209,6 +223,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         public bool PlayerConnected;
         /// <summary>Batch 686b: when <see cref="Launch"/> asked the host for the game (a tutorial's join limit counts from it).</summary>
         public DateTimeOffset Launched;
+        /// <summary>When a player last took the start of this game again (<see cref="Reconnect"/>); the join limit counts from there.</summary>
+        public DateTimeOffset StartTaken;
         public HashSet<long> Returned = [];
         public int QueueId;
         public int QueuePosition;
@@ -715,7 +731,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             var game = Find(id);
             if (game.State == "TEAM_SELECT" && game.Members.Any(m => m.Account.Id == account.Id)) return AirGameDtos.Game(game);
             RequireFree(account.Id, game.Name, joining: true);
-            if (game.State != "TEAM_SELECT") throw AirFault.NotJoinable();
+            if (game.State != "TEAM_SELECT" || !HasFilesFor(account.Id, game)) throw AirFault.NotJoinable();
             if (game.Banned.Contains(account.Id)) throw AirFault.Banned();
             // Bots occupy lobby slots, as in the stock team lists.
             if (game.Members.Count + game.Bots.Count >= game.Capacity) throw AirFault.IsFull(game.Name);
@@ -741,7 +757,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             var game = Find(id);
             if (game.State == "TEAM_SELECT" && game.Observers.Any(o => o.Id == account.Id)) return AirGameDtos.Game(game);
             RequireFree(account.Id, game.Name, joining: true);
-            if (game.State != "TEAM_SELECT") throw AirFault.NotJoinable();
+            if (game.State != "TEAM_SELECT" || !HasFilesFor(account.Id, game)) throw AirFault.NotJoinable();
             if (!game.LobbySpectators) throw AirFault.SpectatorsDisabled();
             if (game.Banned.Contains(account.Id)) throw AirFault.Banned();
             if (game.Observers.Count >= SpectatorSlots) throw AirFault.IsFull(game.Name);
@@ -901,7 +917,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             if (!game.Observers.Any(o => o.Id == caller.Id))
             {
                 RequireFree(caller.Id, game.Name, joining: true);
-                if (game.Banned.Contains(caller.Id) || game.Observers.Count >= SpectatorSlots) throw AirFault.SpectatorsDisabled();
+                if (game.Banned.Contains(caller.Id) || game.Observers.Count >= SpectatorSlots || !HasFilesFor(caller.Id, game)) throw AirFault.SpectatorsDisabled();
                 foreach (var other in _lobbies.Values) other.Observers.RemoveAll(o => o.Id == caller.Id);
                 game.Observers.Add(caller);
             }
@@ -1006,13 +1022,15 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         foreach (var member in game.Members)
         {
             var account = accounts.Get(member.Account.Id);
-            var champion = Draw(AirGameDtos.ChampionNames.Keys.Where(id => accounts.Controls.IsEnabled(id) && CanPlayIn(game, account, id)));
+            var champion = Draw(AirGameDtos.ChampionNames.Keys.Where(id => accounts.Controls.IsEnabled(id) && CanPlayIn(game, account, id) &&
+                EveryoneHasFilesFor(game, id)));
             (member.Champion, member.Skin, member.Locked) = (champion, 0, champion > 0);
         }
         if (game.Members.Where(m => m.Champion == 0).ToArray() is { Length: > 0 } empty) DropFromSelection(game, empty, notifyLeavers: true);
         foreach (var bot in game.Bots)
         {
-            var champion = Draw(ChampionCatalog.All.Where(c => PlatformBots.IsBotEnabled(c.Id) && accounts.Controls.IsEnabled(c.Id)).Select(c => c.Id));
+            var champion = Draw(ChampionCatalog.All.Where(c => PlatformBots.IsBotEnabled(c.Id) && accounts.Controls.IsEnabled(c.Id) &&
+                EveryoneHasFilesFor(game, c.Id)).Select(c => c.Id));
             if (champion == 0) continue;
             bot.Champion = champion;
             bot.Loadout = OfferedBotSeat(PlatformBots.Seat(champion, bot.Team, bot.SkillLevel, game.GameMode), game.MapId);
@@ -1237,6 +1255,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             // made before the host saved stands (lock-in, the deadline and the launch do not ask again); Battle Training keeps its three.
             if (game.ConfigId != AirGameDtos.BattleTrainingConfigId && !accounts.Controls.IsEnabled(champion))
                 throw new ArgumentException(PlatformAccounts.ChampionOff);
+            if (!EveryoneHasFilesFor(game, champion)) throw new ArgumentException(AddedChampionMissing);
             // Batch 669: Battle Training's grid lists Garen, Ryze and Ashe, owned or not (AdvancedTutorialController.tutorialChampions,
             // ChampionSelectionController.setHardcodedChampionsToChoose clears restrictChampionOwnership), and nothing else.
             if (game.ConfigId == AirGameDtos.BattleTrainingConfigId ? !BattleTrainingChampions.Contains(AirGameDtos.ChampionNames[champion])
@@ -1545,6 +1564,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             if (!PlatformBots.IsBotEnabled(champion)) throw new ArgumentException("This champion is not available as a bot.");
             // NOT RETAIL (batch 751): no new bot of a champion the host turned off (PlatformControls); a bot added before stays.
             if (!accounts.Controls.IsEnabled(champion)) throw new ArgumentException(PlatformAccounts.ChampionOff);
+            if (!EveryoneHasFilesFor(game, champion)) throw new ArgumentException(AddedChampionMissing);
             if (skillLevel is < 0 or > PlatformBots.MaxSkillLevel) throw new ArgumentException("Unsupported bot difficulty.");
             if (game.Members.Count + game.Bots.Count >= game.Capacity) throw AirFault.GameIsFull();
             if (TeamCount(game, team) >= TeamLimit(game)) throw AirFault.TeamIsFull();
@@ -1581,6 +1601,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             var game = FindCurrent(account);
             if (game is null) return SpectatorReconnect(account);
             if (game.HostId is null || game.Result is not null || !game.CredentialsSent) return null;
+            // The answer starts the game client: ending the game for its first launch would cut off a player who is joining it.
+            game.StartTaken = _clock.GetUtcNow();
             return AirWire.Object(AirProtocolNames.GameReconnectInfoDTO, ("game", AirGameDtos.Game(game)),
                 ("playerCredentials", Credentials(game, MemberFor(game, account))));
         }
@@ -2104,7 +2126,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             // Training its three (Pick).
             if (game.GameMode == GameMaps.TutorialMode) continue;
             var account = accounts.Get(member.Account.Id);
-            if (!CanPlayIn(game, account, member.Champion) ||
+            if (!CanPlayIn(game, account, member.Champion) || !HasFilesFor(member.Account.Id, game) ||
                 (member.Skin != 0 && !PlatformEconomy.OwnsSkin(account, member.Champion * 1000 + member.Skin)))
                 throw new ArgumentException("A selected champion or skin is no longer available.");
         }
@@ -2274,7 +2296,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         if (remote.Seats.Any(seat => !seat.Player.IsBot && seat.Connected)) { game.PlayerConnected = true; return false; }
         if (!game.IsMatchmade && remote.Seats.All(seat => seat.Player.IsBot || seat.Exited)) return true;
         if (!IsSoloHumanGame(game)) return false;
-        return game.PlayerConnected ? game.GameMode == GameMaps.TutorialMode : now - game.Launched >= TutorialJoinLimit;
+        return game.PlayerConnected ? game.GameMode == GameMaps.TutorialMode :
+            now - (game.StartTaken > game.Launched ? game.StartTaken : game.Launched) >= TutorialJoinLimit;
     }
 
     /// <summary>The games <see cref="PlayerLeftGame"/> ends when nobody joins them: a tutorial, or a custom game with one human.</summary>
@@ -2284,7 +2307,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     /// <summary>
     /// Batch 686b: how long a launched tutorial waits for its player's first connection (1.0.0.150 line: a custom game with one human
     /// too, see <see cref="PlayerLeftGame"/>). Reconstruction: retail's limit is not recovered; three minutes is the owner's
-    /// (4 November 2026), against the host's own 30-minute waiting limit for every game.
+    /// (4 November 2026), against the host's own 30-minute waiting limit for every game. It starts again when the player takes the start
+    /// of the game from AIR's reconnect (<see cref="Reconnect"/>).
     /// </summary>
     public static readonly TimeSpan TutorialJoinLimit = TimeSpan.FromMinutes(3);
 

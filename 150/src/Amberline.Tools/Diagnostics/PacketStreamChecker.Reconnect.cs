@@ -190,6 +190,21 @@ public sealed partial class PacketStreamChecker
                 if (spells) Wipe(book, packet.T);
                 break;
             }
+            case VisionPackets.EnterVisibilityOpcode when bytes.Length >= 7:
+            {
+                // 3.12: the client's stack becomes the reveal's (ReplicationDelivery.WithCharacterStack).
+                var reveal = bytes.ToArray();
+                var pushes = VisionPackets.TakeCharacterStack(ref reveal);
+                var netId = BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]);
+                if (pushes.Count == 0 && (!peer.Units.TryGetValue(netId, out var known) || known.Book is null)) break;
+                var book = BookOf(peer, netId);
+                book.Layers.Clear();
+                foreach (var push in pushes)
+                    book.Layers[BinaryPrimitives.ReadUInt32LittleEndian(push.AsSpan(5))] =
+                        (Encoding.ASCII.GetString(push, 10, 64).TrimEnd('\0'), push[9] != 0);
+                if (book.Layers.Values.Any(layer => layer.Spells)) Wipe(book, packet.T);
+                break;
+            }
             case 0x6B when bytes.Length >= 5:
             {
                 var netId = BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]);

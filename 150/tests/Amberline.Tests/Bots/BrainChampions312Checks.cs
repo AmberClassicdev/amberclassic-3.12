@@ -89,6 +89,40 @@ public static partial class BrainChecks
         TestAssert.True(Step(100.9).Single() is { Kind: BrainActionKind.Release, Slot: 2 }, "within its reach: let go");
     }
 
+    [Check("brain.utility-312-slingshot-is-not-let-go-behind-him")]
+    public static void SlingshotIsNotLetGoBehindHim()
+    {
+        var from = new Position2(1000, 600);
+        var east = new Position2(1, 0);
+        TestAssert.True(UtilityBrain.SlingOpen(from, east, new Position2(1700, 1290)), "44.6 degrees off");
+        TestAssert.False(UtilityBrain.SlingOpen(from, east, new Position2(1700, 1320)), "45.8 degrees off");
+        TestAssert.False(UtilityBrain.SlingOpen(from, east, new Position2(100, 600)), "behind");
+        foreach (var behind in new[] { false, true })
+        {
+            var brain = Brain312(3);
+            List<BrainAction> Step(double time)
+            {
+                var o = Rift(hp: 0.9, at: 1000);
+                o.Time = time;
+                o.Self.Unit.Facing = new Position2(behind ? -1 : 1, 0);
+                Spell312(o, 2, "ZacE");
+                o.Self.Buffs.Add("ZacE");
+                o.Enemies.Add(Hero(88, 1600, 600));
+                var acts = new List<BrainAction>();
+                TestAssert.True(Call(brain, "Second312", o, acts) is true, "the charge has the decision");
+                return acts;
+            }
+            TestAssert.Equal(0, Step(100.0).Count, "held");
+            if (!behind)
+            {
+                TestAssert.True(Step(100.9).Single() is { Kind: BrainActionKind.Release, Slot: 2 }, "ahead: let go");
+                continue;
+            }
+            TestAssert.Equal(0, Step(100.9).Count, "behind him: still held");
+            TestAssert.False(Step(102.0).Any(act => act.Kind == BrainActionKind.Release && act.Point.X > 1000), "never let go at him");
+        }
+    }
+
     [Check("brain.utility-312-aatrox-and-jinx-stances")]
     public static void Stances()
     {
@@ -301,6 +335,34 @@ public static partial class BrainChecks
         TestAssert.Equal(2, Learns("Aatrox", 1, 1, 1), "Aatrox: E raised first");
     }
 
+    [Check("brain.utility-312-quinn-looks-for-the-hero-she-hunts")]
+    public static void QuinnLooksForTheHeroSheHunts()
+    {
+        List<BrainAction> Lost(bool ready, double foeAt, string name = "QuinnW")
+        {
+            var brain = Brain312(1);
+            for (var step = 0; step < 2; step++)
+            {
+                var o = Rift(hp: 0.9, at: 6000);
+                o.Time = 100.0 + 0.25 * step;
+                Spell312(o, 1, name).Ready = ready;
+                if (step == 0) o.Enemies.Add(Hero(88, foeAt, 200));
+                var acts = new List<BrainAction>();
+                var hunting = Call(brain, "Hunt", o, acts) is true;
+                if (step == 1)
+                {
+                    TestAssert.True(hunting && acts.Any(a => a.Kind == BrainActionKind.Move), "the hurt hero went out of sight: hunted");
+                    return acts;
+                }
+                TestAssert.Equal(0, acts.Count, "in sight: no hunt");
+            }
+            throw new InvalidOperationException();
+        }
+        TestAssert.True(Lost(true, 7000).Any(a => a is { Kind: BrainActionKind.Cast, Slot: 1 }), "Heightened Senses shows where the hero went");
+        TestAssert.False(Lost(false, 7000).Any(a => a.Kind == BrainActionKind.Cast), "not ready");
+        TestAssert.False(Lost(true, 7000, "AsheW").Any(a => a.Kind == BrainActionKind.Cast), "another champion only walks");
+    }
+
     [Check("brain.utility-312-every-spell-of-the-new-champions-is-known")]
     public static void EverySpellOfTheNewChampionsIsKnown()
     {
@@ -310,5 +372,59 @@ public static partial class BrainChecks
                      "ZacQ", "ZacW", "ZacE", "ZacR", "ZedShuriken", "ZedPBAOEDummy", "ZedUlt", "CassiopeiaPetrifyingGazeSpell" })
             TestAssert.True(SpellKnowledge.Of(name).Damage > 0.0, $"{name}: damage known");
         TestAssert.True(SpellKnowledge.Of("ThreshW").AllyShield > 0.0 && SpellKnowledge.Of("NamiW").AllyHeal > 0.0, "the lantern shields, Nami's W heals");
+    }
+
+    // The bots threw Rocket Grab, Bandage Toss and the like into the wave: the slot's record names no missile, and the line check read half its width.
+    [Check("brain.utility-312-a-throw-the-first-unit-stops-waits-for-a-clear-line")]
+    public static void AThrowTheFirstUnitStopsWaitsForAClearLine()
+    {
+        BrainAction? Throw(string name, Action<Observation, UnitView>? add = null, int targeting = 6)
+        {
+            var o = Lane(hp: 0.9, at: 4500);
+            var s = Spell312(o, 0, name);
+            (s.Targeting, s.Flags, s.Range, s.LineWidth, s.MissileSpeed, s.CastType, s.CastTime) = (targeting, 0x400, 1000, 70, 1800, 3, 0.25);
+            var foe = Hero(88, 5200, 600);
+            o.Enemies.Add(foe);
+            add?.Invoke(o, foe);
+            return (BrainAction?)Call(Brain312(2), "Aim", o, s, foe);
+        }
+        void Add(Observation o, uint id, double x, double z, Action<UnitView>? change = null)
+        {
+            var minion = Minion(id, Team.Chaos, x);
+            minion.Position = new Position2(x, z);
+            change?.Invoke(minion);
+            o.Minions.Add(minion);
+        }
+        TestAssert.True(Throw("RocketGrab") is not null, "a clear line: thrown");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4850, 0)) is null, "a minion in front: kept");
+        // The missile meets a unit within its whole width (70) plus the unit's radius (48).
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4850, 112)) is null, "a minion the fist would graze: kept");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4850, 125)) is not null, "a minion beside the line: thrown");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 5400, 0)) is not null, "a minion behind the champion: thrown");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4300, 0)) is not null, "a minion behind the caster: thrown");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4850, 0, m => m.Team = Team.Order)) is not null, "an allied minion: thrown");
+        TestAssert.True(Throw("RocketGrab", (o, _) => Add(o, 20, 4850, 200, m => { m.MoveSpeed = 325; m.Path.Add(new Position2(4850, -300)); })) is null,
+            "a minion that will have walked into the line: kept");
+        TestAssert.True(Throw("RocketGrab", (o, _) => o.Monsters.Add(new UnitView { Id = 30, Kind = UnitKind.Monster, Team = Team.Neutral, Radius = 60,
+            Health = 500, MaxHealth = 500, Position = new Position2(4850, 0) })) is null, "a camp's monster in front: kept");
+        TestAssert.True(Throw("LuxLightBinding", (o, _) => Add(o, 20, 4850, 0)) is not null, "Light Binding holds two: one minion does not stop it");
+        TestAssert.True(Throw("LuxLightBinding", (o, _) => { Add(o, 20, 4850, 0); Add(o, 21, 5000, 0); }) is null, "two do");
+        TestAssert.True(Throw("UrgotHeatseekingMissile", (o, _) => Add(o, 20, 4850, 0)) is null, "Acid Hunter stops on a minion");
+        TestAssert.True(Throw("UrgotHeatseekingMissile", (o, foe) => { Add(o, 20, 4850, 0); foe.Buffs.Add("UrgotCorrosiveDebuff"); }) is not null,
+            "but follows a champion under the corrosive charge");
+        TestAssert.True(Throw("SonaCrescendo", (o, _) => Add(o, 20, 4850, 0), 7) is not null, "Crescendo passes minions");
+        TestAssert.True(Throw("ZyraGraspingRoots", (o, _) => Add(o, 20, 4850, 0), 7) is not null, "so do Grasping Roots");
+    }
+
+    [Check("brain.utility-312-the-missile-behind-a-slot-is-read")]
+    public static void TheMissileBehindASlotIsRead()
+    {
+        foreach (var name in new[] { "AhriSeduce", "BandageToss", "BrandBlaze", "CaitlynEntrapment", "EzrealMysticShot", "InfectedCleaverMissileCast", "JayceShockBlast",
+                     "KhazixW", "LuxLightBinding", "MissileBarrage", "NautilusAnchorDrag", "RocketGrab", "RumbleGrenade", "UrgotHeatseekingMissile" })
+        {
+            var view = new SpellView { Name = name };
+            Flights312.Fill(view);
+            TestAssert.True(view is { CastType: 3, LineWidth: > 0.0, MissileSpeed: > 0.0 and < 10000.0 }, $"{name}: a line, its speed {view.MissileSpeed}, its width {view.LineWidth}");
+        }
     }
 }

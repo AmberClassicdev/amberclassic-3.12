@@ -158,6 +158,7 @@ internal sealed class ProductionSimulationDriver : IMatchSimulationDriver
         // controller its tick, which then runs only the brain host's final report (BotController.Tick sends no order once the game is over).
         if (!_runtime.Session.Paused) _bots.Tick(dt);
         if (!_combat.GameOver) _heroOrders.Tick(dt);
+        _movement.RunLeads();
         _heroMovementAccumulator += dt;
         while (_heroMovementAccumulator + 1e-12 >= MovementSystem.HeroTickSeconds)
         {

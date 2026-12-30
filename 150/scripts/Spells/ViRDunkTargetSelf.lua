@@ -40,7 +40,7 @@ OnBuffActivateBuildingBlocks = {
   } },
   { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 2000, OffsetAngle = 0, PositionVar = "Beyond" } },
   { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "Beyond", EndPosVar = "Beyond",
-      OverrideCastPosition = false, SlotNumber = 1, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Rank",
+      OverrideCastPosition = true, OverrideCastPosVar = "Owner", SlotNumber = 1, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Rank",
       OverrideForceLevelVarTable = "InstanceVars", OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false,
       ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViRVoice",

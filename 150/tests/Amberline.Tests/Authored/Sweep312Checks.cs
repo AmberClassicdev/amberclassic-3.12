@@ -1,3 +1,4 @@
+using Amberline.Core.Buffs;
 using Amberline.Core;
 using Amberline.Simulation;
 using Amberline.Scripting.BuildingBlocks.Runtime;
@@ -107,6 +108,46 @@ public static class Sweep312Checks
         match.Hero.AttackTarget = null;
         match.Advance(6);
         TestAssert.True(Holds(match.Hero, "AsheCritChance"), "it counts again after a pause");
+    }
+
+    /// <summary>Riot's 3.11 to 3.13 replays: Focus starts again from nothing while Ashe is dead (85 of 85 deaths).</summary>
+    [Check("scripting.replay-312-focus-counts-while-ashe-is-dead")]
+    public static void FocusWhileDead()
+    {
+        using var match = Arena("Ashe", gap: 400);
+        match.Advance(12);
+        TestAssert.True(Holds(match.Hero, "AsheCritChance"), "the count has started");
+        match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
+        match.Runtime.Combat.ScheduleRespawn(match.Hero);
+        match.Hero.RespawnAt = match.Runtime.Combat.CurrentTime + 35.0;
+        match.Advance(0.1);
+        TestAssert.False(Holds(match.Hero, "AsheCritChance"), "death empties the count");
+        match.Advance(4);
+        TestAssert.True(!match.Hero.Alive && Holds(match.Hero, "AsheCritChance"), "it counts while she is dead");
+        match.Advance(28);
+        TestAssert.True(!match.Hero.Alive && Holds(match.Hero, "AsheCritChanceReady"), "and is full before she is back");
+        match.Advance(4);
+        TestAssert.True(match.Hero.Alive && Holds(match.Hero, "AsheCritChanceReady"), "she respawns with a certain critical strike");
+    }
+
+    /// <summary>Riot's 3.11 to 3.13 replays: a dead Kassadin still charges Force Pulse for the five seconds his buff stays on his neighbours.</summary>
+    [Check("scripting.replay-312-force-pulse-charges-just-after-kassadins-death")]
+    public static void ForcePulseAfterDeath()
+    {
+        using var match = Arena("Kassadin", foe: "Annie", gap: 400);
+        match.Foe.SpellRanks[2] = 1;
+        match.Advance(2);
+        TestAssert.True(Holds(match.Foe, "ForcePulse") || Holds(match.Foe, "forcepulsechaos"), "his neighbour counts for him");
+        match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
+        match.Runtime.Combat.ScheduleRespawn(match.Hero);
+        match.Hero.RespawnAt = match.Runtime.Combat.CurrentTime + 30.0;
+        match.Advance(0.5);
+        TestAssert.False(Holds(match.Hero, "ForcePulseCounter"), "no charge yet");
+        TestAssert.True(match.Cast(2, match.Foe, match.Foe), "the foe casts Molten Shield");
+        match.Advance(1);
+        TestAssert.True(!match.Hero.Alive && Holds(match.Hero, "ForcePulseCounter"), "the cast charges Force Pulse of a dead Kassadin");
+        match.Advance(32);
+        TestAssert.True(match.Hero.Alive && Holds(match.Hero, "ForcePulseCounter"), "and he respawns with the charge");
     }
 
     // Riot's 3.11 server lets Chomp and Three Talon Strike land on turrets (3 and 17 blows), without what they do to a unit.
@@ -260,5 +301,123 @@ public static class Sweep312Checks
             match.Advance(1);
             TestAssert.True(Replaced(match.Hero, "Idle1") is null, "until he walks");
         }
+    }
+
+    // The replays of 3.11 to 3.13 send every dash with whether the unit keeps its facing: it does for these four, and Jayce's hammer turns it.
+    [Check("scripting.replay-312-dashes-keep-or-turn-the-facing-as-riot-sent-them")]
+    public static void DashFacing()
+    {
+        foreach (var (champion, slot, gap, ofFoe, keeps) in new[]
+        {
+            ("Lucian", 2, 600.0, false, true), ("Janna", 0, 500.0, true, true), ("MonkeyKing", 3, 150.0, true, true),
+            ("Udyr", 2, 300.0, false, true), ("XinZhao", 0, 150.0, true, true), ("Jayce", 2, 200.0, true, false),
+        })
+        {
+            using var match = Arena(champion, gap: gap);
+            var unit = ofFoe ? match.Foe : match.Hero;
+            TestAssert.True(champion == "Jayce" ? match.Cast(slot, match.Foe) : match.Cast(slot, null, null, match.Foe.Position), $"{champion}: the spell");
+            if (champion is "Udyr" or "XinZhao") match.Hero.AttackTarget = match.Foe.NetId;
+            for (var step = 0; step < 300 && unit.ForcedMove is null; step++)
+            {
+                match.Advance(0.0324);
+                if (champion == "Janna" && step == 10) match.Cast(slot);
+            }
+            TestAssert.True(unit.ForcedMove is not null, $"{champion}: the dash");
+            TestAssert.Equal(keeps, Amberline.Network.Protocol.DashFacing150.Keeps(unit.ForcedMove!), $"{champion}: keeps the facing");
+        }
+    }
+
+    // 16 of 16 knock-ups by Fizz's shark go at 120 (3.11 to 3.13).
+    [Check("scripting.replay-312-fizz-shark-knocks-up-at-120")]
+    public static void SharkKnockup()
+    {
+        using var match = Arena("Fizz", gap: 500);
+        TestAssert.True(match.Cast(3, null, null, match.Foe.Position), "R");
+        for (var step = 0; step < 200 && !Holds(match.Foe, "FizzKnockup"); step++) match.Advance(0.0324);
+        TestAssert.True(match.Foe.ForcedMove is not null, "the shark throws him");
+        TestAssert.Near(120, match.Foe.ForcedMove!.Speed, 1, "speed");
+    }
+
+    // 13 vaults that reach the unit within 0.1 s land 750 from it, 82 longer ones 575 (3.11 to 3.13).
+    [Check("scripting.replay-312-quinn-lands-further-after-a-short-vault")]
+    public static void VaultLanding()
+    {
+        foreach (var (gap, away) in new[] { (180.0, 750.0), (650.0, 575.0) })
+        {
+            using var match = Arena("Quinn", gap: gap);
+            TestAssert.True(match.Cast(2, match.Foe), "E casts");
+            match.Advance(2.5);
+            var dx = match.Hero.Position.X - match.Foe.Position.X;
+            var dz = match.Hero.Position.Z - match.Foe.Position.Z;
+            TestAssert.Near(away, Math.Sqrt(dx * dx + dz * dz), 12, $"cast from {gap}");
+        }
+    }
+
+    // 18 500 counts in 5 games: at every update of her buffs, not once a second.
+    [Check("scripting.replay-312-ionian-fervor-counts-at-every-update")]
+    public static void IonianFervor()
+    {
+        using var match = Arena("Irelia", gap: 400);
+        match.Advance(1);
+        TestAssert.True(Holds(match.Hero, "IreliaIonianDuelist"), "an enemy near");
+        match.Foe.Position = new Position2(12000, 7000);
+        match.Advance(0.56);
+        TestAssert.False(Holds(match.Hero, "IreliaIonianDuelist"), "gone within two updates");
+    }
+
+    // A hero's stats count a buff from his next update on: the hit that adds the reduction does not see it (Starcall 146 of 149), and the end of the
+    // buff takes it back on the update after (129 of 177 pairs of buff and stat), but with the buff for the names HeroStatsService lists (Slow).
+    [Check("scripting.replay-312-a-heros-stats-change-on-his-updates")]
+    public static void StatsOnUpdates()
+    {
+        using (var match = Arena("Soraka", gap: 200))
+        {
+            var full = match.Foe.SpellBlock;
+            TestAssert.True(match.Cast(0), "Starcall casts");
+            for (var step = 0; step < 60 && !Holds(match.Foe, "Starcall"); step++)
+            {
+                match.Advance(0.0324);
+                if (match.Foe.Health < match.Foe.MaxHealth) TestAssert.Near(full, match.Foe.SpellBlock, 1e-6, "the first star meets the whole magic resist");
+            }
+            TestAssert.True(Holds(match.Foe, "Starcall"), "the reduction is on him");
+            TestAssert.Near(full, match.Foe.SpellBlock, 1e-6, "not counted yet");
+            match.Advance(0.3);
+            TestAssert.True(match.Foe.SpellBlock < full - 1, "counted from his next update");
+        }
+        foreach (var (name, stays) in new[] { ("SomeSlow", true), ("Slow", false) })
+        {
+            using var match = Arena("Garen", gap: 2000);
+            match.Advance(0.5);
+            var speed = match.Foe.Speed;
+            match.Foe.Buffs.Add(new BuffState(name, new BuffPayload { MoveSpeedMult = -0.3 }, expiresAt: match.Runtime.Spells.CurrentTime + 1.0));
+            TestAssert.Near(speed, match.Foe.Speed, 1e-6, $"{name}: not counted yet");
+            match.Advance(0.3);
+            TestAssert.True(match.Foe.Speed < speed - 1, $"{name}: counted");
+            for (var step = 0; step < 60 && Holds(match.Foe, name); step++) match.Advance(0.0324);
+            TestAssert.False(Holds(match.Foe, name), $"{name}: over");
+            TestAssert.Equal(stays, match.Foe.Speed < speed - 1, $"{name}: its stats in the frame it ends");
+            match.Advance(0.3);
+            TestAssert.Near(speed, match.Foe.Speed, 1e-6, $"{name}: the speed is back");
+        }
+    }
+
+    // 82 Leap Strikes with Empower deal Empower's 3.12 damage: 40 / 75 / 110 / 145 / 180.
+    [Check("scripting.replay-312-leap-strike-deals-the-3-12-empower")]
+    public static void LeapStrikeEmpower()
+    {
+        double Leap(bool empower)
+        {
+            using var match = Arena("Jax", gap: 500, rank: 5);
+            if (empower)
+            {
+                TestAssert.True(match.Cast(1), "W casts");
+                match.Advance(0.3);
+            }
+            TestAssert.True(match.Cast(0, match.Foe), "Q casts");
+            for (var step = 0; step < 90 && match.Foe.Health >= match.Foe.MaxHealth; step++) match.Advance(0.0324);
+            return match.Foe.MaxHealth - match.Foe.Health;
+        }
+        using var probe = Arena("Jax", rank: 5);
+        TestAssert.Near(180 * 100 / (100 + probe.Foe.SpellBlock), Leap(true) - Leap(false), 1, "Empower at rank 5");
     }
 }

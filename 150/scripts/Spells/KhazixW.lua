@@ -11,6 +11,11 @@ SelfExecuteBuildingBlocks = {
   {Function = BBGetSpellEffect, Params = {DestVar = "Reach", DataField = "CastRange", SpellName = "KhazixWMissile"}},
   {Function = BBFaceDirection, Params = {TargetVar = "Owner", LocationVar = "TargetPos"}},
   {Function = BBGetPointByUnitFacingOffset, Params = {UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0, PositionVar = "SpikePos"}},
+  -- The spike is aimed at the point of the cast, 850 ahead at most (119 casts of 119 in 3.11 and 3.12); it flies its full range.
+  {Function = BBDistanceBetweenObjectAndPoint, Params = {ObjectVar = "Owner", PointVar = "TargetPos", DestVar = "Away"}},
+  {Function = BBIf, Params = {Src1Var = "Away", Value2 = 850, CompareOp = CO_GREATER_THAN}, SubBlocks = {
+    {Function = BBGetPointByUnitFacingOffset, Params = {UnitVar = "Owner", Distance = 850, OffsetAngle = 0, PositionVar = "TargetPos"}},
+  }},
   {Function = BBGetSlotSpellInfo, Params = {DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
     OwnerVar = "Owner", Function = GetSlotSpellLevel}},
   {Function = BBSpellBuffRemove, Params = {TargetVar = "Owner", AttackerVar = "Owner", BuffName = "KhazixWSelfHealing", ResetDuration = 0}},
@@ -19,7 +24,7 @@ SelfExecuteBuildingBlocks = {
     {Function = BBGetPointByUnitFacingOffset, Params = {UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 22, PositionVar = "LeftPos"}},
     {Function = BBGetPointByUnitFacingOffset, Params = {UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = -22, PositionVar = "RightPos"}},
     -- Patch notes V3.8: the evolved spikes neither spend nor apply Unseen Threat (KhazixWMissileSidesEnhanced is no longer fired).
-    {Function = BBSpellCast, Params = {CasterVar = "Owner", TargetVar = "Nothing", PosVar = "SpikePos", EndPosVar = "SpikePos",
+    {Function = BBSpellCast, Params = {CasterVar = "Owner", TargetVar = "Nothing", PosVar = "TargetPos", EndPosVar = "TargetPos",
       OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
       OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
       UpdateAutoAttackTimer = false}},
@@ -33,7 +38,7 @@ SelfExecuteBuildingBlocks = {
       UpdateAutoAttackTimer = false}},
   }},
   {Function = BBElse, Params = {}, SubBlocks = {
-    {Function = BBSpellCast, Params = {CasterVar = "Owner", TargetVar = "Nothing", PosVar = "SpikePos", EndPosVar = "SpikePos",
+    {Function = BBSpellCast, Params = {CasterVar = "Owner", TargetVar = "Nothing", PosVar = "TargetPos", EndPosVar = "TargetPos",
       OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
       OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
       UpdateAutoAttackTimer = false}},

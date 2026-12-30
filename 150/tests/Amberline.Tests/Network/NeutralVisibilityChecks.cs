@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Amberline.Core;
+using Amberline.Core.Buffs;
 using Amberline.Simulation.Combat;
 using Amberline.Data;
 using Amberline.Network.Sessions;
@@ -9,8 +10,8 @@ namespace Amberline.Tests.Network;
 
 public static class NeutralVisibilityChecks
 {
-    [Check("neutral.ai-brush-target-loss")]
-    public static void CampMembersDropTargetAfterBrushEntry()
+    [Check("neutral.ai-brush-keeps-target")]
+    public static void CampMembersKeepTargetInBrush()
     {
         var roster = new[]
         {
@@ -105,8 +106,7 @@ public static class NeutralVisibilityChecks
             member.AttackTarget == hero.NetId),
             "active basic-attack reveal retains a brush target");
 
-        // Once the shipped reveal timeout expires, direct neutral sight is
-        // required and the hidden target is released on the next check.
+        // 3.12: brush hides nobody from a camp monster, with or without the reveal (Riot's replays, NeutralTargetVisible).
         runtime.Tick(3.9);
         TestAssert.True(hero.AttackRevealRemaining[(int)Team.Neutral] > 0.0 &&
             camp.All(member => member.NeutralState == "engage" &&
@@ -114,9 +114,15 @@ public static class NeutralVisibilityChecks
             "the brush target remains available just before reveal expiry");
         runtime.Tick(0.6);
         TestAssert.Near(0.0, hero.AttackRevealRemaining[(int)Team.Neutral], 0.0);
-        TestAssert.True(camp.All(member => member.NeutralState != "engage" &&
-            member.AttackTarget is null),
-            "every camp member drops a brush target after reveal expiry");
+        TestAssert.True(camp.All(member => member.NeutralState == "engage" &&
+            member.AttackTarget == hero.NetId),
+            "every camp member keeps a brush target after reveal expiry");
+
+        // Stealth does hide him.
+        hero.Buffs.Add(new BuffState("Stealth", new BuffPayload { Stealthed = true }, expiresAt: 1000.0));
+        runtime.Tick(0.1);
+        TestAssert.True(camp.All(member => member.NeutralState != "engage" && member.AttackTarget is null),
+            "every camp member drops a stealthed target");
     }
 
     private static (Position2 Outside, Position2 Brush) FindBrushTarget(

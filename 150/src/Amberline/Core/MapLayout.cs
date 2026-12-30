@@ -61,6 +61,21 @@ public sealed record MapLayout(
         _ => throw new ArgumentOutOfRangeException(nameof(team)),
     };
 
+    /// <summary>
+    /// The world height of the team's spawn object, not of the ground under it: the middle of its mesh plus the <c>Move</c> of its ObjectCFG
+    /// section. Riot's server drew a finished recall there in the 3.11 and 3.12 replays (map 1: 211.9 and 195.2, map 8: -268.3 and -234.8).
+    /// </summary>
+    public double TeamSpawnHeight(Team team) => team switch
+    {
+        Team.Order => OrderSpawnHeight,
+        Team.Chaos => ChaosSpawnHeight,
+        _ => throw new ArgumentOutOfRangeException(nameof(team)),
+    };
+
+    private double OrderSpawnHeight { get; init; }
+
+    private double ChaosSpawnHeight { get; init; }
+
     public Position2 ShopPosition(Team team) => team switch
     {
         Team.Order => OrderShop,
@@ -191,7 +206,8 @@ public sealed record MapLayout(
             At("__Spawn_T1"), At("__Spawn_T2"), orderShop, place(orderShop), chaosShop, place(chaosShop),
             lanes, new ReadOnlyDictionary<string, IReadOnlyList<Position2>>(lanes.ToDictionary(lane => lane, Spine, StringComparer.Ordinal)),
             new ReadOnlyDictionary<string, LaneSpawnApproach>(lanes.ToDictionary(lane => lane,
-                _ => new LaneSpawnApproach(1, 1), StringComparer.Ordinal)));
+                _ => new LaneSpawnApproach(1, 1), StringComparer.Ordinal)))
+        { OrderSpawnHeight = scene.Height(scene.Required("__Spawn_T1")), ChaosSpawnHeight = scene.Height(scene.Required("__Spawn_T2")) };
     }
 
     /// <summary>
@@ -287,7 +303,11 @@ public sealed record MapLayout(
         return new MapLayout(rows, TurretsOf(rows, name => Place(scene.Required(name))),
             [Crystal("Order", Team.Order), Crystal("Chaos", Team.Chaos)], [], [],
             Place(scene.Required(locations.Mesh("OrderStartPoint"))), Place(scene.Required(locations.Mesh("ChaosStartPoint"))),
-            orderShop, Place(orderShop), chaosShop, Place(chaosShop), rift.Lanes, rift.LanePaths, rift.LaneSpawnApproaches);
+            orderShop, Place(orderShop), chaosShop, Place(chaosShop), rift.Lanes, rift.LanePaths, rift.LaneSpawnApproaches)
+        {
+            OrderSpawnHeight = scene.Height(scene.Required(locations.Mesh("OrderStartPoint"))),
+            ChaosSpawnHeight = scene.Height(scene.Required(locations.Mesh("ChaosStartPoint"))),
+        };
     }
 
     private static TurretDefinition[] TurretsOf(IReadOnlyList<LevelTurret> rows, Func<string, Position2> at) => rows
@@ -336,6 +356,14 @@ public sealed record MapLayout(
             var move = _config.TryGet(mesh, "Move", out var text) ? MoveOf(text) : default;
             var central = SceneMesh.PlacementPoint(CaseInsensitivePaths.Resolve(Path.Combine(_folder, mesh + ".SCB")), _mapId, move);
             return new Position2(central.X, central.Z);
+        }
+
+        /// <summary>The object's own height, its <c>Move</c> included on every map.</summary>
+        public double Height(string mesh)
+        {
+            _config ??= ObjectConfig();
+            var move = _config.TryGet(mesh, "Move", out var text) ? MoveOf(text) : default;
+            return SceneMesh.PlacementHeight(CaseInsensitivePaths.Resolve(Path.Combine(_folder, mesh + ".SCB")), move);
         }
 
         private static Position3 MoveOf(string text)

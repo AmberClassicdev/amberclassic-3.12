@@ -235,6 +235,46 @@ public static class AirTransportChecks
         again.Close();
     }
 
+    /// <summary>
+    /// A game's launch pushed between a client's new connection and its new subscription (seen in a platform log: the GameDTO of
+    /// START_REQUESTED, and a client that never started its game) reaches it once it subscribes, in order and once.
+    /// </summary>
+    [Check("server.air312-rtmp-reconnect-keeps-the-pushes-it-missed")]
+    public static void ReconnectKeepsThePushesItMissed()
+    {
+        using var fixture = HostFixture.Start();
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"alice:{ValidToken}"));
+        var first = fixture.Connect();
+        TestAssert.True(first.LoginAsync("alice", ValidToken).GetAwaiter().GetResult());
+        TestAssert.False(fixture.Host.Push(1, "before-subscribe"), "a first login is owed nothing");
+        Subscribe(first, "gn-1", "gn-client");
+        var id = first.ClientId;
+        first.Close();
+        TestAssert.True(fixture.WaitParked(1));
+        TestAssert.False(fixture.Host.Push(1, "while-away"));
+
+        // A second connection that drops before it subscribes changes nothing.
+        fixture.Connect(credentials, id).Close();
+        TestAssert.True(fixture.WaitParked(1));
+        var again = fixture.Connect(credentials, id);
+        var received = new BlockingCollection<object>();
+        again.MessageReceived += (_, message) => received.Add(message.Body);
+        TestAssert.False(fixture.Host.Push(1, "before-subscribe"));
+        TestAssert.False(fixture.Host.Push(2, "another-account"));
+        Subscribe(again, "cn-1", "cn-client");
+        TestAssert.False(received.TryTake(out _, 100), "nothing before the game channel is back");
+        Subscribe(again, "gn-1", "gn-client");
+        foreach (var expected in new[] { "while-away", "before-subscribe" })
+        {
+            TestAssert.True(received.TryTake(out var body, 2000), $"{expected} must arrive");
+            TestAssert.Equal(expected, body);
+        }
+        Subscribe(again, "gn-1", "gn-client");
+        TestAssert.False(received.TryTake(out _, 100), "sent once");
+        AssertPush(fixture.Host, again, 1, "gn", "gn-1", "gn-client", "after");
+        again.Close();
+    }
+
     [Check("server.air-channel-subscriptions")]
     public static void ChannelSubscriptionsAreAccountScopedAndPushPreservesConsumerIds()
     {

@@ -4,21 +4,26 @@ namespace Amberline.Tests.Bots;
 
 public static partial class BrainChecks
 {
-    [Check("brain.150-who-plays-the-fifth-generation")]
-    public static void WhoPlaysTheFifthGeneration()
+    [Check("brain.312-who-plays-the-learned-bots")]
+    public static void WhoPlaysTheLearnedBots()
     {
+        static string Told(BotTuning tuning) => System.Text.Json.JsonSerializer.Serialize(tuning with { Name = "" });
         var set = BotTuning.Load(null);
-        TestAssert.Equal(BotTuning.Hard with { FairEyes = true, DodgeReaction = 0.2, Advice = "gen-5" }, set["hard", "rift"], "the hard bots of the Rift, as measured");
+        // tools/selfplay/linux/versions.json: the versions as they won, and the hard bots before them.
+        var versions = BotTuning.Load(WorkspaceFiles.Find(Path.Combine("tools", "selfplay", "linux", "versions.json")));
+        TestAssert.True(versions.Error is null, $"the versions load ({versions.Error})");
+        foreach (var (mode, version, before) in new[] { ("rift", "gen7", "avant-rift"), ("treeline", "tt1", "avant-tt"), ("aram", "aram2", "avant-aram"), ("dominion", "dominion1", "avant-dominion") })
+        {
+            TestAssert.Equal(Told(versions[version, mode]), Told(set["hard", mode]), $"the hard bots play the version that won ({mode})");
+            TestAssert.True(set["hard", mode] is { FairEyes: true, DodgeReaction: >= 0.2, Gen1: false, Emboldens: false, Name: "hard" }, $"with a person's eyes and reaction ({mode})");
+            TestAssert.True(Told(versions[before, mode]) != Told(set["hard", mode]), $"not the ones before ({mode})");
+        }
         var advice = TeamAdvice.Of(set["hard", "rift"].Advice);
-        TestAssert.True(ReferenceEquals(advice, TeamAdvice.Of("gen-5")) && advice.Doubt == 0.0, "the server carries what they learned");
+        TestAssert.True(set["hard", "rift"].Advice == "gen-7" && ReferenceEquals(advice, TeamAdvice.Of("gen-7")) && advice.Doubt == 0.0, "the server carries what they learned");
+        TestAssert.True(!ReferenceEquals(advice, TeamAdvice.Of("gen-5")), "and what the ones before had");
         foreach (var mode in BotTuning.Modes)
-            foreach (var name in new[] { "easy", "normal", "hard" })
-            {
-                if ((name, mode) == ("hard", "rift")) continue;
-                var t = set[name, mode];
-                TestAssert.True(t is { Gen1: true, Emboldens: true, FairEyes: false, Rework: false, TreelineHolds: false, Advice: "", Lots: 0.0, SallyLead: 7.0 }, $"{name} plays {mode} as before");
-                TestAssert.Equal(set[name].DodgeReaction, t.DodgeReaction, $"and reacts as before ({name}, {mode})");
-            }
+            foreach (var name in new[] { "easy", "normal" })
+                TestAssert.Equal(Told(set[name] with { Gen1 = true, Emboldens = true }), Told(set[name, mode]), $"{name} plays {mode} as before");
     }
 
     [Check("brain.150-rework-styles")]

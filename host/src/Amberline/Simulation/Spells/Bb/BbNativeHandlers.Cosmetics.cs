@@ -48,7 +48,7 @@ internal sealed partial class BbNativeHandlers
         var team = (int)Sum(call, "SpecificToTeam");
         var fadeTime = (float)Sum(call, "FadeTime");
         var color = fadeIn
-            ? ParColorOverride.Pack(Channel(call, "ColorRed"), Channel(call, "ColorGreen"), Channel(call, "ColorBlue"), 0)
+            ? ParColorOverride.Pack(Channel(call, "ColorRed"), Channel(call, "ColorGreen"), Channel(call, "ColorBlue"), 255) // opaque in the replays (123 of 123)
             : 0u;
         Spells.Effects.SendColorRemap(fadeIn, fadeTime, team, color, fadeIn ? (float)Sum(call, "MaxWeight") : 0f);
     }

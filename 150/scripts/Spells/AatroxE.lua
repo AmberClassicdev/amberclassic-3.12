@@ -1,6 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Blades of Torment (E), 3.12.0.258: 0.25 s after the cast three blades leave,
 -- one from him to a point 1050 ahead and two from 115 to each side to the same point (Riot). Price: Effect5 percent of his current health,
--- into the well. One cast hurts a unit once.
+-- into the well. One cast hurts a unit once. The middle blade is aimed at the point of the cast (189 of 189 in 3.11).
 SelfExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 2, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -32,7 +32,7 @@ SelfExecuteBuildingBlocks = {
       PositionVarTable = "CharVars" } },
   { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 115, OffsetAngle = 90, PositionVar = "Left" } },
   { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 115, OffsetAngle = -90, PositionVar = "Right" } },
-  { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "Far", EndPosVar = "Far",
+  { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "TargetPos", EndPosVar = "TargetPos",
       OverrideCastPosition = false, SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
       OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
       UpdateAutoAttackTimer = false } },

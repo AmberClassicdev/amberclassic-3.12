@@ -12,6 +12,8 @@ namespace RtmpSharp.Messaging
         public bool Handled { get; set; }
         public object Result { get; set; }
         public ErrorMessage Error { get; set; }
+        /// <summary>Runs once the acknowledgement of an accepted command is queued, so what it sends arrives after it.</summary>
+        public Action Acknowledged { get; set; }
 
         internal CommandMessageReceivedEventArgs(CommandMessage message,string endpoint, string dsId, int invokeId)
         {

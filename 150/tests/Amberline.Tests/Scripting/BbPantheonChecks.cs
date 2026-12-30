@@ -327,6 +327,7 @@ public static class BbPantheonChecks
         TestAssert.Equal(1, far.Count, "one landing hit on the foe 400 away");
         TestAssert.Near(200.0, far[0].Raw, 0.01, "half of it beyond 250 (the script's distance step)");
         TestAssert.True(Buff(match.Foe, "Slow") is not null && Buff(match.FarFoe, "Slow") is not null, "both are slowed for a second");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         TestAssert.True(match.Foe.Speed < 0.75 * before, $"the slow takes a third of his speed (speed {match.Foe.Speed:0} from {before:0})");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }

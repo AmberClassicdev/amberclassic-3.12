@@ -59,6 +59,7 @@ public static class SpectatorTunnelChecks
             recording.AppendStartup([.. Enumerable.Range(0, 4).Select(_ => new SpectatorPacket(0, 1, [0x57, 0, 0, 0, 0, .. RandomNumberGenerator.GetBytes(99_999)]))]);
             rig.Clock.Now = start.AddSeconds(30);
             recording.AppendGame([SpectatorGridChecks.Packet()], TimeSpan.FromSeconds(30));
+            rig.Clock.Now += SpectatorGrid.Delay;
             var startup = File.ReadAllBytes(SpectatorRecording.ChunkPath(folder, 1));
             TestAssert.True(startup.Length > 300_000, "an incompressible start-up chunk: " + startup.Length);
 
@@ -87,7 +88,7 @@ public static class SpectatorTunnelChecks
             using (var meta = JsonDocument.Parse(await SpectatorGridChecks.TextAsync(friendPort, SpectatorGridChecks.Meta(id))))
                 TestAssert.Equal(id, meta.RootElement.GetProperty("gameKey").GetProperty("gameId").GetInt32(), "getGameMetaData through the tunnel");
 
-            // No spectator delay on this line: the game chunk is there as soon as it is closed, a later one is not.
+            // The spectator delay has passed since the game chunk was closed: it is there, a later one is not.
             using (var info = JsonDocument.Parse(await SpectatorGridChecks.TextAsync(friendPort, SpectatorGridChecks.ChunkInfo(id))))
                 TestAssert.Equal(2, info.RootElement.GetProperty("chunkId").GetInt32(), "getLastChunkInfo through the tunnel");
             TestAssert.True((await SpectatorGridChecks.GetAsync(friendPort, SpectatorGridChecks.Chunk(id, 3))).Head.StartsWith("HTTP/1.0 404 ", StringComparison.Ordinal), "not closed yet");

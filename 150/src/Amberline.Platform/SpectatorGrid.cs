@@ -15,7 +15,7 @@ namespace Amberline.Platform;
 /// and reads until the server closes, so every answer is one write, then a close.
 /// <para>
 /// 1.0.0.150 line: this copy gives the answers of Riot's own service to the 1.0.0.150 client, as LoLReplay recordings of October 2012 hold
-/// them (version, getGameMetaData, getLastChunkInfo with the keyframe fields); how that client takes them is told at <see cref="Viewing"/>.
+/// them (version, getGameMetaData, getLastChunkInfo with the keyframe fields); the 3.12.0.258 replays have the same answers.
 /// </para>
 /// <para>
 /// The endpoints, <c>consumer/&lt;name&gt;/&lt;platformId&gt;/&lt;gameId&gt;[/&lt;n or id&gt;]/token</c> (batch 854: and AIR 1.52's
@@ -42,14 +42,23 @@ public sealed class SpectatorGrid : IAsyncDisposable
     /// <summary>Reconstruction (design C5): how long a finished stream stays after its last chunk is published.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromMinutes(5);
 
+    /// <summary>In milliseconds, as Riot's service told the 3.12.0.258 client: a chunk every half minute, a keyframe every minute.</summary>
+    private const int ChunkInterval = 30_000, KeyframeInterval = ChunkInterval * SpectatorRecorder.ChunksPerKeyframe;
+
     /// <summary>
-    /// In milliseconds, chunkTimeInterval and keyFrameTimeInterval: longer than a match lasts. The client gives up downloading chunkTimeInterval
-    /// + 60 s after the first chunk whose keyframe is missing, as here every one after the first is. It multiplies the number by the number of chunks in 32
-    /// bits, so 99 minutes of a match fit.
+    /// In milliseconds, Riot's <c>clientAddedLag</c>. The client's live time is the newest chunk's start + <c>availableSince</c> - this lag; Riot's
+    /// <c>availableSince</c> was already 30 s when a chunk was first offered, so that live runs through the chunk while it is the newest.
     /// </summary>
-    private const long Ever = 3 * 3600 * 1000;
-    /// <summary>In milliseconds: how often the client asks for news (it adds 100).</summary>
-    private const int AskAgain = 1000;
+    private const int AddedLag = 30_000;
+
+    /// <summary>
+    /// NOT RETAIL: in milliseconds, how long before live reaches it a chunk is offered. Riot's client had to have it at once; the tunnel to a
+    /// player's PC gets some time for it.
+    /// </summary>
+    private const int Margin = 10_000;
+
+    /// <summary>In milliseconds: the client asks for news again no sooner.</summary>
+    private const int AskSoonest = 1000;
 
     private const string BasePath = "/observer-mode/rest/consumer/";
     private const int MaxConnections = 16;
@@ -61,7 +70,6 @@ public sealed class SpectatorGrid : IAsyncDisposable
     private readonly TextWriter _log;
     private readonly object _gate = new();
     private readonly Dictionary<long, string> _games = [];
-    private readonly Dictionary<(long Game, long? Account), Viewing> _viewings = [];
     private readonly CancellationTokenSource _stop = new();
     private TcpListener? _listener;
     private Task _accepting = Task.CompletedTask;
@@ -178,11 +186,7 @@ public sealed class SpectatorGrid : IAsyncDisposable
                 var index = SpectatorRecording.Read(folder);
                 if (index.EndChunkId == 0 || now < PublishedAt(index.Chunks[index.EndChunkId - 1]) + Retention) continue;
                 if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-                lock (_gate)
-                {
-                    _games.Remove(gameId);
-                    foreach (var viewing in _viewings.Keys.Where(key => key.Game == gameId).ToArray()) _viewings.Remove(viewing);
-                }
+                lock (_gate) _games.Remove(gameId);
             }
             // A request still reading a chunk, or a damaged index: the next sweep tries again.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
@@ -198,38 +202,7 @@ public sealed class SpectatorGrid : IAsyncDisposable
         _stop.Dispose();
     }
 
-    /// <summary>
-    /// Where one spectator's client joins the match, set when it starts (getGameMetaData). Once loaded, the client winds the match forward to
-    /// the newest chunk's start + <c>availableSince</c> - <c>clientAddedLag</c>, at 100 times real speed for one frame at least, which can
-    /// swallow all it has; from then on it plays at real speed and never catches up. Without a chunk in time the picture stands still under a
-    /// running clock. So the client is offered no chunk after <see cref="LastChunk"/> until it has wound forward, and that chunk is the one
-    /// before the newest: when the client starts to play the next one is there, and the one after it closes before that one is played.
-    /// </summary>
-    private sealed class Viewing
-    {
-        /// <summary>In milliseconds, more than <see cref="AskAgain"/>: live moves on by itself between two questions, and must not pass the wanted start.</summary>
-        private const int Slack = 1500;
-
-        public Viewing(IReadOnlyList<SpectatorIndexEntry> chunks, int startup, int published)
-        {
-            LastChunk = Math.Max(startup + 1, published - 1);
-            var end = chunks.Take(LastChunk).Sum(chunk => chunk.DurationMs);
-            // The way there takes a hundredth of its length, and a frame.
-            Winding = TimeSpan.FromMilliseconds(1000 + end / 50);
-            var start = Math.Max(0, end - (long)Winding.TotalMilliseconds - 3000);
-            AddedLag = end - start + Slack;
-        }
-
-        public int LastChunk { get; }
-        public long AddedLag { get; }
-        /// <summary>From the client's word that it winds the match forward until it is offered the rest: more too early, and it would wind on.</summary>
-        public TimeSpan Winding { get; }
-        public DateTimeOffset? WindingSince { get; set; }
-    }
-
     private static DateTimeOffset PublishedAt(SpectatorIndexEntry chunk) => chunk.Startup ? chunk.ClosedAt : chunk.ClosedAt + Delay;
-
-    private static long Milliseconds(TimeSpan span) => (long)span.TotalMilliseconds;
 
     private async Task SweepEveryAsync(CancellationToken stop)
     {
@@ -320,48 +293,39 @@ public sealed class SpectatorGrid : IAsyncDisposable
             var published = chunks.TakeWhile(chunk => PublishedAt(chunk) <= now).Count();
             var startup = chunks.Count(chunk => chunk.Startup);
             var ended = index.EndChunkId != 0 && published >= index.EndChunkId;
-            // The one keyframe: the match's start, from which the client winds to the time its viewer goes back to.
-            var keyframe = SpectatorRecorder.KeyframePath(folder);
-            var keyframes = File.Exists(keyframe) ? SpectatorRecorder.KeyframeId : 0;
+            // In milliseconds, since the newest chunk was offered; a finished match's last one stays the newest.
+            var age = published == 0 ? 0 : Math.Max(0, (long)(now - PublishedAt(chunks[published - 1])).TotalMilliseconds);
+            // The newest keyframe whose chunk live has reached: the client joins there. The first one is offered with its chunk.
+            var keyframes = 0;
+            while (SpectatorRecorder.KeyframeChunk(keyframes + 1, startup) is var chunk && chunk <= published &&
+                   (chunk < published || keyframes == 0 || age >= Margin) &&
+                   File.Exists(SpectatorRecorder.KeyframePath(folder, keyframes + 1))) keyframes++;
             switch (parts[0], parts.Length)
             {
                 // The 1.0.0.150 client puts a number of its own before the token, as in the other questions; 1.0.0.132 sent none.
                 case ("getGameMetaData", 4 or 5):
-                    var viewing = new Viewing(chunks, startup, published);
-                    lock (_gate) _viewings[(gameId, account)] = viewing;
                     return Json(new
                     {
-                        gameKey = new { gameId, platformId = parts[1] }, gameServerAddress = "", port = 0, encryptionKey = "", chunkTimeInterval = Ever,
-                        gameEnded = false, lastChunkId = viewing.LastChunk, lastKeyFrameId = keyframes, endStartupChunkId = startup, delayTime = 0, keyFrameTimeInterval = Ever,
-                        decodedEncryptionKey = "", startGameChunkId = startup + 1, gameLength = 0, clientAddedLag = viewing.AddedLag,
-                        clientBackFetchingEnabled = false, clientBackFetchingFreq = 1000,
+                        gameKey = new { gameId, platformId = parts[1] }, gameServerAddress = "", port = 0, encryptionKey = "", chunkTimeInterval = ChunkInterval,
+                        gameEnded = ended, lastChunkId = published, lastKeyFrameId = keyframes, endStartupChunkId = startup, delayTime = (long)Delay.TotalMilliseconds,
+                        keyFrameTimeInterval = KeyframeInterval, decodedEncryptionKey = "", startGameChunkId = SpectatorRecorder.FirstGameChunk(startup), gameLength = 0,
+                        clientAddedLag = AddedLag, clientBackFetchingEnabled = false, clientBackFetchingFreq = 1000,
                     });
                 case ("getLastChunkInfo", 5):
-                    lock (_gate)
-                    {
-                        if (_viewings.GetValueOrDefault((gameId, account)) is { } watched)
-                        {
-                            // The number before the token is clientAddedLag while the client loads, 0 from the moment it winds the match forward.
-                            if (parts[3] == "0") watched.WindingSince ??= now;
-                            if (watched.WindingSince is not { } since || now - since < watched.Winding)
-                            {
-                                published = Math.Min(published, watched.LastChunk);
-                                ended = false;
-                            }
-                        }
-                    }
-                    var duration = published == 0 ? 0 : chunks[published - 1].DurationMs;
                     return Json(new
                     {
-                        // The client takes chunkTimeInterval - duration off the age of the chunk that ends the game.
-                        chunkId = published, availableSince = ended ? Ever : duration, nextAvailableChunk = AskAgain, keyFrameId = keyframes, nextChunkId = keyframes == 0 ? 0 : startup + 1,
-                        endStartupChunkId = startup, startGameChunkId = startup + 1, endGameChunkId = ended ? index.EndChunkId : 0, duration,
+                        chunkId = published, availableSince = published < SpectatorRecorder.FirstGameChunk(startup) ? age : age + AddedLag - Margin,
+                        nextAvailableChunk = ended ? 0 : Math.Clamp(ChunkInterval - age, AskSoonest, ChunkInterval),
+                        keyFrameId = keyframes, nextChunkId = keyframes == 0 ? 0 : SpectatorRecorder.KeyframeChunk(keyframes, startup),
+                        endStartupChunkId = startup, startGameChunkId = SpectatorRecorder.FirstGameChunk(startup), endGameChunkId = ended ? index.EndChunkId : 0,
+                        duration = published == 0 ? 0 : chunks[published - 1].DurationMs,
                     });
                 case ("getGameDataChunk", 5) when int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
                                                   id >= 1 && id <= published:
                     return (200, "application/octet-stream", File.ReadAllBytes(SpectatorRecording.ChunkPath(folder, id)));
-                case ("getKeyFrame", 5) when keyframes != 0 && parts[3] == "1":
-                    return (200, "application/octet-stream", File.ReadAllBytes(keyframe));
+                case ("getKeyFrame", 5) when int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var frame) &&
+                                             frame >= 1 && frame <= keyframes:
+                    return (200, "application/octet-stream", File.ReadAllBytes(SpectatorRecorder.KeyframePath(folder, frame)));
                 case ("endOfGameStats", 4):
                     // Batch 854: AIR 1.52 asks once the drop-in spectator's client has ended; the result comes no earlier than the stream's
                     // end, which the delay holds back. Reconstruction: retail's status before then (404 sends AIR back to the lobby).

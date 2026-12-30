@@ -10,7 +10,7 @@ namespace Amberline.LinuxPlay;
 /// NOT RETAIL: one local start of the 3.12 line on a Linux PC. Everything listens on this PC only. The folder it works in:
 /// <code>
 /// game/      the 3.12 game (League of Legends.exe, DATA, LEVELS, the voices in DATA/Sounds/FMOD)
-/// air/       the AIR 3.12 client, never changed
+/// air/       the AIR 3.12 client; the server adds the added champion's files to it
 /// projects/lol_game_client/releases/0.0.0.68/   the server scripts
 /// serveur/   server/, platform/, play/ (this program) and d3dx9_39.dll
 /// donnees/   made here: accounts and games (plateforme/), the AIR copy (air/), the Wine prefix (wine/), logs (journaux/)
@@ -125,7 +125,7 @@ public static class Program
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException) { return false; }
     }
 
-    /// <summary>The AIR client writes in its own folder, so it runs from a copy; only the copy's two .properties files, its sign-up address, its add-bot button and its bot difficulty menu (AirLobbyBots) are changed.</summary>
+    /// <summary>The AIR client writes in its own folder, so it runs from a copy; only the copy's two .properties files, its sign-up address, its add-bot button, its bot difficulty menu (AirLobbyBots) and the added champion's files (AddedChampionPack) are changed.</summary>
     private static void PrepareAir(Folders folders)
     {
         // The copy is made under another name first: an interrupted copy is never taken for a complete one.
@@ -139,6 +139,8 @@ public static class Program
         }
         AirOverlay.Configure(folders.AirCopy, AirOverlay.ParsePlatformUrl(Platform), MaestroPort, CompanionLine.RtmpPort, PlatformChatPort, ChatHost);
         Console.WriteLine(AirLobbyBots.Apply(folders.AirCopy));
+        // The server, started before, has put the added champion's pack into the game folder; the copy may be older than it.
+        AddedChampionPack.Apply(folders.Game, folders.AirCopy, Console.WriteLine);
     }
 
     /// <summary>The client's LolClient.exe is Adobe's adl.exe: it takes the runtime's folder, the descriptor and the application's folder. The

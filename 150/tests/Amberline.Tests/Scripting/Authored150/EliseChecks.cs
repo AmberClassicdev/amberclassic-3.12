@@ -19,7 +19,15 @@ public static class Authored150EliseChecks
         match.Foe.Position = new Position2(7400, 7000);
         match.Ally.Position = new Position2(3000, 3000);
         match.Refill();
+        NoBrood(match);
         return match;
+    }
+
+    /// <summary>3.12: Elise starts with a full brood (scripting.replay-312-elise-starts-and-respawns-with-a-full-brood); these checks ready their own.</summary>
+    internal static void NoBrood(Match match)
+    {
+        if (Buff(match.Hero, "EliseSpiderlingsReady") is { } brood) match.Runtime.SpellBuffs.Remove(match.Hero, brood.Slot);
+        TestAssert.Equal(0, Ready(match.Hero), "no spiderling is ready");
     }
 
     private static int Ready(Entity hero)

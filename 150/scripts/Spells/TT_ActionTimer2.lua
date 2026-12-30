@@ -19,9 +19,11 @@
 -- the aims split the angle off the facing halfway between the aims' own directions (the left aims strike 32-35 degrees off: +-17.25 for three
 -- aims, +-8.6 and +-25.9 for five); the timer waits 1.5 s after Webbing and 1.76 s after a pair or a Smash, which
 -- this server's step turns into Riot's 1.56 s and 1.82 s; the Smash comes back 15 s after its first slam's cast
--- (TT_SpiderbossSmashCD) and only after a pair; the Vortex (TT_SpiderbossVortexCD) is ready 20 s after the first hit, then every 20 s, cast
--- only at a champion beyond reach inside its cone (the WebReel animation has one aim), and the next action comes 2.2 s later (its cast 0.8 s and
--- channel 1.4 s). With nobody within Vilemaw's attack range (TT_Spiderboss.inibin Data*AttackRange 1200), or once Leashed.luaobj has given its
+-- (TT_SpiderbossSmashCD) and only after a pair; the Vortex replaces a Webbing. Measured in the 3.03 and 3.10
+-- replays (12 Vortices of 6 games; the notes of V3.11 and V3.12 change nothing on it): it is cast on Vilemaw itself, whatever the champion's angle, the first
+-- one 0 to 13.5 s after the fight's first spell, the next one 15.6 to 18.7 s after the one before, and the next action comes 2.08 s later. Read from
+-- them: ready from the start, then 15 s after each (TT_SpiderbossVortexCD), and a chance of 0.4 (12 of the 31 spells cast beyond reach while it was
+-- ready). With nobody within Vilemaw's attack range (TT_Spiderboss.inibin Data*AttackRange 1200), or once Leashed.luaobj has given its
 -- target up, the timer polls each 0.5 s (the Baron's ActionTimer.luaobj) and Vilemaw idles again. That the rotation follows Leashed's target is a
 -- reconstruction too: no replay shows a Vilemaw fight that was abandoned (the 1.0.0.132 Baron's ActionTimer looks at no target).
 NonDispellable = true
@@ -50,24 +52,20 @@ OnBuffDeactivateBuildingBlocks = {
           { Function = BBGetUnitPosition, Params = { UnitVar = "Unit", PositionVar = "UnitPos" } },
           { Function = BBDistanceBetweenObjectAndPoint, Params = { DestVar = "Distance", ObjectVar = "Owner", PointVar = "UnitPos" } },
           { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 500, CompareOp = CO_GREATER_THAN }, SubBlocks = {
-            -- Beyond reach: the Vortex when it is ready and the champion is inside its cone, else Webbing.
+            -- Beyond reach: when the Vortex is ready, the Vortex four times out of ten, else Webbing.
             { Function = BBSetVarInTable, Params = { DestVar = "Vortex", SrcValue = false } },
             { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "TT_SpiderbossVortexCD" }, SubBlocks = {
-              { Function = BBGetSpellEffect, Params = { DestVar = "Cone", SpellName = "TT_SpiderbossVortex", DataField = "CastConeAngle" } },
-              { Function = BBMath, Params = { Src1Var = "Cone", Src1Value = 0, Src2Value = 0.5, DestVar = "Half", MathOp = MO_MULTIPLY } },
-              { Function = BBMath, Params = { Src1Var = "Cone", Src1Value = 0, Src2Value = -0.5, DestVar = "NegHalf", MathOp = MO_MULTIPLY } },
-              { Function = BBIf, Params = { Src1Var = "Angle", Src2Var = "Half", CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
-                { Function = BBIf, Params = { Src1Var = "Angle", Src2Var = "NegHalf", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-                  { Function = BBSetVarInTable, Params = { DestVar = "Vortex", SrcValue = true } },
-                } },
+              { Function = BBSetVarInTable, Params = { DestVar = "VortexChance", SrcValue = 0.4 } },
+              { Function = BBIf, Params = { Src1Var = "VortexChance", CompareOp = CO_RANDOM_CHANCE_LESS_THAN }, SubBlocks = {
+                { Function = BBSetVarInTable, Params = { DestVar = "Vortex", SrcValue = true } },
               } },
             } },
             { Function = BBIf, Params = { Src1Var = "Vortex", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
               { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "TT_SpiderbossVortexCD", BuffAddType = BUFF_REPLACE_EXISTING,
-                StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 20, BuffVarsTable = "NextBuffVars", TickRate = 0,
+                StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1, Duration = 15, BuffVarsTable = "NextBuffVars", TickRate = 0,
                 CanMitigateDuration = false, IsHiddenOnClient = true } },
-              { Function = BBSetVarInTable, Params = { DestVar = "Next", SrcValue = 2.2 } },
-              { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Unit", PosVar = "Owner", EndPosVar = "Owner", OverrideCastPosition = false,
+              { Function = BBSetVarInTable, Params = { DestVar = "Next", SrcValue = 2 } },
+              { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Owner", PosVar = "Owner", EndPosVar = "Owner", OverrideCastPosition = false,
                 SlotNumber = 0, SlotType = SpellSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true, FireWithoutCasting = false,
                 UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
             } },

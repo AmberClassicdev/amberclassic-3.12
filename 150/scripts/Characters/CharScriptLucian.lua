@@ -41,7 +41,7 @@ CharOnSpellCastBuildingBlocks = {
     { Function = BBOffsetPosition312, Params = { PosVar = "LucianFrom", PosVarTable = "CharVars", FromVar = "LucianFrom",
         FromVarTable = "CharVars", ToVar = "LucianTo", ToVarTable = "CharVars", Along = 100, Side = 0, ResultVar = "Front" } },
     { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "lucian_q_laser_red.troy", BindObjectVar = "Nothing", PosVar = "Front",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "lucian_q_laser_red.troy", BindObjectVar = "Nothing", PosHeight312 = 150, PosVar = "Front",
         TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
         FollowsGroundTilt = false, FacesTarget = false, TargetPosVar = "LucianTo", TargetPosVarTable = "CharVars" } },
@@ -78,7 +78,7 @@ CharOnSpellCastBuildingBlocks = {
         BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
         Duration = 1.5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
     { Function = BBMove, Params = { UnitVar = "Owner", TargetVar = "TargetPos", Speed = 1350, Gravity = 0, MoveBackBy = 0,
-        MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION,
+        MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = KEEP_CURRENT_FACING,
         IdealDistance = 0 } },
   } },
   { Function = BBIf, Params = { Src1Var = "SpellName", Value2 = "LucianRDisable", CompareOp = CO_EQUAL }, SubBlocks = {

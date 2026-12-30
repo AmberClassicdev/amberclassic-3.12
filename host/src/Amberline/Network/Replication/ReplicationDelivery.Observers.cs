@@ -16,6 +16,8 @@ public sealed partial class ReplicationDelivery
         _observers.Add(observer);
     }
 
+    public bool HasObserver(ulong observerId) => _observers.Any(observer => observer.ObserverId == observerId);
+
     public bool RemoveObserver(ulong observerId)
     {
         var index = _observers.FindIndex(observer => observer.ObserverId == observerId);
@@ -185,7 +187,9 @@ public sealed partial class ReplicationDelivery
                 _preparedShrines.Contains((observer.ObserverId, entity.NetId)))
                 seenNow = true;
             if (!entity.Alive)
-                seenNow = isOwnHero || observer.View.Visible.Contains(entity.NetId);
+                // A keyframe's client is told of the dead heroes too: those who watched them die still hold them.
+                seenNow = isOwnHero || observer.View.Visible.Contains(entity.NetId) ||
+                    observer.Keyframe && entity.UnitType == UnitType.Hero && entity.OwnerNetId == 0;
             // NOT RETAIL, batch 729 follow-up: a hidden trap that sprang this step is already dead, and is shown in this flush to the teams that see
             // its spot or hold a unit it hit (SpringRevealsTo). Its first sight goes out here, before the creates that name it are routed.
             if (!seenNow && entity.SprungThisFlush && SpringRevealsTo(observer.Team, entity, teamState))

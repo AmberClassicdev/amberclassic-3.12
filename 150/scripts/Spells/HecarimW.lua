@@ -50,6 +50,9 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 525, Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit" }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "HecarimDefileLifeLeech", BuffAddType = BUFF_REPLACE_EXISTING, BuffType = BUFF_CombatDehancer, Duration = 0.5, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
+        -- Arcade Hecarim (skin 4) marks champions (Hecarim_skn3_W_Debuff, the name of the client's script).
+        { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+        { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 4, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "Hecarim_skn3_W_Debuff", BuffAddType = BUFF_RENEW_EXISTING, BuffType = BUFF_Internal, Duration = 0.75, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0, IsHiddenOnClient = true } } } },
       } },
       { Function = BBElse, Params = {}, SubBlocks = {
         { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "HecarimDefileLifeLeechMinion", BuffAddType = BUFF_REPLACE_EXISTING, BuffType = BUFF_CombatDehancer, Duration = 0.5, MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0, IsHiddenOnClient = true } },

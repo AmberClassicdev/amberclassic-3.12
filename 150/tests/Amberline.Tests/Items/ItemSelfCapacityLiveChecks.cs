@@ -15,7 +15,7 @@ public static partial class ChampionLiveRegressionChecks
         foreach (var team in new[] { Team.Order, Team.Chaos })
         foreach (var (itemId, alias) in new[]
                  {
-                     (3142, "SpectralFury"), (3157, "ZhonyasRingShield"),
+                     (3142, "SpectralFury"), (3157, "ZhonyasRingShield"), (3090, "WoogletsWitchcap"),
                      (3131, "LightstrikerBuff"), (3183, "Haste"),
                      (3184, "OdinEntropicClaymore"),
                  })
@@ -56,7 +56,7 @@ public static partial class ChampionLiveRegressionChecks
                 TestAssert.True(fx >= 0 && buff > fx,
                     $"{team}/{itemId}: successful cast preserves FX-before-buff order");
             }
-            if (itemId == 3157) continue; // stasis itself blocks a recast
+            if (itemId is 3157 or 3090) continue; // stasis itself blocks a recast
             hero.ItemCooldowns[0] = 0.0;
             match.Clear();
             TestAssert.True(match.TryCast(0, 4, hero),
@@ -249,6 +249,24 @@ public static partial class ChampionLiveRegressionChecks
                 TestAssert.True(ghoul.Buffs.Any(buff => buff.Name == "BlackOmen"),
                     "Randuin still applies its eligible branch to the ghoul");
             }
+        }
+    }
+
+    // Wooglet's Witchcap has its own stasis buff (41 of 41 uses, 3.11 to 3.13); it does what the Hourglass's does.
+    [Check("items.replay-312-wooglets-witchcap-has-its-own-stasis")]
+    public static void WitchcapStasis()
+    {
+        foreach (var (item, own, other) in new[] { (3090, StasisBuffs.Witchcap, StasisBuffs.Hourglass), (3157, StasisBuffs.Hourglass, StasisBuffs.Witchcap) })
+        {
+            using var match = new Match("Annie", Team.Order);
+            var hero = match.Hero(0);
+            hero.Inventory = [new InventorySlot(item), null, null, null, null, null];
+            match.Runtime.HeroStats.Refresh(hero);
+            TestAssert.True(match.TryCast(0, 4, hero), $"{item}: the use");
+            TestAssert.True(hero.Buffs.Any(buff => buff.Name == own) && hero.Buffs.All(buff => buff.Name != other), $"{item}: its buff");
+            TestAssert.True(hero.SpellSeals.IsSealed(true, 0) && !match.Runtime.Combat.IsTargetable(hero, null), $"{item}: sealed and untargetable");
+            for (var step = 0; step < 100; step++) match.Runtime.Tick(0.03);
+            TestAssert.False(hero.Buffs.Any(buff => buff.Name == own) || hero.SpellSeals.IsSealed(true, 0), $"{item}: over");
         }
     }
 }

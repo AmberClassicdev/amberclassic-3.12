@@ -637,7 +637,7 @@ public static class AirBotLobbyChecks
         TestAssert.True(shipped.Contains("Zyra"), "Zyra is a bot");
         foreach (var name in new[] { "Nocturne", "Poppy", "Talon", "Tryndamere", "Urgot", "Maokai", "Yorick", "LeeSin", "Orianna" })
             TestAssert.False(shipped.Contains(name), $"{name} is not a bot");
-        TestAssert.Equal(116, listed.Length, "every champion of 3.12 is in the add-bot list");
+        TestAssert.Equal(116, listed.Count(name => !AddedChampions.IsAdded(name)), "every champion of 3.12 is in the add-bot list");
         TestAssert.Equal(string.Join(",", shipped.Where(name => ChampionCatalog.ByName(name)!.Playable)),
             string.Join(",", ChampionCatalog.All.Where(champion => PlatformBots.IsClientBot(champion.Id)).Select(champion => champion.Name).Order()),
             "the client's own bots, which Co-op vs. AI draws from, are the shipped ones");
@@ -777,7 +777,7 @@ public static class AirBotLobbyChecks
                     TestAssert.Equal("SummonerFlash", seat.SummonerSpell1, $"{champion.Name} difficulty {skill} gets the usual pair of its class");
                     TestAssert.Equal(champion.Name switch
                     {
-                        "Janna" or "Karma" or "Lulu" or "Nami" or "Thresh" or "Zilean" => "SummonerExhaust",
+                        "Janna" or "Karma" or "OldKarma" or "Lulu" or "Nami" or "Thresh" or "Zilean" => "SummonerExhaust",
                         "Corki" or "Draven" or "Jinx" or "KogMaw" or "Lucian" or "Quinn" or "Twitch" or "Urgot" or "Varus" or "Vayne" => "SummonerHeal",
                         _ => "SummonerDot",
                     }, seat.SummonerSpell2, champion.Name);

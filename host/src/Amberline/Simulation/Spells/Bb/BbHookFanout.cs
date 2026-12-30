@@ -85,9 +85,9 @@ internal sealed class BbHookFanout : IBbHookSink
         foreach (var sink in _sinks) sink.OnForceDead(unit);
     }
 
-    public double OnHeal(Entity unit, double amount, bool lifeSteal = false)
+    public double OnHeal(Entity unit, double amount, bool lifeSteal = false, Entity? healer = null)
     {
-        foreach (var sink in _sinks) amount = sink.OnHeal(unit, amount, lifeSteal);
+        foreach (var sink in _sinks) amount = sink.OnHeal(unit, amount, lifeSteal, healer);
         return amount;
     }
 

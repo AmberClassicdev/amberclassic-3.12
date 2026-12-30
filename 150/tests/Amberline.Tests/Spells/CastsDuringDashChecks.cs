@@ -67,14 +67,8 @@ public static class CastsDuringDashChecks
         TestAssert.True(match.Cast(2, at: new Position2(7800, 7000)), "Valor is accepted");
         StepUntilDashing(match);
         TestAssert.False(hero.AnimationLocked, "Valor's dash leaves the clip unlocked");
-        // What the scripts and the spell flags block still blocks: the dash replicates CanMove off, so Flash (its CanCast needs CanMove) and
-        // Broken Wings (CantCastWhileRooted) are refused, as the client greys them, and neither queues.
-        var here = new Position3(hero.Position.X + 300, 0, hero.Position.Z);
-        TestAssert.False(match.Runtime.Spells.HandleCastRequest(hero, new SpellCastRequest(0, true, here, here, 0), match.Now),
-            "Flash is refused during the dash");
-        TestAssert.False(match.Cast(0, at: new Position2(hero.Position.X + 300, hero.Position.Z)),
-            "Broken Wings (CantCastWhileRooted) is refused during the dash");
-        TestAssert.True(hero.PendingCast is null && hero.SummonerCooldowns[0] == 0.0, "neither queues nor spends a cooldown");
+        // 3.12: Valor is no root (Riot's word keeps all three bits in 456 of 464), so Flash and Broken Wings go too; Riot's replays have Broken
+        // Wings cast inside it 9 times. Those two end or replace the dash: their own matches (FlashDuringDash312Checks, below).
         var before = match.Log.Casts.Count;
         TestAssert.True(match.Cast(3), "Blade of the Exile is accepted during the dash");
         TestAssert.True(hero.PendingCast is null && CastSince(match, 3, before), "Blade of the Exile is cast at once, mid-dash");
@@ -89,6 +83,26 @@ public static class CastsDuringDashChecks
         TestAssert.True(hero.Buffs.Any(buff => buff.Name == "RivenFengShuiEngine"), "Blade of the Exile takes effect at its cast frame");
         TestAssert.False(Dashing(hero), "Valor has landed");
         TestAssert.Near(7250.0, hero.Position.X, 15.0, "and still ran its 250 units");
+        NoScriptFailure(match);
+    }
+
+    [Check("spells-312-broken-wings-is-cast-inside-valors-dash")]
+    public static void BrokenWingsDuringValor()
+    {
+        using var match = new Match("Riven");
+        var hero = match.Hero;
+        match.Learn(3);
+        match.Advance(0.2);
+        hero.Position = new Position2(7000, 7000);
+        hero.Facing = new Position2(1, 0);
+        match.Foe.Position = new Position2(9000, 9000);
+        TestAssert.True(match.Cast(2, at: new Position2(7800, 7000)), "Valor is accepted");
+        StepUntilDashing(match);
+        var before = match.Log.Casts.Count;
+        TestAssert.True(match.Cast(0, at: new Position2(hero.Position.X + 300, hero.Position.Z)), "Broken Wings is accepted during the dash");
+        TestAssert.True(hero.PendingCast is null && CastSince(match, 0, before), "and cast at once, mid-dash");
+        match.Advance(1.0);
+        TestAssert.False(Dashing(hero), "both dashes are over");
         NoScriptFailure(match);
     }
 
@@ -148,35 +162,6 @@ public static class CastsDuringDashChecks
         NoScriptFailure(match);
     }
 
-    [Check("spells-live-irelia-hiten-style-pressed-during-bladesurges-locked-dash-waits-for-the-landing")]
-    public static void HitenStyleDuringBladesurgeWaits()
-    {
-        using var match = new Match("Irelia");
-        var hero = match.Hero;
-        var foe = match.Foe;
-        match.Learn(3);
-        match.Advance(0.2);
-        hero.Position = new Position2(7000, 7000);
-        foe.Position = new Position2(7550, 7000);
-        // IreliaGatotsuDash.OnBuffActivate plays spell1 with Lock=true; its OnBuffDeactivate unlocks it.
-        TestAssert.True(Blocks(Script("IreliaGatotsuDash"), "OnBuffActivate").Any(block => block.Function == "BBPlayAnimation" &&
-            block.Param("Lock") is BbValue.Bool { Value: true }), "Bladesurge's dash plays spell1 locked");
-        TestAssert.True(match.Cast(0, foe), "Bladesurge is accepted");
-        StepUntilDashing(match);
-        var before = match.Log.Casts.Count;
-        TestAssert.True(match.Cast(1), "Hiten Style is accepted during the dash");
-        TestAssert.True(hero.PendingCast is not null, "it queues behind the locked dash");
-        for (var step = 0; step < 60 && Dashing(hero); step++)
-        {
-            TestAssert.False(CastSince(match, 1, before), "Hiten Style is not cast during the locked dash");
-            match.Advance(Step);
-        }
-        TestAssert.False(Dashing(hero), "the dash lands");
-        match.Advance(0.5);
-        TestAssert.True(CastSince(match, 1, before) && hero.PendingCast is null, "Hiten Style is cast after the landing");
-        NoScriptFailure(match);
-    }
-
     [Check("spells-live-caitlyn-piltover-peacemaker-casts-at-once-during-the-net-flip-and-reaches-its-cast-frame")]
     public static void PeacemakerDuringNetFlip()
     {
@@ -200,5 +185,68 @@ public static class CastsDuringDashChecks
         match.Advance(1.0);
         TestAssert.True(hero.SpellCooldowns[0] > 0.0, "its cast frame comes: the flip's postponed walk does not cut the windup");
         NoScriptFailure(match);
+    }
+
+    /// <summary>
+    /// A dash whose clip is locked holds the normal spells, not the instacasts: in Riot's 3.11 to 3.13 replays Iron Will follows Safeguard before
+    /// the 0x2B unlock 326 times, Feint Shadow Dash 13, Bloodlust Spinning Slash 13, and Ki Burst never does (290
+    /// after Broken Wings).
+    /// </summary>
+    [Check("spells-312-an-instant-spell-is-cast-inside-a-dash-with-a-locked-clip")]
+    public static void InstantDuringLockedDash()
+    {
+        var wrong = new List<string>();
+        foreach (var (champion, dash, reach, spell) in new[] { ("LeeSin", 1, 600, 1), ("Tryndamere", 2, 600, 0), ("Shen", 2, 550, 1), ("Irelia", 0, 600, 1) })
+        {
+            using var match = new Match(champion);
+            var hero = match.Hero;
+            match.Learn(3);
+            match.Refill();
+            match.Advance(0.2);
+            hero.Position = new Position2(7000, 7000);
+            hero.Facing = new Position2(1, 0);
+            match.Foe.Position = match.FarFoe.Position = new Position2(3000, 3000);
+            match.Ally.Position = new Position2(3000, 3300);
+            var aim = champion == "LeeSin" ? match.Ally : champion == "Irelia" ? match.Foe : null;
+            if (aim is not null) aim.Position = new Position2(7000 + reach, 7000);
+            TestAssert.True(aim is not null ? match.Cast(dash, aim) : match.Cast(dash, at: new Position2(7000 + reach, 7000)), champion + " dashes");
+            StepUntilDashing(match);
+            match.Advance(2 * Step);
+            var before = match.Log.Casts.Count;
+            var locked = hero.AnimationLocked && Dashing(hero);
+            var taken = match.Cast(spell, at: new Position2(7000 + reach, 7000));
+            if (!locked || !taken || hero.PendingCast is not null || match.Log.Casts.Skip(before).All(cast => cast.Slot != spell) || !Dashing(hero))
+                wrong.Add($"{champion}: locked={locked} taken={taken} held={hero.PendingCast is not null} dashing={Dashing(hero)}");
+            NoScriptFailure(match);
+        }
+        TestAssert.Equal(0, wrong.Count, string.Join(" | ", wrong));
+    }
+
+    [Check("spells-312-ki-burst-held-behind-broken-wings-survives-the-next-presses")]
+    public static void HeldKiBurstKeepsItsPlace()
+    {
+        // The second press is refused: Broken Wings is on its short cooldown, Valor is sealed during the strike.
+        foreach (var second in new[] { 0, 2 })
+        {
+            using var match = new Match("Riven");
+            var hero = match.Hero;
+            match.Learn(3);
+            match.Advance(0.2);
+            hero.Position = new Position2(7000, 7000);
+            hero.Facing = new Position2(1, 0);
+            match.Foe.Position = new Position2(9000, 9000);
+            TestAssert.True(match.Cast(0, at: new Position2(7600, 7000)), "Broken Wings is accepted");
+            StepUntilDashing(match);
+            var before = match.Log.Casts.Count;
+            TestAssert.True(WireCast(match, 1, new Position2(7600, 7000)), "Ki Burst is accepted during the strike");
+            TestAssert.True(hero.PendingCast is not null, "it queues behind the locked dash");
+            match.Advance(Step);
+            WireCast(match, second, new Position2(7600, 7000));
+            TestAssert.True(Dashing(hero) && hero.PendingCast is not null, $"a press of slot {second} leaves it queued");
+            for (var step = 0; step < 60 && Dashing(hero); step++) match.Advance(Step);
+            match.Advance(2 * Step);
+            TestAssert.True(CastSince(match, 1, before) && hero.PendingCast is null, $"Ki Burst is cast at the landing (slot {second} pressed)");
+            NoScriptFailure(match);
+        }
     }
 }

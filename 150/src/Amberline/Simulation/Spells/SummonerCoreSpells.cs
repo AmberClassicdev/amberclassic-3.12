@@ -12,12 +12,12 @@ namespace Amberline.Simulation.Spells;
 public sealed partial class SpellSystem
 {
     /// <summary>
-    /// Whether the caster's own state refuses this cast. The summoners ship <c>CanCastWhileDisabled=True</c>, so
+    /// Whether the caster's own state refuses this cast. The summoners ship <c>CanCastWhileDisabled=True</c> (Teleport and Flash apart, below), so
     /// the owner's can-use callback only refuses a dead caster (<c>IsDisabledWhileDead</c>) and a suppressed one
     /// (none of them ships <c>CannotBeSuppressed</c>): silence, roots and ordinary control do not matter. The dead test is the
     /// spell's own flag — every summoner but Fortify and Revive sets it, Fortify's is 0, so a dead hero's Fortify goes out.
     /// The rooted test is the spell's own flag too (<see cref="CannotMove"/>, read from <c>CantCastWhileRooted</c>).
-    /// Flash's own gate is its script's CanCastBuildingBlocks (a movable, casting owner), read by module.CanCast after these
+    /// Flash also has its script's CanCastBuildingBlocks (a movable, casting owner), read by module.CanCast after these
     /// request gates; Teleport's shipped script has no CanCast hook at all, so its inibin is the whole rule here. Revive adds
     /// one death test of its own (<see cref="ReviveSpendsThisDeath"/>).
     /// <para>
@@ -29,8 +29,13 @@ public sealed partial class SpellSystem
     /// NOT RETAIL, port 150: SummonerTeleport's <c>CanCastWhileDisabled</c> is 1 in the 1.0.0.132 inibin and 0 in the 1.0.0.150 one, and
     /// patch notes V1.0.0.139 say "Fixed a bug where Teleport could be used after being affected by crowd control effects." So Teleport
     /// alone goes through the stock owner callback (<see cref="SpellOwnerGate.CanUse"/>): a stunned, silenced, feared, taunted or asleep
-    /// caster cannot start it. Flash, Promote and Garrison carry the same 0 in both releases and keep the 132 handling above (Flash by its
-    /// script's CanCast); whether retail also refused Promote and Garrison under control is not established.
+    /// caster cannot start it. Flash, Promote and Garrison carry the same 0 in both releases; whether retail also refused Promote and Garrison
+    /// under control is not established, so they keep the 132 handling above.
+    /// </para>
+    /// <para>
+    /// 3.12: Flash goes through the same callback. Its script's CanCast reads only the cast and move bits, and a taunt clears neither, so a
+    /// taunted hero could Flash. Riot's 3.11 to 3.13 replays (146 files, some matches recorded twice): none of the 380 taunts on a champion has a Flash inside it, 13 Flashes
+    /// come within 0.4 s of a taunt's end, and the spells whose CanCastWhileDisabled is 1 (Barrier, Ghost, Ignite, Exhaust) are cast inside taunts.
     /// </para>
     /// </summary>
     private bool SummonerCasterGate(Entity hero, string spellName) =>
@@ -39,7 +44,26 @@ public sealed partial class SpellSystem
         (hero.Alive || !_data.Spell(spellName).RawFlag("SpellData*IsDisabledWhileDead")) &&
         (!_data.Spell(spellName).RawFlag("SpellData*CantCastWhileRooted") || !CannotMove(hero)) &&
         (spellName != "SummonerRevive" || ReviveSpendsThisDeath(hero)) &&
-        (spellName != "SummonerTeleport" || SpellOwnerGate.CanUse(hero, _data.Spell(spellName)));
+        (spellName is not ("SummonerTeleport" or "SummonerFlash") || SpellOwnerGate.CanUse(hero, _data.Spell(spellName)));
+
+    /// <summary>Whether the hero's state refuses Flash now: the owner callback and, as its script's CanCast, the move bit.</summary>
+    internal bool FlashBlockedByControl(Entity hero) => !SummonerCasterGate(hero, "SummonerFlash") || CannotMove(hero);
+
+    /// <summary>
+    /// 3.12: whether this summoner slot is a ready Flash that only a control effect on the hero refuses. The dispatcher keeps such a press.
+    /// False in a stasis and in the hero's own dash, for which no replay shows a kept Flash.
+    /// </summary>
+    internal bool FlashWaitsForControlEnd(Entity hero, int slot)
+    {
+        if (!hero.Alive || (uint)slot >= SummonerSlots.Length || hero.SpellSeals.IsSealed(true, slot)) return false;
+        EnsureSpellLists(hero);
+        var name = SummonerLoadout.TryCanonicalFromDisplay(hero.SummonerSpells[slot]) ?? hero.SummonerSpells[slot];
+        return name == "SummonerFlash" && hero.SummonerCooldowns[slot] <= 0.0 && FlashBlockedByControl(hero) &&
+            !hero.Buffs.Any(buff => StasisBuffs.Is(buff.Name)) &&
+            hero.Buffs.Any(buff => buff.Type is BuffType.Stun or BuffType.Silence or BuffType.Taunt or BuffType.Polymorph or BuffType.Snare or
+                BuffType.Sleep or BuffType.Net or BuffType.Fear or BuffType.Charm or BuffType.Suppression or BuffType.Flee or
+                BuffType.Knockup or BuffType.Knockback);
+    }
 
     /// <summary>
     /// Whether the death a Revive cast would take is its own. The shipped script's <c>CanCast</c> is only
@@ -59,11 +83,10 @@ public sealed partial class SpellSystem
     /// The CanMove status bit (the unit status word, bit 2) is clear. The stock setters clear it for SetStunned,
     /// SetRooted, SetNetted, SetSleep and SetCanMove(false) (the setters' callers,
     /// SetFeared (bit 6) and SetTaunted (bit 5) leave it alone. Suppression.luaobj also sets
-    /// SetStunned. An active non-Fear forced move replicates CanMove off (playtest B3 #10); a finished move awaiting
-    /// retirement no longer does.
+    /// SetStunned. 3.12: a forced move does not clear it (HeroStatsService.Snapshot has the replay counts); only its script can,
+    /// or the replays' own list (CharacterState.DashClears).
     /// </summary>
-    private static bool CannotMove(Entity hero) =>
-        hero.ForcedMove is { Completed: false, Effect: not "Fear" } ||
+    private static bool CannotMove(Entity hero) => (CharacterState.DashClears(hero) & 4u) != 0 ||
         hero.AnyBuffOrStatus(buff => buff.Payload.MovementDisabled ||
             buff.Type is BuffType.Stun or BuffType.Snare or BuffType.Sleep or BuffType.Net or BuffType.Suppression or
                 BuffType.Knockup or BuffType.Knockback);

@@ -17,6 +17,8 @@ public static class Patch150Batch
 {
     public const byte Opcode = 0xFF;
 
+    private const byte ReplicationOpcode = 0xCD;
+
     /// <summary>Largest batch built here: Riot's largest was 513 bytes.</summary>
     public const int MaxBytes = 512;
 
@@ -26,14 +28,18 @@ public static class Patch150Batch
     /// they reached the client after the route: a hero's stop to walk (0x33) after the walk it precedes, its attack (0x1A) after the stop
     /// that follows it. In the player replays of 1.0.0.150 (14aa14e8, 5f6e5c45, ac137bec: ENet order), a hero's stop and its route in one
     /// frame come stop first in 679 of 953, and an attack and the hero's one-point route attack first in 510 of 633.
+    /// <para>
+    /// 3.12: the same for a replication block (0xCD). A new unit's values left before its creation, and when the creation went in the next
+    /// datagram the client could read them apart: it dropped the values (ClientReplicationStore.FirstValues).
+    /// </para>
     /// </summary>
-    public static bool HeldBeforeRoute(PlaintextPacket packet, IReadOnlyList<byte[]> held)
+    public static bool HeldBefore(PlaintextPacket packet, IReadOnlyList<byte[]> held)
     {
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(held);
         var bytes = packet.Plaintext.Span;
         if (held.Count == 0 || packet.Channel != LeagueProtocolConstants.LowPriorityChannel || bytes.Length == 0 ||
-            bytes[0] is not (VisionPackets.TeleportOpcode or VisionPackets.WaypointListOpcode)) return false;
+            bytes[0] is not (VisionPackets.TeleportOpcode or VisionPackets.WaypointListOpcode or ReplicationOpcode)) return false;
         foreach (var heldPacket in held)
         {
             var netId = BinaryPrimitives.ReadUInt32LittleEndian(heldPacket.AsSpan(1));

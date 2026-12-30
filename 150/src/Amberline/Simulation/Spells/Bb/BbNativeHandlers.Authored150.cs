@@ -211,7 +211,9 @@ internal sealed partial class BbNativeHandlers
         var length = Math.Sqrt(dx * dx + dz * dz);
         if (length < 1e-6) { dx = 0.0; dz = 1.0; } else { dx /= length; dz /= length; }
         double along = Sum(call, "Along"), side = Sum(call, "Side");
-        StoreOut(call, "Result", _host.Point(new Position2(at.X + dx * along + dz * side, at.Z + dz * along - dx * side)));
+        // Raise keeps the height of the point over the ground and adds to it (the sparks of The Culling, 100 under its shots); without it the result is on the ground.
+        var height = call.Value("Raise") is double raise ? _host.HeightAbove(PositionOperand(call, "PosVar")) + raise : 0.0;
+        StoreOut(call, "Result", _host.Point(new Position2(at.X + dx * along + dz * side, at.Z + dz * along - dx * side), height));
     }
 
     /// <summary>
@@ -516,7 +518,9 @@ internal sealed partial class BbNativeHandlers
             if (t is >= 0.0 and <= 1.0 && u is >= 0.0 and <= 1.0)
             {
                 crossed = true;
-                StoreOut(call, "Crossing", _host.Point(new Position2(a.X + rx * t, a.Z + rz * t)));
+                // At the orb's own height: the faster orb leaves from it, at twice that height (91 of them in the 3.11 to 3.13 replays: 200 above the
+                // ground at the gate, 100 at the end); a crossing on the ground had it fly along the ground.
+                StoreOut(call, "Crossing", _host.Point(new Position2(a.X + rx * t, a.Z + rz * t), Math.Max(0.0, _host.HeightAbove(PositionOperand(call, "ToVar")))));
             }
         }
         StoreOut(call, "Crossed", crossed);

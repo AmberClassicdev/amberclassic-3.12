@@ -162,6 +162,7 @@ public static class BbNasusChecks
         match.Advance(0.6);
         TestAssert.True(BbM3.HitsOn(match, "FarFoe").Any(hit => Math.Abs(hit.Dealt - 55.0) < 2.0 && hit.Kind == "SpellAoe"),
             $"the initial hit is 55 magic at rank one ({Hits(match)})");
+        match.Runtime.HeroStats.SettleStats(victim); // His next update.
         TestAssert.Near(armor - 20.0, victim.Armor, 0.5, $"the armor debuff takes 20 armor ({armor:0.00} to {victim.Armor:0.00})");
         match.Advance(3.0);
         TestAssert.Near(armor - 20.0, victim.Armor, 0.5, "the debuff holds for its five seconds");

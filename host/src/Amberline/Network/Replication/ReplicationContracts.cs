@@ -109,6 +109,10 @@ public sealed class ReplicationObserver
     public static ReplicationObserver ForSpectator(IReplicationTransport transport) =>
         new(SpectatorObserverId, SpectatorTeam, 0, transport) { Spectator = true };
 
+    /// <summary>A second spectator's view beside the stream's own, for the one flush that fills a keyframe (<c>SpectatorRecorder</c>).</summary>
+    public static ReplicationObserver ForSpectatorKeyframe(IReplicationTransport transport) =>
+        new(SpectatorObserverId - 1, SpectatorTeam, 0, transport) { Spectator = true, Keyframe = true };
+
     /// <summary>The spectator's observer id: player ids are refused at <see cref="ulong.MaxValue"/>, so it never meets a seat's.</summary>
     public const ulong SpectatorObserverId = ulong.MaxValue;
 
@@ -116,6 +120,9 @@ public sealed class ReplicationObserver
     public const Team SpectatorTeam = (Team)3;
 
     public bool Spectator { get; private init; }
+
+    /// <summary>The view of <see cref="ForSpectatorKeyframe"/>.</summary>
+    public bool Keyframe { get; private init; }
 
     /// <summary>The team's units are this view's own: its team for a player, Order and Chaos for the spectator (never the camps).</summary>
     public bool Allied(Team team) => Spectator ? team is Team.Order or Team.Chaos : team == Team;

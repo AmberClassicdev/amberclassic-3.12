@@ -705,7 +705,7 @@ public static class HostSettingsChecks
         return await home.Loop.RunAsync(app, home.Port);
     }
 
-    private static ShownRule Rule(string name) => new(name, new Dictionary<string, string>());
+    private static ShownRule Rule(string name) => new(name);
 
     private static void Shortcut(string path, string target)
     {

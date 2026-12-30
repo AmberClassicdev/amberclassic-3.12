@@ -17,6 +17,7 @@ public static class Elise312Checks
         match.Foe.Position = new Position2(7400, 7000);
         match.Learn(5);
         match.Refill();
+        Authored150EliseChecks.NoBrood(match);
         TestAssert.True(match.Cast(0, match.Foe), "Neurotoxin readies a spiderling");
         match.Advance(1.0);
         match.Refill();
@@ -24,6 +25,27 @@ public static class Elise312Checks
         match.Advance(1.0);
         match.Refill();
         return match;
+    }
+
+    [Check("scripting.replay-312-elise-starts-and-respawns-with-a-full-brood")]
+    public static void FullBrood()
+    {
+        using var match = new Match("Elise", foeChampion: "Sivir");
+        match.Hero.Position = new Position2(7000, 7000);
+        match.Foe.Position = new Position2(7400, 7000);
+        int Ready() => match.Hero.Buffs.Where(buff => buff.Name == "EliseSpiderlingsReady").Select(buff => buff.Stacks).DefaultIfEmpty(0).Max();
+        match.Advance(0.5);
+        TestAssert.Equal(2, Ready(), "two spiderlings at the start of the game");
+        match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
+        match.Runtime.Combat.ScheduleRespawn(match.Hero);
+        match.Advance(0.5);
+        TestAssert.False(match.Hero.Alive, "she dies");
+        TestAssert.Equal(0, Ready(), "her brood dies with her");
+        for (var i = 0; i < 80 && !match.Hero.Alive; i++) match.Advance(1.0);
+        match.Advance(0.5);
+        TestAssert.True(match.Hero.Alive, "she respawns");
+        TestAssert.Equal(2, Ready(), "two spiderlings as she respawns");
+        TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
 
     [Check("scripting.elise-312-comes-down-before-her-spiderlings")]

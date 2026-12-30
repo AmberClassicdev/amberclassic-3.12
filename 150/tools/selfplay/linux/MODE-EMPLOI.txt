@@ -1,0 +1,31 @@
+DUELS DES ROBOTS DU 3.12 : MODE D'EMPLOI
+
+Avant
+Si « Parties de robots » (le 150) tourne, arrête-le. Les deux ne tournent pas ensemble : celui-ci refuse de démarrer tant que l'autre joue.
+
+Installer
+1. Télécharge duels-robots-312-v2.run avec le navigateur.
+2. Ouvre un terminal et colle cette ligne :
+   bash "$(xdg-user-dir DOWNLOAD)/duels-robots-312-v2.run"
+3. Appuie sur Entrée : la fenêtre s'ouvre. Clique sur « Démarrer ».
+Par-dessus une version plus ancienne : les parties jouées sont gardées, et des duels en cours continuent.
+Tout va dans le dossier « duels-robots-312 » de ton dossier personnel, plus une entrée dans le menu des applications. Rien n'est installé dans le système. Il faut 13 Go libres.
+
+Ce qui est joué, dans l'ordre
+1. Faille, 128 parties : Gen 7 contre les robots actuels du 3.12 (Gen 5).
+2. ARAM, 128 parties : Version 2 contre les robots actuels du 3.12.
+3. Dominion, 128 parties : Version 1 contre les robots actuels du 3.12.
+Puis il s'arrête tout seul.
+
+La fenêtre
+Elle montre l'avancement, les scores et les dernières parties. « Démarrer », « Arrêter » et « Reprendre » commandent les duels. Tu peux la fermer : les parties continuent.
+Pour la rouvrir : « Duels de robots 3.12 » dans le menu des applications.
+Les portraits viennent du jeu installé sur ce PC. Sans lui, les noms sont écrits à la place.
+Fermer la session ou éteindre le PC arrête les parties. Celles qui sont finies sont gardées : clique sur « Reprendre ».
+Sans écran, le même programme existe dans un terminal : bash ~/duels-robots-312/duels.sh
+
+À la fin
+Clique sur « Préparer le fichier » et glisse-le dans la discussion du projet. Rien ne part tout seul.
+
+Supprimer
+Arrête les parties, puis supprime le dossier « duels-robots-312 » et .local/share/applications/duels-robots-312.desktop.

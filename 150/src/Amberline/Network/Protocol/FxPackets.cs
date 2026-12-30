@@ -55,15 +55,16 @@ public static class FxPackets
         uint boneHash = 0,
         Position3 direction = default,
         float timeSpent = 0.01f,
-        uint headerNetId = 0)
+        uint headerNetId = 0,
+        Func<double, double, double>? targetHeight = null)
     {
         ArgumentNullException.ThrowIfNull(heightProvider);
         if (!float.IsFinite(timeSpent))
             throw new ArgumentOutOfRangeException(nameof(timeSpent), "FX time must be finite.");
 
         var pos = CompressPosition(position, bounds, heightProvider);
-        var targetPos = CompressPosition(targetPosition ?? position, bounds, heightProvider);
-        var ownerPos = CompressPosition(ownerPosition ?? position, bounds, heightProvider);
+        var targetPos = CompressPosition(targetPosition ?? position, bounds, targetHeight ?? heightProvider);
+        var ownerPos = CompressPosition(ownerPosition ?? position, bounds, targetHeight ?? heightProvider);
         if (!float.IsFinite((float)direction.X) || !float.IsFinite((float)direction.Y) ||
             !float.IsFinite((float)direction.Z))
             throw new ArgumentOutOfRangeException(nameof(direction), "FX direction must be finite.");

@@ -5,6 +5,7 @@ using Amberline.Scripting.BuildingBlocks;
 using Amberline.Scripting.BuildingBlocks.Runtime;
 using Amberline.Simulation;
 using Amberline.Simulation.Combat;
+using Amberline.Simulation.Spells;
 using Amberline.Simulation.Spells.Bb;
 using static Amberline.Tests.BbM3;
 
@@ -264,7 +265,7 @@ public static class BbPoppyChecks
         TestAssert.True(match.Cast(1), "W casts");
         match.Advance(0.3);
         TestAssert.Near(before * 1.17, hero.Speed, before * 0.005, "seventeen percent faster at rank one");
-        match.Advance(5.0);
+        match.Advance(5.3);
         TestAssert.Near(before, hero.Speed, 0.5, "and the speed is back after five seconds");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }
@@ -315,6 +316,53 @@ public static class BbPoppyChecks
         match.Advance(2.0);
         TestAssert.False(foe.Buffs.Any(buff => buff.Type == BuffType.Stun), "and the stun is over");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
+    }
+
+    // Two pushes of a 3.11 replay (Poppy, the target, the target's end), 10 and 17 units from the wall: the target ends on the point the ground
+    // test found, not a body short of it, and Poppy does not end beyond it.
+    [Check("scripting.bb-poppy-heroic-charge-carries-the-target-to-the-wall-as-in-the-replays")]
+    public static void HeroicChargeEndsAtTheWall()
+    {
+        foreach (var (hero, foe, end) in new[]
+                 {
+                     (new Position2(7494, 9750), new Position2(7579, 9249), new Position2(7611, 9051)),
+                     (new Position2(3384, 6038), new Position2(3375, 6225), new Position2(3359, 6523)),
+                 })
+        {
+            using var match = Arena(1, "Garen");
+            match.Hero.Position = hero;
+            match.Foe.Position = foe;
+            match.Advance(0.1);
+            TestAssert.True(match.Cast(2, match.Foe), "E casts on the enemy at the wall");
+            match.Advance(0.8);
+            TestAssert.True(match.Foe.Buffs.Any(buff => buff.Type == BuffType.Stun), "stunned by the wall");
+            TestAssert.True(Distance(match.Foe.Position, end) <= 8.0, $"the target ends at ({end.X:0}, {end.Z:0}), got ({match.Foe.Position.X:0}, {match.Foe.Position.Z:0})");
+            TestAssert.True(Distance(match.Hero.Position, hero) <= Distance(match.Foe.Position, hero) + 3.0, "Poppy is not beyond her target");
+            TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
+        }
+    }
+
+    // Poppy used to end past her target, shut in between it and the wall until its stun ended.
+    [Check("scripting.bb-poppy-walks-away-from-the-wall-while-her-target-is-stunned")]
+    public static void HeroicChargeLeavesHerFree()
+    {
+        using var match = Arena(1, "Garen");
+        var hero = match.Hero;
+        var start = new Position2(6675, 4097);
+        hero.Position = start;
+        hero.HeroAutoAcquire = false;
+        match.Foe.Position = new Position2(6539, 3639);
+        match.Advance(0.2);
+        TestAssert.True(match.Cast(2, match.Foe), "E casts on the enemy at the wall");
+        match.Advance(0.8);
+        TestAssert.True(match.Foe.Buffs.Any(buff => buff.Type == BuffType.Stun), "stunned by the wall");
+        var from = hero.Position;
+        hero.AttackTarget = null;
+        hero.AttackCooldown = 5.0;
+        PostponedHeroOrders.SendMoveOrder(match.Runtime.Spells, hero, start);
+        match.Advance(0.4);
+        TestAssert.True(match.Foe.Buffs.Any(buff => buff.Type == BuffType.Stun), "still stunned");
+        TestAssert.True(Distance(hero.Position, from) > 80.0, $"she walks back the way she came, went {Distance(hero.Position, from):0}");
     }
 
     // ------------------------------------------------------------------------------------------------------------

@@ -163,6 +163,24 @@ public static class Line312ItemChangeChecks
         TestAssert.True(hero.ItemCooldowns[1] is > 3 and <= 4, "the new charge goes in its turn");
     }
 
+    [Check("items.line312.tear-counts-the-mana-of-a-toggled-spell")]
+    public static void TearCountsTicks()
+    {
+        using var match = new BbM3.Match("Singed");
+        var hero = match.Hero;
+        match.Learn(1);
+        hero.Inventory = [null, new InventorySlot(3070), null, null, null, null];
+        match.Runtime.HeroStats.Refresh(hero);
+        match.Advance(9);
+        match.Refill();
+        var before = hero.MaxMana;
+        TestAssert.True(match.Cast(0, at: hero.Position), "Poison Trail is on");
+        match.Advance(0.6);
+        TestAssert.Near(before, hero.MaxMana, 1e-6, "switching it on uses no charge");
+        match.Advance(2.0);
+        TestAssert.Near(before + 8.0, hero.MaxMana, 1e-6, "its first two ticks use one each");
+    }
+
     private sealed class FixedRandomSource(double value) : IRandomSource
     {
         public double NextDouble() => value;

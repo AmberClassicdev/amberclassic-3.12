@@ -13,7 +13,7 @@ Patches = {
   { Global = "TargetExecuteBuildingBlocks", Append = { { Function = BBSetBuffCounter312, Params = { TargetVar = "Owner", BuffName = "UdyrPhoenixStance", Counter = 0, CounterVar = "Count", CounterVarTable = "CharVars" } } } },
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "PhoenixBreath_cas.troy" }, Count = 1, Blocks = {
     { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "UdyrPos312" } },
-    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 200, OffsetAngle = 0, PositionVar = "BreathPos312" } },
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 400, OffsetAngle = 0, PositionVar = "BreathPos312" } },
     { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Nothing", EffectName = "udyr_phoenixbreath_cas.troy", Flags = 0, EffectIDVar = "Fx312", BoneName = "C_BuffBone_Glb_Layout_Loc", TargetObjectVar = "Nothing", PosVar = "UdyrPos312", TargetPosVar = "BreathPos312", OrientTowardsVar = "BreathPos312", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } },
   } },
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellCast", Count = 1, Before = {

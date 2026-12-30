@@ -9,13 +9,13 @@ TargetExecuteBuildingBlocks = {
   { Function = BBGetSpellEffect, Params = { DestVar = "Radius", DataField = "CastRadius", SpellName = "NamiQ" } },
   { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
   { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Koi_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Koi_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos", PosHeight312 = 100,
         TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
         FollowsGroundTilt = false, FacesTarget = false } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Nami_Q_tar_ground.troy", BindObjectVar = "Nothing", PosVar = "LandPos", PosHeight312 = 100,
         TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
         FollowsGroundTilt = false, FacesTarget = false } },

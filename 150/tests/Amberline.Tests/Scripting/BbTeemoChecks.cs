@@ -229,7 +229,9 @@ public static class BbTeemoChecks
         using var match = Arena(1);
         var hero = match.Hero;
         // The arena's wait stood Teemo still long enough to be stealthed: a step ends the stealth, and the two seconds of standing still start again.
-        var baseSpeed = hero.AttackSpeedMod;
+        // 3.11 and 3.12 replays: the stealth already gives the 40 percent.
+        TestAssert.True(Buff(hero, "CamouflageStealth") is not null, "stealthed at the start");
+        var baseSpeed = hero.AttackSpeedMod - 0.4;
         hero.Position = new Position2(7150, 7000);
         match.Advance(0.3);
         TestAssert.True(Buff(hero, "CamouflageStealth") is null, "a step ends the stealth");
@@ -400,12 +402,12 @@ public static class BbTeemoChecks
         }
         TestAssert.True(Buff(foe, "Slow") is not null, "the trap springs once armed: the victim is slowed (the Slow buff)");
         TestAssert.True(Trap(match) is null, "the trap kills itself (500 true damage) when it springs");
-        for (var pass = 0; pass < 5; pass++) match.Runtime.HeroStats.Refresh(foe, push: false);
+        match.Runtime.HeroStats.SettleStats(foe); // His next update.
         // The script's MoveSpeedMod -0.3 at rank one (IncPercentMovementSpeedMod): the speed it leaves is 0.7 of the speed before it.
         // The same victim with the slow taken off (the runtime's removal): the slowed speed over the unslowed one is the script's 0.7.
         var slowed = foe.Speed;
         match.Module.Buffs!.Remove(foe, "Slow", hero);
-        for (var pass = 0; pass < 5; pass++) match.Runtime.HeroStats.Refresh(foe, push: false);
+        match.Runtime.HeroStats.SettleStats(foe); // His next update.
         // The slow is -0.3 of the speed (IncPercentMovementSpeedMod); below 220 the hero soft cap applies (110 + s / 2, HeroStats.ApplyMovementSoftCaps).
         var expected = 0.7 * foe.Speed;
         if (expected < 220.0) expected = 110.0 + expected / 2.0;

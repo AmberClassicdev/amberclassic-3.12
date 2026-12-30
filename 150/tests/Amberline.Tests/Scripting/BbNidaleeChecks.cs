@@ -271,6 +271,7 @@ public static class BbNidaleeChecks
         TestAssert.True(debuff is not null && debuff.CasterNetId == match.Hero.NetId, "the armed trap puts her debuff on the enemy within 150");
         TestAssert.Near(12.0, debuff!.ExpiresAt, 1.0, "for twelve seconds");
         TestAssert.False(trap.Alive, "the trap is spent: its buff ends and its 4000-damage hit on itself kills it");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         NearF32(armor * 0.7, match.Foe.Armor, "rank 3: 30 percent less armor");
         NearF32(resistance * 0.7, match.Foe.SpellBlock, "and 30 percent less magic resistance");
         TestAssert.Equal(1, match.Runtime.World.TimedVisionBubbles.Count(bubble => bubble.AnchorNetId == match.Foe.NetId && bubble.Team == match.Hero.Team && bubble.Radius == 400.0),
@@ -387,9 +388,11 @@ public static class BbNidaleeChecks
         TestAssert.Near(mana - 100.0, match.Hero.Mana, 1.0, "100 mana at rank 3");
         TestAssert.Near(100.0 + 120.0 + 0.7 * match.Hero.AbilityPower, match.Ally.Health, 1.0, "120 + 70 percent of ability power (and the half second of regeneration)");
         TestAssert.True(Of(match.Ally, "PrimalSurge") is { } buff && buff.ExpiresAt is > 6.0 and <= 7.0, "the buff lasts seven seconds");
+        match.Runtime.HeroStats.SettleStats(match.Ally); // Her next update.
         TestAssert.Near(speed + 0.4, match.Ally.AttackSpeedMod, 0.01, "+40 percent attack speed at rank 3");
         match.Advance(7.0);
         TestAssert.True(Of(match.Ally, "PrimalSurge") is null, "it ends");
+        match.Runtime.HeroStats.SettleStats(match.Ally); // Her next update.
         TestAssert.Near(speed, match.Ally.AttackSpeedMod, 0.01, "with its speed");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, Failures(match));
     }
@@ -573,7 +576,7 @@ public static class BbNidaleeChecks
         var pounce = Script("Pounce");
         TestAssert.Near(375.0, Blocks(pounce, "TargetExecute").First(item => item.Function == "BBGetPointByUnitFacingOffset").Number("Distance")!.Value, 1e-12, "375 along her facing");
         TestAssert.Near(225.0, Blocks(pounce, "BuffOnMoveSuccess").First(item => item.Function == "BBForEachUnitInTargetArea").Number("Range")!.Value, 1e-12, "225 around the landing");
-        TestAssert.Near(900.0, Blocks(pounce, "OnBuffActivate").First(item => item.Function == "BBMove").Number("Speed")!.Value, 1e-12, "at 900");
+        TestAssert.Near(944.0, Blocks(pounce, "OnBuffActivate").First(item => item.Function == "BBMove").Number("Speed")!.Value, 1e-12, "at 944, as in the 3.11 replays");
         using var match = new Match("Nidalee");
         LearnWithTheUltimate(match, 3);
         match.GiveAbilityPower();

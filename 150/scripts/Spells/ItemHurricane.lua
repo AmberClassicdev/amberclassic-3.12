@@ -35,8 +35,10 @@ CharOnLaunchAttackBuildingBlocks = {
             { Function = BBSetSpell, Params = { SlotNumber = 7, SlotType = ExtraSlots, SlotBook = SPELLBOOK_CHAMPION,
                 SpellName = "ItemHurricaneAttack", TargetVar = "Owner" } },
           } },
+          -- Riot: the bolts leave 125 above the holder (3.11 to 3.13 replays: 1 800 of 1 836 within 10).
+          { Function = BBOffsetPosition312, Params = { PosVar = "Owner", FromVar = "Owner", ToVar = "Owner", Along = 0, Side = 0, Raise = 125, ResultVar = "Orb312" } },
           { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Unit", PosVar = "Unit", EndPosVar = "Unit",
-              OverrideCastPosition = false, SlotNumber = 7, SlotType = ExtraSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
+              OverrideCastPosition = true, OverrideCastPosVar = "Orb312", SlotNumber = 7, SlotType = ExtraSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
               FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
         } },
       } },

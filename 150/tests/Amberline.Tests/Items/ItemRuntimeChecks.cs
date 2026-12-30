@@ -213,7 +213,8 @@ public static class ItemRuntimeChecks
             production.Tick(0.3);
             TestAssert.True(production.Combat.ApplyHit(attacker.NetId, holder.NetId, 10,
                 DamageType.Physical, DamageSourceKind.Basic), $"{item}: the hit lands");
-            TestAssert.Near(1.85, attacker.AttackSpeedMod, 1e-6, $"{item}: the passive subtracts .15");
+            // 3.11 to 3.13 replays: 15 % of the whole attack speed (Patches/Cripple.lua).
+            TestAssert.Near(2 * 0.85, attacker.AttackSpeedMod, 1e-6, $"{item}: the passive takes 15 % of the whole attack speed");
             TestAssert.Equal(item == 3143, attacker.Buffs.Any(buff => buff.Name == "CrippleSlow"), $"{item}: the movement part");
             for (var step = 0; step < 14; step++) production.Tick(0.1);
             TestAssert.Near(2, attacker.AttackSpeedMod, 1e-6, $"{item}: it lasts one second");
@@ -260,9 +261,9 @@ public static class ItemRuntimeChecks
             // inventory slot on the next spell update (BbItemModule.SyncInventory), the way a real buy does. This
             // fixture registers its two heroes into a match whose session never starts, so the simulation driver
             // stops before SpellSystem.Tick and the poll never reaches them: the check runs that same bind step
-            // itself. The arm below is the script's ItemOnSpellCast.
+            // itself. The arm below is the script's ItemOnSpellCast, raised at the end of the spell's windup.
             runtime.Spells.ItemScripts?.SyncInventory(hero);
-            runtime.Dependencies.ChampionHooks.OnSpellCast(hero, 0, 0);
+            runtime.Dependencies.ChampionHooks.OnSpellCastDone(hero, 0, "Disintegrate");
             hero.AttackWindup = windup;
             hero.MissileSpeed = 1000;
             TestAssert.True(runtime.Combat.QueueBasicAttack(hero, target, new AttackRolls(0.99, 0.99, 0.99)));
@@ -415,6 +416,7 @@ public static class ItemRuntimeChecks
 
             // 3.12: Mana Manipulator gives 5 mana per 5 seconds; Soul Shroud, no longer sold, keeps its shipped 2.4. The host's shared
             // number getter is float32 (BbNativeHandlers.Sum), hence the tolerance.
+            foreach (var hero in new[] { source, ally, energy }) runtime.HeroStats.SettleStats(hero); // Their next update.
             TestAssert.Near(allyRegen + 1.0 + 2.4, ally.ManaRegen, 1e-6,
                 $"{team} mana ally receives both production aura regen values");
             TestAssert.Near(energyRegen, energy.ManaRegen, 1e-9,

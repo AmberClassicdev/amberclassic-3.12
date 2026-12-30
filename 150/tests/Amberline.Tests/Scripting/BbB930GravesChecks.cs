@@ -63,4 +63,31 @@ public static class BbB930GravesChecks
         TestAssert.True(Distance(hero.Position, goal) < Distance(pressedAt, goal) - 400.0,
             $"the walk resumed after the cast frame ({hero.Position}, goal {goal})");
     }
+
+    /// <summary>
+    /// Collateral Damage's shell reaches its caster and the enemy as one creation packet, 0.25 s after the cast (3.11 to 3.13 replays: 121 for 124 casts, no
+    /// cast answer for it). It was announced to no client: the shell hit, but nobody saw it.
+    /// </summary>
+    [Check("scripting.fixes-312-graves-collateral-damage-shell-is-sent-to-every-view")]
+    public static void CollateralDamageShellIsSent()
+    {
+        using var match = Graves();
+        match.Hero.SpellRanks[3] = 1;
+        match.Refill();
+        match.Foe.Position = match.Hero.Position + new Position2(500.0, 0.0);
+        var views = new[] { Observe(match, Team.Order, match.Hero), Observe(match, Team.Chaos, match.Foe, 9002) };
+        match.Advance(0.5);
+        var cast = match.Now;
+        TestAssert.True(match.Cast(3, at: match.Foe.Position), "Collateral Damage is cast");
+        match.Advance(1.5);
+        TestAssert.True(HitsOn(match, "Foe").Count > 0, "the shell hits the foe");
+        var shell = Amberline.Simulation.Spells.SpellSystem.ProtocolHash("GravesChargeShotShot");
+        foreach (var view in views)
+        {
+            var sent = view.Packets.Where(entry => MissileOf(entry.Packet) is { } missile && missile.Spell == shell).ToArray();
+            TestAssert.Equal(1, sent.Length, "one packet names the shell");
+            TestAssert.Equal((byte)0x41, sent[0].Packet.Plaintext.Span[0], "it is the missile's creation");
+            TestAssert.Near(0.25, sent[0].At - cast, 0.07, "it leaves at the cast frame");
+        }
+    }
 }

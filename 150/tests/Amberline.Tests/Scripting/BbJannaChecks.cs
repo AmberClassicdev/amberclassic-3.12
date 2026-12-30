@@ -327,6 +327,7 @@ public static class BbJannaChecks
         var slowed = Buff(match.Foe, "Slow");
         TestAssert.True(slowed is not null, "the hit adds the global Slow");
         TestAssert.Near(3.0, slowed!.ExpiresAt, 0.2, "slow duration 3 s (JtoR row, V1.0.0.142)");
+        match.Runtime.HeroStats.SettleStats(match.Foe); // His next update.
         TestAssert.True(match.Foe.Speed < foeSpeed * (1.0 + slow[1] + 0.02), "the Foe is slowed by the script's multiplier");
         match.Advance(12.0);
         TestAssert.True(Buff(match.Hero, "SowTheWind") is not null, "the passive buff returns when the cooldown ends");

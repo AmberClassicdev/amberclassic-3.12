@@ -1,3 +1,4 @@
+-- 3.12: the burst stands on the spike's own line, 100 above the ground, not on the unit (Khazix_W_detonate, 118 of 118 in the 3.11 and 3.12 replays).
 -- NOT RETAIL. Void Spike's side spikes once Spike Racks is evolved, 1.0.0.150 (ExtraSpell2). The same explosion as KhazixWMissile.lua; the
 -- 150 file of this spell preloads the same effect and buffs as KhazixWMissile's.
 -- 3.12: the units hit are slowed by Effect3 percent for Effect4 seconds (patch notes V3.8). The buff is the common Slow: no source names it.
@@ -14,7 +15,7 @@ TargetExecuteBuildingBlocks = {
   {Function = BBMath, Params = {Src1Var = "BonusAD", Src2Var = "ADRatio", Src1Value = 0, Src2Value = 0, DestVar = "Damage", MathOp = MO_MULTIPLY}},
   {Function = BBMath, Params = {Src1Var = "Damage", Src2Var = "BaseDamage", Src1Value = 0, Src2Value = 0, DestVar = "Damage", MathOp = MO_ADD}},
   {Function = BBGetUnitPosition, Params = {UnitVar = "Target", PositionVar = "BlastPos"}},
-  {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "BlastPos", EffectName = "khazix_w_detonate.troy", Flags = 0,
+  {Function = BBSpellEffectCreate, Params = {BindObjectVar = "Nothing", PosVar = "MissilePosition", EffectName = "khazix_w_detonate.troy", Flags = 0,
     EffectIDVar = "Blast", TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
     FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false}},
   {Function = BBForEachUnitInTargetArea, Params = {AttackerVar = "Owner", CenterVar = "BlastPos", Range = 0, RangeVar = "Radius",

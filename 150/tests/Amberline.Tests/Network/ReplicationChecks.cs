@@ -1685,6 +1685,47 @@ public static class ReplicationChecks
         }
     }
 
+    // 3.12: a reveal names every character pushed on its unit (Riot's 0xBA in 3.11 and 3.12 replays) and the client's stack becomes the reveal's.
+    // Sent without them, Shyvana's dragon came out of the fog as her human model with the dragon's spells.
+    [Check("replication.312-a-reveal-carries-the-pushed-characters")]
+    public static void RevealCarriesThePushedCharacters()
+    {
+        var (delivery, world, views) = BroadcastMatch((1, Team.Order, 1000, 1000), (2, Team.Chaos, 1200, 1000));
+        delivery.Flush();
+        var enemy = views[2];
+        void Move(double x)
+        {
+            world.Get(1)!.Position = new(x, 1000);
+            delivery.Flush();
+            delivery.Flush();
+        }
+        byte[][] Reveal(string what)
+        {
+            var reveal = Wire(enemy).Last(packet => packet.Plaintext.Length >= 5 && packet.Plaintext.Span[0] == VisionPackets.EnterVisibilityOpcode &&
+                System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) == 1).Plaintext.ToArray();
+            TestAssert.True(enemy.View.Visible.Contains(1), what);
+            return VisionPackets.TakeCharacterStack(ref reveal).ToArray();
+        }
+        delivery.EnqueueCharacterData(new CharacterDataReplicationMessage(1, 5, "ShyvanaDragon", UseSpells: false));
+        delivery.Flush();
+        var pushes = Count(enemy, 0xA0);
+        Move(13000);
+        TestAssert.False(enemy.View.Visible.Contains(1), "gone in the fog");
+        Move(1000);
+        var stack = Reveal("back in sight");
+        TestAssert.Equal(1, stack.Length, "the dragon is in the reveal");
+        TestAssert.True(stack[0].AsSpan().SequenceEqual(SpellPackets.PushCharacterData(1, 5, "ShyvanaDragon", useSpells: false).Plaintext.Span), "its own push");
+        TestAssert.Equal(pushes, Count(enemy, 0xA0), "and is not pushed a second time");
+        delivery.EnqueueCharacterData(new CharacterDataReplicationMessage(1, 5, null));
+        delivery.Flush();
+        TestAssert.Equal(1, Count(enemy, 0x6B), "the end of the dragon is sent");
+        Move(13000);
+        delivery.EnqueueCharacterData(new CharacterDataReplicationMessage(1, 6, "ShyvanaDragon", UseSpells: false));
+        delivery.EnqueueCharacterData(new CharacterDataReplicationMessage(1, 6, null));
+        Move(1000);
+        TestAssert.Equal(0, Reveal("back again").Length, "a dragon that ended in the fog is not in the reveal");
+    }
+
     private static int Count(ReplicationObserver observer, byte opcode) => Wire(observer).Count(packet =>
         packet.Plaintext.Length >= 5 && packet.Plaintext.Span[0] == opcode);
 

@@ -6,17 +6,18 @@
 -- distance. Riot's servers (replays 1.0.0.149, 151 and 152) stopped her 58 to 64 from the target's centre. The base is 1200: the 23 Lunges sent
 -- when the bodies already touched, where the gap no longer scales the speed, are all at 1200 + her move speed. The same reading gives Irelia's
 -- 1400 and Akali's 1600, the numbers in their scripts. No replay of 1.0.0.150 itself has a Fiora.
--- Reconstruction: the 250 is the RiotZed 4.17 kit's choice; the second lunge refunds the mana cost.
+-- Reconstruction: the 250 is the RiotZed 4.17 kit's choice; the slot costs nothing during the window (3.11 to 3.13 replays: the cost factor -1 with the first
+-- lunge and 0 when FioraQCD ends, 145 of 145), so she needs no mana for the second one.
+-- The first lunge leaves the slot a 0.10 s cooldown there (145 of 145).
 TargetExecuteBuildingBlocks = {
   { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", BuffName = "FioraQCD", AttackerVar = "Owner" }, SubBlocks = {
     { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "FioraQCD", ResetDuration = 0 } },
-    { Function = BBGetSpellEffect, Params = { DestVar = "ManaCost", Effect = 0, DataField = "ManaCost", DataFieldByLevel = true } },
-    { Function = BBIncPAR, Params = { TargetVar = "Owner", Delta = 0, DeltaVar = "ManaCost", PARType = PAR_MANA } },
   } },
   { Function = BBElse, Params = {}, SubBlocks = {
     { Function = BBGetSpellEffect, Params = { DestVar = "Window", Effect = 2 } },
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "FioraQCD", BuffAddType = BUFF_REPLACE_EXISTING, BuffType = BUFF_CombatEnchancer, Duration = 0, DurationVar = "Window", MaxStack = 1, NumberOfStacks = 1, StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
-    { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 0, Src = 0.25, BroadcastEvent = false } },
+    { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 0, Src = 0.1, BroadcastEvent = false } },
+    { Function = BBSetPARMultiplicativeCostInc, Params = { SpellSlotOwnerVar = "Owner", SpellSlot = 0, SlotType = SpellSlots, Cost = -1, PARType = PAR_MANA } },
   } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Damage", Effect = 1 } },
   { Function = BBGetSpellCoefficient, Params = { DestVar = "Ratio", Coefficient = 1 } },

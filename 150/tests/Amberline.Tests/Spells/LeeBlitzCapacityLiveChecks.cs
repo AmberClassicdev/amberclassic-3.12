@@ -167,15 +167,16 @@ public static partial class ChampionLiveRegressionChecks
                 lateHook.Runtime.Tick(0.01);
                 FillControlCapacity(blitz);
                 FreeControlCapacity(blitz);
+                lateHook.Runtime.HeroStats.Refresh(blitz); // Sheen's mana is in before the cost is read
                 var mana = blitz.Mana;
                 lateHook.Cast(0, slot, blitz);
                 Advance(lateHook, .05);
-                TestAssert.True(blitz.Buffs.Any(buff => buff.Name == "Sheen"));
-                // Power Fist's SelfExecute resets the slot cooldown to 0 itself (the fist waits armed; the cooldown starts when it is spent),
-                // so a fist the full table could not hold leaves a ready E; Overdrive keeps its ordinary cooldown.
+                // The spell's own buff takes the one free place: 3.11 to 3.13 replays, 406 of 406 instant casts add it before Sheen.
+                TestAssert.False(blitz.Buffs.Any(buff => buff.Name == "Sheen"));
+                // Power Fist's SelfExecute resets the slot cooldown to 0 itself (the fist waits armed; the cooldown starts when it is spent).
                 TestAssert.True(blitz.Mana < mana && (slot == 1 ? blitz.SpellCooldowns[slot] > 0 : blitz.SpellCooldowns[slot] == 0),
                     "an accepted cast keeps its mana; W its cooldown, E the zero its script sets");
-                TestAssert.False(blitz.Buffs.Any(buff => buff.Name ==
+                TestAssert.True(blitz.Buffs.Any(buff => buff.Name ==
                     (slot == 1 ? "Overdrive" : "PowerFist")));
             }
         }

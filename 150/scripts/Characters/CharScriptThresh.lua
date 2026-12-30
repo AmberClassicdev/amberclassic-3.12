@@ -104,7 +104,7 @@ CharOnHitUnitBuildingBlocks = {
       } },
     } },
   } },
-  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", BuffName = "SharedWardBuff" }, SubBlocks = {
+  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", CasterVar = "Nothing", BuffName = "SharedWardBuff" }, SubBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "ThreshAttackAt", DestVarTable = "CharVars", SrcVar = "Now" } },
   } },
 }

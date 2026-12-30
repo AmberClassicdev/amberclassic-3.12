@@ -135,9 +135,7 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
             Amberline.Network.Spectator.SpectatorRecorder.Attach(runtime, stream,
                 Environment.GetEnvironmentVariable(Amberline.Network.Spectator.SpectatorRecording.KeyVariable) ?? throw new ArgumentException(
                     $"{Amberline.Network.Spectator.SpectatorRecording.StreamSwitch} needs the chunk key in {Amberline.Network.Spectator.SpectatorRecording.KeyVariable}."),
-                logger, clientWire150: true,
-                // The first chunk of the match is short: a spectator there from the start plays it at once.
-                firstChunk: TimeSpan.FromSeconds(4));
+                logger, clientWire150: true);
         var host = new LeagueEnetHost(options.Port, options.PeerLimit,
             options.ChannelLimit, options.BindAddress,
             maximumPacketSize: LeagueEnetHost.ProductionMaximumPacketSize,
@@ -160,7 +158,7 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
 /// </summary>
 public sealed class ServerRuntimeHost
 {
-    private const double FixedStepSeconds = 1.0 / 30.0;
+    private const double FixedStepSeconds = MatchRuntime.FrameSeconds;
 
     /// <summary>Most owed steps run in one iteration (one send) after a slow step.</summary>
     internal const int CatchUpSteps = 8;
@@ -261,6 +259,7 @@ public sealed class ServerRuntimeHost
         }
         finally
         {
+            _network.Runtime.Session.Spectator?.Close();
             _network.Host.Flush();
             _logger.Information("server.stop", new Dictionary<string, object?>
             {

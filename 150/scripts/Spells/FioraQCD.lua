@@ -1,6 +1,7 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only).
 -- Lunge's second-cast window. When it closes (the second lunge or the end of the window), the full cooldown starts.
 OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSetPARMultiplicativeCostInc, Params = { SpellSlotOwnerVar = "Owner", SpellSlot = 0, SlotType = SpellSlots, Cost = 0, PARType = PAR_MANA } },
   { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 0, DestVar = "Level" } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Cooldown", Effect = 0, DataField = "Cooldown", DataFieldByLevel = true, SpellName = "FioraQ", LevelVar = "Level" } },
   { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },

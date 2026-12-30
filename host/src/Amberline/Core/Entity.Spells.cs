@@ -60,8 +60,11 @@ public sealed class PendingCastState
     public SpellCastRequest Request { get; }
     /// <summary>When the give-up clock runs out; it restarts each time the hero closes in on the cast's point (SpellSystem.TickPendingCast).</summary>
     public double Deadline { get; set; }
-    /// <summary>The closest the hero has been to the cast's point during this approach.</summary>
+    /// <summary>The distance to the cast's point the hero has to get under to be closing in on it, and when it was read.</summary>
     public double BestGap { get; set; } = double.PositiveInfinity;
+    public double BestGapAt { get; set; }
+    /// <summary>The item a queued item use was pressed for; the slot may hold another one by the time the hero is in range.</summary>
+    public int ItemId { get; init; }
     public Position2? LastMovePoint { get; set; }
     public double NextMoveRetryAt { get; set; }
     /// <summary>

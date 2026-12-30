@@ -37,7 +37,9 @@ public static class DeathRecapSources312
         Frostbite GarenBladestorm GarenJustice GarenSlash2>GarenSlash3 Gemcraft GGSpray>GGun GlacialStorm GodofDeath goldcardattack>PickACard
         GragasBarrelRollBoom>GragasBarrelRoll GragasBodySlam GragasExplosiveCaskBoom>GragasExplosiveCask GravesChargeShotShot>GravesChargeShot
         GravesChargeShotXplode>GravesChargeShotShot GravesClusterShotAttack>GravesClusterShot GravesSmokeGrenadeBoom>GravesSmokeGrenade HallucinateFull
-        HateSpikeLineMissile>EvelynnQ Headbutt HecarimRampAttack HecarimRapidSlash HecarimUltMissile HecarimW HextechMicroRocketsMissile>HextechMicroRockets
+        HateSpikeLineMissile>EvelynnQ Headbutt HecarimRampAttack HecarimRapidSlash HecarimUltMissile
+        HecarimUltMissileSkn4C>HecarimUltMissile HecarimUltMissileSkn4L1>HecarimUltMissile HecarimUltMissileSkn4L2>HecarimUltMissile
+        HecarimUltMissileSkn4R1>HecarimUltMissile HecarimUltMissileSkn4R2>HecarimUltMissile HecarimW HextechMicroRocketsMissile>HextechMicroRockets
         HowlingGaleSpell>HowlingGale HungeringStrike IceBlast Incinerate InfectedCleaverMissile>InfectedCleaverMissileCast InfernalGuardian
         InfernalGuardianBurning>InfernalGuardian InfiniteDuressChannel>InfiniteDuress Infuse ItemHurricaneAttack>ItemHurricane
         ItemHurricaneJinxAttack>ItemHurricaneJinxAttack|ItemHurricane JarvanIVCataclysmAttack>JarvanIVCataclysm

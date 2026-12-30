@@ -241,7 +241,7 @@ public static class HeadlessMatch
     // Reconstruction: the AIR lobby's HARD bot (PlatformBots.MaxSkillLevel) loadout, the strongest the stock
     // client offers. Of the playable champions Annie, Ryze, Sivir, Soraka and Taric ship Bot*.inibin files; the others get the platform defaults.
     private const int BotSkillLevel = 3;
-    private const double Step = 1.0 / 30.0;
+    private const double Step = MatchRuntime.FrameSeconds;
     private const double HandshakeLimitSeconds = 120.0;
     private const double EndCeremonyLimitSeconds = 30.0;
     private const int MaxLinesPerPacketKind = 1000;
@@ -263,7 +263,7 @@ public static class HeadlessMatch
 
     public static int RunCli(string[] args)
     {
-        if (args is ["duel" or "tune" or "simulate", ..]) return SelfPlay.RunCli(args);
+        if (args is ["duel" or "tune" or "simulate" or "meet" or "knobs", ..]) return SelfPlay.RunCli(args);
         HeadlessMatchOptions options;
         try { options = Parse(args); }
         catch (ArgumentException exception)
@@ -616,6 +616,8 @@ public static class HeadlessMatch
                 });
             }
         }
+        // As the server when it stops.
+        driver?.Spectator?.Close();
         wall.Stop();
         return WriteOutputs(options, roster, log, driver, outcome, wall.Elapsed.TotalSeconds, packetViolations);
     }
@@ -1014,8 +1016,7 @@ public static class HeadlessMatch
             // Batch 847: the production recorder, as the server attaches it for --spectator-stream (its chunk cadence runs on the virtual clock).
             if (options.SpectatorStream is { } stream)
                 Spectator = Amberline.Network.Spectator.SpectatorRecorder.Attach(Runtime, stream,
-                    options.SpectatorKey ?? throw new ArgumentException("A spectator stream needs its chunk key."), log, options.SpectatorWire150,
-                    options.SpectatorWire150 ? TimeSpan.FromSeconds(4) : null);
+                    options.SpectatorKey ?? throw new ArgumentException("A spectator stream needs its chunk key."), log, options.SpectatorWire150);
             // DIAGNOSTICS (batch 563): seat 0 is the tutorial's player, released from the bot scripts before the first step (PilotTutorial,
             // which since batch 593 also answers the popups and audio events with the client's 0xD5 and 0x05).
             if (options.Tutorial && Runtime.Waves?.LevelScript is not null)
@@ -1588,7 +1589,7 @@ public static class HeadlessMatch
                 else
                 {
                     if (packet.Channel == LeagueProtocolConstants.CombatChannel ||
-                        _heldWire.TryGetValue(peer, out var before) && Amberline.Network.Protocol.Patch150Batch.HeldBeforeRoute(packet, before))
+                        _heldWire.TryGetValue(peer, out var before) && Amberline.Network.Protocol.Patch150Batch.HeldBefore(packet, before))
                         WriteHeldWire(peer, now);
                     _wire150.WriteLine(FormattableString.Invariant(
                         $"{now:0.000} {peer} {packet.Channel} {(source.Length == 0 ? "--" : source[0].ToString("X2", CultureInfo.InvariantCulture))} {source.Length} {(translated is null ? "-" : Convert.ToHexString(translated))}"));

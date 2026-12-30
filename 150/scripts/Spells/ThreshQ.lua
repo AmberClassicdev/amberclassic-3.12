@@ -1,28 +1,14 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Death Sentence (Q), 3.12.0.258. Its cast is ThreshQInternal's (Riot: extra
 -- slot 5, 0.5 s of wind-up), then ThreshQMissile flies 1100 and stops at the first unit: Effect1 (+ Coefficient x ability power) and 1.5 s
 -- of stun. He does not move or attack until the scythe lands or comes back (RiotZed, 4.17 replays). The slot is ThreshQLeap while the stun
--- lasts, 0.5 s after the hit at the earliest; the cooldown runs from the cast and a hit takes Effect4 (3) s off it (Riot: 0.50 with
--- ThreshQLeap, then what is left with ThreshQ). The buff of the same name is the stun: twice, 0.13 and 0.72 s after the hit, the unit is
+-- lasts, 0.5 s after the hit at the earliest on a champion and at once on another unit; the cooldown of a hit is the full one less
+-- Effect4 (3) s, counted from the hit (3.12 and 3.13 replays, 48 of 48; 3.11 took nothing off). The buff of the same name is the stun: twice, 0.13 and 0.72 s after the hit, the unit is
 -- dragged 166 toward Thresh at 855 (Riot).
 SelfExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
   { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
   { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
-  { Function = BBGetSlotSpellInfo, Params = { DestVar = "Left", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
-      SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellCooldownTime } },
-  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
-  { Function = BBSetVarInTable, Params = { DestVar = "Cool", SrcVar = "Left" } },
-  { Function = BBIf, Params = { Src1Var = "Cool", Value2 = 0, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
-    { Function = BBGetSpellEffect, Params = { DestVar = "Cool", DataField = "Cooldown", SpellName = "ThreshQ", DataFieldByLevel = true,
-        LevelVar = "Level" } },
-    { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
-    { Function = BBMath, Params = { Src1Value = 1, Src2Var = "CooldownStat", Src2Value = 0, DestVar = "CooldownMult", MathOp = MO_ADD } },
-    { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Cool",
-        MathOp = MO_MULTIPLY } },
-  } },
-  { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Cool", Src2Value = 0, DestVar = "ThreshQReady",
-      DestVarTable = "CharVars", MathOp = MO_ADD } },
   { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 1100, OffsetAngle = 0, PositionVar = "ThreshQEnd",
       PositionVarTable = "CharVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "ThreshQStruck", DestVarTable = "CharVars", SrcValue = 0 } },

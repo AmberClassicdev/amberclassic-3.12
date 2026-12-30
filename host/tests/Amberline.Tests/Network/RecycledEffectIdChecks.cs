@@ -38,7 +38,8 @@ public static class RecycledEffectIdChecks
             "Teemo's team holds the fire-and-forget effect");
 
         var golem = NewBlueGolem(runtime);
-        WrapOnto(runtime, stale);
+        // 3.12: the buff's flight to its new holder takes three ids before the crest's own (Patches/CrestoftheAncientGolem.lua).
+        WrapOnto(runtime, stale - 3);
         TestAssert.True(runtime.Combat.Kill(golem, teemo.NetId), "Teemo takes the blue golem");
         runtime.Delivery.Flush();
         var crest = CrestParticle(runtime, teemo);

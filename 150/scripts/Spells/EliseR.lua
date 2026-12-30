@@ -1,7 +1,7 @@
 -- NOT RETAIL: written by hand for 1.0.0.150 (the 150 client ships this script with its PreLoad only). The descriptions follow the English tooltips of the 150 client era (fontconfig_en_US 0.0.0.112).
 -- Spider Form: Elise becomes EliseSpider (its spells replace hers: EliseSpiderQCast, EliseSpiderW, EliseSpiderEInitial, EliseRSpider) and
--- summons the readied spiderlings (UncontrollablePet.lua, like Malzahar's voidlings). While in the form she gains Effect3 (10) movement
--- speed and Effect2 (10/15/20/25) armor and magic resistance, and her attacks deal Effect1 (10/20/30/40) + Coefficient (0.2) ability
+-- summons the readied spiderlings (UncontrollablePet.lua, like Malzahar's voidlings). While in the form she has 10 more movement
+-- speed (the record of EliseSpider, 335 for 325; every change in the 3.11 and 3.12 replays is 10, not 20) and Effect2 (10/15/20/25) armor and magic resistance, and her attacks deal Effect1 (10/20/30/40) + Coefficient (0.2) ability
 -- power bonus magic damage: a second damage packet before the attack's own, as Riot's server sent it (1.0.0.150/151 replays of
 -- 150/replays: magic then attack on 447 attacks). Both forms put R on its record's Cooldown (4 s).
 -- The brood as Riot's 1.0.0.150 server sent it (same replays): EliseSpiderlingsReady stays on Elise in both forms (its count is the
@@ -116,11 +116,6 @@ OnBuffDeactivateBuildingBlocks = {
       } },
     } },
   } },
-}
-BuffOnUpdateStatsBuildingBlocks = {
-  { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 3, DestVar = "RLevel" } },
-  { Function = BBGetSpellEffect, Params = { DestVar = "Speed", Effect = 3, SpellName = "EliseR", LevelVar = "RLevel" } },
-  { Function = BBIncStat, Params = { Stat = IncFlatMovementSpeedMod, TargetVar = "Owner", Delta = 0, DeltaVar = "Speed" } },
 }
 BuffOnHitUnitBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "HitResult", Value2 = HIT_Miss, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

@@ -308,6 +308,7 @@ public static partial class ChampionLiveRegressionChecks
                 $"{team}: successful elixir consumes the held item");
             TestAssert.False(hero.EquippedItemIds.Contains(2037),
                 $"{team}: successful elixir refresh clears the consumed equipment ID");
+            runtime.HeroStats.SettleStats(hero); // His next update.
             TestAssert.Near(healthBeforeElixir + 120 + 115.0 / 17 * (hero.Level - 1),
                 hero.MaxHealth, 1e-7, $"{team}: consumed elixir grants health");
             TestAssert.Near(damageBeforeElixir + 15.0, hero.AttackDamage, 1e-7,

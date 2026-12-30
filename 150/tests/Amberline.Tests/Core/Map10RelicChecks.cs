@@ -79,6 +79,7 @@ public static class Map10RelicChecks
             TestAssert.False(relic.Alive, "walking on it takes it");
             TestAssert.Near(194.0, hero.Health, 10.0, "94 health at level 1");
             TestAssert.Near(100.0, hero.Mana, 10.0, "90 mana at level 1");
+            runtime.HeroStats.SettleStats(hero); // His next update.
             TestAssert.True(Has("TT_SpeedShrine_Buff") && hero.Speed > speed * 1.1, "and gives the speed bonus");
             Until(taken + 7.0, () => false);
             TestAssert.False(Has("TT_SpeedShrine_Buff"), "which ends after 5 s");

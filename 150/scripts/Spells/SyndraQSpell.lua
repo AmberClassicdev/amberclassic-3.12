@@ -6,6 +6,8 @@ TargetExecuteBuildingBlocks = {
       OwnerVar = "Attacker", Function = GetSlotSpellLevel } },
   { Function = BBGetTeamID, Params = { TargetVar = "Attacker", DestVar = "TeamID" } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Target", PositionVar = "LandPos" } },
+  -- Riot: the burst and the new sphere are 100 above the ground (Syndra_Q5_land 233 of 233; 672 spheres, 63% at 100, 27% at 60 for the ultimate's).
+  { Function = BBOffsetPosition312, Params = { PosVar = "LandPos", FromVar = "LandPos", ToVar = "LandPos", Along = 0, Side = 0, Raise = 100, ResultVar = "LandPos" } },
   -- 210, not the record's CastRadius (180, the aiming circle). Riot's 1.0.0.1501 and 151 replays: 397 units hit, up to 210 from the sphere, and
   -- 210 also parts the units hit from the ones missed (1 error in 173); no patch note names this radius.
   { Function = BBSetVarInTable, Params = { DestVar = "Radius", SrcValue = 210 } },

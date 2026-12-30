@@ -22,7 +22,12 @@ Patches = {
   -- While invisible: 20% movement speed in place of the attack speed ("gains 20% movement speed", notes 1.0.0.143).
   { Global = "BuffOnUpdateStatsBuildingBlocks", Function = "BBIncStat", Where = { Stat = "IncPercentAttackSpeedMod" },
     Block = { Function = BBIncStat, Params = { Stat = IncPercentMovementSpeedMod, TargetVar = "Owner", Delta = 0.2 } } },
+  -- 3.11 to 3.13 replays: the cooldown is also set as he disappears (then again as he is seen).
   { Global = "OnBuffActivateBuildingBlocks", Append = {
+    { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
+    { Function = BBMath, Params = { Src2Var = "CooldownStat", Src1Value = 1, Src2Value = 0, DestVar = "Multiplier", MathOp = MO_ADD } },
+    { Function = BBMath, Params = { Src1Var = "Multiplier", Src1Value = 0, Src2Value = 16, DestVar = "NewCooldown", MathOp = MO_MULTIPLY } },
+    { Function = BBSetSlotSpellCooldownTime, Params = { SrcVar = "NewCooldown", SrcValue = 0, SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 0, OwnerVar = "Owner" } },
     { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", EffectName = "twitch_invis_stealth.troy", Flags = 0, EffectIDVar = "Stealth150",
       SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } },

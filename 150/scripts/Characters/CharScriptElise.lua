@@ -17,6 +17,16 @@ CharOnActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "ReadyS1", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "ReadyS2", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVarTable = "CharVars", DestVar = "RappelSet", SrcValue = 0 } },
+  -- 3.12: her brood is full from the start and at each respawn, up to the rank of Spider Form (3.11 and 3.12 replays: 2 at 0.0 s in 8 of 8
+  -- games recorded from the start, 2 to 5 as she respawns). No patch note names the change.
+  { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 3, DestVar = "RLevel" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "MaxBrood", Effect = 5, SpellName = "EliseR", LevelVar = "RLevel" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "EliseSpiderlingsReady", BuffAddType = BUFF_STACKS_AND_RENEWS, BuffType = BUFF_Aura, Duration = 25000, MaxStack = 0, MaxStackVar = "MaxBrood", NumberOfStacks = 0, NumberOfStacksVar = "MaxBrood", StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
+}
+CharOnResurrectBuildingBlocks = {
+  { Function = BBGetSlotSpellInfo, Params = { Function = GetSlotSpellLevel, OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SpellSlotValue = 3, DestVar = "RLevel" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "MaxBrood", Effect = 5, SpellName = "EliseR", LevelVar = "RLevel" } },
+  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "EliseSpiderlingsReady", BuffAddType = BUFF_STACKS_AND_RENEWS, BuffType = BUFF_Aura, Duration = 25000, MaxStack = 0, MaxStackVar = "MaxBrood", NumberOfStacks = 0, NumberOfStacksVar = "MaxBrood", StacksExclusive = true, CanMitigateDuration = false, BuffVarsTable = "NextBuffVars", TickRate = 0 } },
 }
 -- Venomous Bite's lunge starts with the cast, not at its execute: the cast plays the leap clip (EliseSpiderQCast's AnimationName Spell1)
 -- from the start, and the bite lands at the execute (EliseSpiderQCast's TargetExecute). The RiotZed 4.17 kit records it from the 4.14 traffic

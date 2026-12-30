@@ -40,7 +40,7 @@ TargetExecuteBuildingBlocks = {
     TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true}},
   -- Riot's 1.0.0.151 server (46 hammer E knockbacks in 3 games of 151, Jayce unchanged since 150; WaypointGroupWithSpeed 0x61) ends the
   -- victim 600 from Jayce, centre to centre, in 0.40 s (speed = travel / 0.40; median of 80 champions in the replays
-  -- of 1.0.0.147 to 151), gravity 10. BBMoveAway counts its Distance from the centre of AwayFrom. Before (owner, 20 December 2026: "pushes a bit too far"):
+  -- of 1.0.0.147 to 151), gravity 10; sent as turning with the push (9 of 9 in the 3.11 to 3.13 replays). BBMoveAway counts its Distance from the centre of AwayFrom. Before (owner, 20 December 2026: "pushes a bit too far"):
   -- the push was 600 minus the gap counted twice, a touching victim ended about 730 from Jayce's centre and a far one barely moved.
   {Function = BBGetUnitPosition, Params = {UnitVar = "Owner", PositionVar = "OwnerPos"}},
   {Function = BBDistanceBetweenObjectAndPoint, Params = {DestVar = "Centre", ObjectVar = "Target", PointVar = "OwnerPos"}},
@@ -50,7 +50,7 @@ TargetExecuteBuildingBlocks = {
     { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Owner", BuffName = "JayceKnockedBuff" }, SubBlocks = {
       {Function = BBMoveAway, Params = {UnitVar = "Target", AwayFromVar = "Owner", Speed = 0, SpeedVar = "PushSpeed", Gravity = 10, Distance = 600,
         DistanceInner = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
-        MovementOrdersFacing = KEEP_CURRENT_FACING, IdealDistance = 0}},
+        MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0}},
     } },
   }},
 }

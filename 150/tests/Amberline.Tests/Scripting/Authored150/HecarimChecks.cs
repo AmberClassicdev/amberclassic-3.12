@@ -200,7 +200,7 @@ public static class Authored150HecarimChecks
         }
     }
 
-    // Riot's 1.0.0.151 traffic (150/replays/151, 197 casts): the speed rises by 5 % at each pass of the holder, 30 % at once and 75 % from the
+    // Riot's 1.0.0.151 traffic (150/replays/151, 197 casts): the speed rises by 5 % at each pass of the holder, 30 % at the first and 75 % from the
     // tenth pass (about 2.35 s), and Hecarim_E_speed_buf is made twice, at the sixth pass (about 1.34 s) and the tenth.
     [Check("scripting.authored150-hecarim-charge-speed-rises-in-steps-with-two-effects")]
     public static void ChargeSpeedSteps()
@@ -217,11 +217,11 @@ public static class Authored150HecarimChecks
             if (steps.Count == 0 || Math.Abs(steps[^1].Speed - match.Hero.Speed) > 0.01) steps.Add((t, match.Hero.Speed));
         }
         var shown = string.Join(" ", steps.Select(s => $"{s.T:0.00}:{s.Speed:0.0}"));
-        TestAssert.True(steps[0].T < 0.1 && steps[0].Speed > baseSpeed * 1.25, $"the first step at once ({shown})");
+        TestAssert.True(steps.First(s => s.Speed > baseSpeed + 1) is { T: < 0.3 } first && first.Speed > baseSpeed * 1.25, $"the first step on his next update ({shown})");
         var top = steps.Max(s => s.Speed);
         var reached = steps.First(s => s.Speed > top - 0.01).T;
         TestAssert.True(reached > 2.0 && reached < 2.8, $"the top speed from about the tenth pass ({reached:0.00} s: {shown})");
-        var rising = steps.TakeWhile(s => s.Speed > baseSpeed + 1).Count();
+        var rising = steps.SkipWhile(s => s.Speed <= baseSpeed + 1).TakeWhile(s => s.Speed > baseSpeed + 1).Count();
         TestAssert.True(rising >= 9 && rising <= 11, $"ten steps ({rising}: {shown})");
         var effects = match.Log.EffectCalls.Where(e => e.Name.Equals("hecarim_e_speed_buf.troy", StringComparison.OrdinalIgnoreCase)).ToList();
         TestAssert.Equal(2, effects.Count, "two speed effects");

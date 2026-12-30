@@ -60,7 +60,11 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
     // 1.0.0.150 LineMissileUsesAccelerationForBounce (new since 132; only DravenR sets it): the line brakes by MissileAccel before its end
     // point, turns there and speeds up again on its way back.
     private readonly bool _bounceByAccel;
+    // NOT RETAIL (150/scripts), LineMissileLeavesMap312: the distance from the nearest floor past which SpellOnMissileOffMap312 runs, once (LeavesMap).
+    private readonly double _offMap;
+    private double _sinceMapCheck;
     private double _traveled;
+    private double _stepStart;
     private int _hits;
     // OverrideCastPosition of the BBSpellCast that made the line: it leaves from this point instead of from its caster.
     private readonly Position2? _launchFrom;
@@ -110,6 +114,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         _meetsBuff = (script.Global("LineMissileMeetsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
         _skipsBuff = (script.Global("LineMissileSkipsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
         _shortOfHit = (script.Global("LineMissileEndsShortOfHit312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value;
+        _offMap = (script.Global("LineMissileLeavesMap312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value ?? 0.0;
         _speed = data.MissileSpeed;
         _accel = ChampionSpellSupport.RawNumber(data, "SpellData*MissileAccel");
         _minSpeed = ChampionSpellSupport.RawNumber(data, "SpellData*MissileMinSpeed");
@@ -125,7 +130,9 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         _flight = new BbMissileFlight(host, script, spellName, caster, slot, rank, 0.0, castInfo, data)
         {
             Height = _height,
-            EndHeightAugment = ChampionSpellSupport.RawNumber(data, "SpellData*LineMissileTargetHeightAugment"),
+            // 3.12: a line cast from a point ends at that point's height, not at the doubled one it leaves from (3.11 and 3.12 replays: Living Shuriken's
+            // second blade 200 to 0, 354 of 354; The Culling 400 to 150, 452 of 452; Lissandra's shards 180 to 90, 222 of 222).
+            EndHeightAugment = ChampionSpellSupport.RawNumber(data, "SpellData*LineMissileTargetHeightAugment") - (launchFrom is not null ? launchHeight : 0.0),
         };
     }
 
@@ -138,9 +145,14 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
     /// heights are the ground's plus <c>mStartHeightFromGround</c>, which the 0x41 handler the client takes from the packet's position).
     /// Reconstruction: the server has no animated skeleton, so its line leaves 100 above its caster; the scripts' points carry the height on
     /// (MissileEndPosition, the spawn there, BBGetUnitPosition, OverrideCastPosVar), so Talon's returns leave from markers raised to the blade's height.
+    /// 3.12: a line that overrides its cast position leaves at twice that point's height over the ground (the cast info keeps the point itself):
+    /// 2 022 of 2 061 lines cast from 15 or more above the ground in the 3.11 and 3.12 replays (Talon's returns 100 to 200, Lucian's Culling 200 to 400,
+    /// Ahri's orb 50 to 100, Lissandra's shards 90 to 180, Living Shuriken's second blade 100 to 200). A point on the ground stays on the ground.
     /// </summary>
     internal static double LaunchHeight(Entity caster, bool overridesCastPosition, double castPositionHeight) =>
-        overridesCastPosition ? castPositionHeight : caster.Height + LaunchHeightWithoutJoint;
+        overridesCastPosition ? 2.0 * castPositionHeight : caster.Height + LaunchHeightWithoutJoint;
+
+    private double EndHeight => _height + _flight.EndHeightAugment;
 
     /// <summary>The launch height above the caster of a line whose caster has no joint pose (DoCast_ClientAndServer's fallback).</summary>
     internal const double LaunchHeightWithoutJoint = 100.0;
@@ -192,7 +204,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
             if (LaunchNow(system)) left = 0.0;
         }
         // BBDestroyMissile flagged the line (the client was told then): it ends at this step.
-        if (_flight.Destroyed) return Finish(system);
+        if (_flight.Destroyed || (_offMap > 0.0 && LeavesMap(system, left))) return Finish(system);
         // A launched missile survives its caster's death (stock missile updates need the caster object, not a living caster).
         var remainingDistance = _bounceByAccel ? FlyBraking(system, left) : FlyChanging(left);
         if (_tracked is not null) return Track(system, remainingDistance);
@@ -226,6 +238,8 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
                 _returning = true;
                 _hit.Clear();
                 _contact.Turn();
+                _host.Router.RunMissileTurn(_flight, _position);
+                if (_flight.Destroyed) return Finish(system);
             }
             else
             {
@@ -302,7 +316,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
     {
         var ground = ChampionSpellSupport.Ground(system, _origin);
         var start = ChampionSpellSupport.Raised(ground, _height);
-        var end = ChampionSpellSupport.Raised(ChampionSpellSupport.Ground(system, _origin + new Position2(_direction.X * _range, _direction.Z * _range)), _height);
+        var end = ChampionSpellSupport.Raised(ChampionSpellSupport.Ground(system, _origin + new Position2(_direction.X * _range, _direction.Z * _range)), EndHeight);
         system.Effects.SendProjectedMissile(projection, _castInfo, start, new Position3(_direction.X, 0.0, _direction.Z),
             new Position3(_direction.X * _speed, 0.0, _direction.Z * _speed), start, end, ground, ground);
     }
@@ -329,7 +343,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         if (_missileNetId == 0 || !system.Effects.IsReferenceReady(Caster)) return false;
         var start = ChampionSpellSupport.Raised(ChampionSpellSupport.Ground(system, _origin), _height);
         var end = ChampionSpellSupport.Raised(ChampionSpellSupport.Ground(system,
-            _tracked is { } tracked ? tracked.Position : _origin + new Position2(_direction.X * _range, _direction.Z * _range)), _height);
+            _tracked is { } tracked ? tracked.Position : _origin + new Position2(_direction.X * _range, _direction.Z * _range)), EndHeight);
         system.Effects.SendMissile(Caster, _castInfo, start, new Position3(_direction.X, 0.0, _direction.Z),
             new Position3(_direction.X * _speed, 0.0, _direction.Z * _speed), start, end,
             ChampionSpellSupport.Ground(system, Caster.Position), needsCastAnnouncement: true);
@@ -470,6 +484,24 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         return slower <= 1e-6 ? remaining : distance;
     }
 
+    /// <summary>
+    /// NOT RETAIL, patch 3.12: every quarter of a second of its way out, a line whose script sets <c>LineMissileLeavesMap312</c> looks for floor within
+    /// that distance; the first time there is none it runs the script's <c>SpellOnMissileOffMap312</c>. Draven's axes in the replays of 3.11 to 3.13:
+    /// the five throws that met no champion and were not recalled turned at a multiple of 0.25 s, 1063 to 1298 from the nearest floor cell, and were
+    /// never more than 972 from one a quarter of a second before (Summoner's Rift, the Crystal Scar). True when the script destroyed the line.
+    /// </summary>
+    private bool LeavesMap(SpellSystem system, double dt)
+    {
+        if (_returning || double.IsInfinity(_sinceMapCheck)) return false;
+        _sinceMapCheck += dt;
+        if (_sinceMapCheck < 0.25 - 1e-9) return false;
+        _sinceMapCheck -= 0.25;
+        if (system.Movement.Navigation.HasFloorWithin(_position, _offMap)) return false;
+        _sinceMapCheck = double.PositiveInfinity;
+        _host.Router.RunMissileOffMap(_flight, _position);
+        return _flight.Destroyed;
+    }
+
     private void Launch()
     {
         _launched = true;
@@ -499,7 +531,9 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         // walks into the path after the head has gone by is still struck (once: the hit set), and a unit standing behind the head at the cast is
         // met by the first step. The bounce pass keeps its own sweep.
         var old = _fromStart && !_returning ? _origin : _position;
+        _stepStart = _traveled;
         _traveled += _returning ? 0.0 : step;
+        if (!_returning && _tracked is null && _range > 1e-9) _flight.FlownShare = Math.Min(1.0, _traveled / _range);
         // The width counts across the line only: the head has to reach the unit's centre (LineContact). Urgot's swap arrows, wider than they are
         // long, fly from one champion to the other by the same rule (batch 582 gave them their own).
         // A tracking line meets the unit it tracks on arrival only (Track, batch 707).
@@ -571,13 +605,28 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         var centre = unit.Position;
         var at = new Position3(centre.X, system.Movement.Navigation.HeightAt(centre), centre.Z);
         _host.Router.RunTargetExecute(_script, Caster, _slot, _rank, 0.0, at, at, unit, targetsHit: _hits++, missileNetId: _missileNetId,
-            itemId: _itemId);
+            itemId: _itemId, missilePosition: MeetingPoint(centre));
         // Batch 909 (owner decision, 19 November 2026, from Sejuani's champion spotlight: Glacial Prison's explosion "centered on the target"). A
         // line its own hit destroys (the TargetExecute's BBDestroyMissile) ends at the centre of the unit it struck: that is the MissileEndPosition
         // its end hooks get, not the head's point at the step, which can be beside the unit (LineWidth + its radius). Who reads it (the 132 scripts' end hooks on a line destroyed on a hit): SejuaniGlacialPrisonStart's nova, sejuani_ult_tar and
         // its 450 area; GravesChargeShotShot's cone, cast from 150 short of the end; FizzMarinerDoomMissile's fish position, which its
         // TargetExecute already takes from the target. Reconstruction: retail's server-side end of a line at a hit is not in the client.
         if (_flight.Destroyed) _struckEnd ??= ShortOf(centre);
+    }
+
+    /// <summary>
+    /// 3.12: where the line's head stood when the step that strikes the unit began, at the line's height there: the hit scripts read it as
+    /// <c>MissilePosition</c>. The bursts of four hits stand on it in the 3.11 and 3.12 replays, not on the unit: Khazix_W_detonate 118 of 118 and
+    /// Quinn_aoe_unit_tar 48 of 48 within 10 units of the line and at its height (Quinn's 20 to 100 before the unit, a step being 52),
+    /// corki_MissleBarrage_std_tar 201 of 204, Lucian_R_tar 216 of 220.
+    /// </summary>
+    private Amberline.Scripting.BuildingBlocks.Runtime.BbTable MeetingPoint(Position2 centre)
+    {
+        if (_returning || _tracked is not null) return _host.Point(_position, _height);
+        var along = Math.Clamp((centre.X - _origin.X) * _direction.X + (centre.Z - _origin.Z) * _direction.Z, 0.0, _range);
+        along = Math.Min(along, _stepStart);
+        var share = _range > 1e-9 ? along / _range : 0.0;
+        return _host.Point(_origin + new Position2(_direction.X * along, _direction.Z * along), _height + _flight.EndHeightAugment * share);
     }
 
     private Position2 ShortOf(Position2 centre)

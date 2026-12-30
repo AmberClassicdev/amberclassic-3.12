@@ -43,8 +43,6 @@ internal static partial class BbScriptOverridesLine
             "V1.0.0.144 notes: Cursed Touch debuff duration 4 s -> 3 s."),
         new("BurningAgony", "SrcValueByLevel", "DamageToDeal", [40.0, 55.0, 70.0, 85.0, 100.0], [35.0, 50.0, 65.0, 80.0, 95.0],
             "V1.0.0.139 notes: Burning Agony base damage 40/55/70/85/100 -> 35/50/65/80/95."),
-        new("BurningAgony", "SrcValueByLevel", "DurationMod", [0.85, 0.8, 0.75, 0.7, 0.65], [0.9, 0.85, 0.8, 0.75, 0.7],
-            "V1.0.0.139 notes: Burning Agony crowd control reduction 15/20/25/30/35% -> 10/15/20/25/30% (the script keeps 1 minus the reduction)."),
         new("SadismHeal", "SrcValueByLevel", "Factor", [0.01667, 0.02292, 0.02917], [0.01667, 0.02083, 0.025],
             "V1.0.0.140 notes: Sadism heals 40/50/60% of maximum health, down from 40/55/70%; the script heals that share over 24 half-second ticks (12 s), so 0.4/24, 0.5/24, 0.6/24."),
         new("CaitlynPiltoverPeacemaker", "Src2Value", "percentOfAttack", [0.85], [0.9],

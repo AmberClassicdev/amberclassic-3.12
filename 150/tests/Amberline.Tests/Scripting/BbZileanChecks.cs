@@ -93,6 +93,8 @@ public static class BbZileanChecks
         match.Advance(4.5);
         TestAssert.True(Of(match.Hero, "HeightenedLearning") is not null && Of(match.Ally, "HeightenedLearning") is not null, "Zilean and his ally carry the buff");
         TestAssert.True(Of(match.Foe, "HeightenedLearning") is null && Of(match.FarFoe, "HeightenedLearning") is null, "the enemies do not");
+        match.Runtime.HeroStats.SettleStats(match.Ally); // Their next updates.
+        match.Runtime.HeroStats.SettleStats(match.Hero);
         TestAssert.Near(0.08, match.Ally.LoadoutExperiencePercent, 1e-9, "the ally's experience bonus is 8 percent");
         TestAssert.Near(0.0, match.Foe.LoadoutExperiencePercent, 1e-9, "the enemy's is none");
         double Gain(Entity hero)
@@ -387,7 +389,7 @@ public static class BbZileanChecks
             TestAssert.Equal(passed, Of(ally, "ChronoShift") is null, $"the rune stays until the ally's next pass and goes on it (+{(step + 1) * Step:0.000} s)");
         }
         TestAssert.True(ally.Alive, "alive");
-        TestAssert.Near(1.0, ally.Health, 1e-6, "with one health point");
+        TestAssert.True(ally.Health is >= 1.0 and < 2.0, "with one health point (and his regeneration until the stasis takes it off on his next update)");
         var stasis = Of(ally, "ChronoRevive");
         TestAssert.True(stasis is not null, "in stasis");
         TestAssert.Near(2.9, stasis!.ExpiresAt, 0.1, "for three seconds");
@@ -403,7 +405,7 @@ public static class BbZileanChecks
         TestAssert.True(passed && Of(ally, "ChronoShift") is null, "the rune is spent on the ally's next pass, within a quarter second of the hit");
         // The stasis: invulnerable, and nothing else.
         match.Runtime.Combat.ApplyHit(match.Foe.NetId, ally.NetId, 3000.0, DamageType.True, DamageSourceKind.Spell);
-        TestAssert.Near(1.0, ally.Health, 1e-6, "nothing lands");
+        TestAssert.True(ally.Health is >= 1.0 and < 2.0, "nothing lands");
         match.Advance(3.0);
         TestAssert.True(Of(ally, "ChronoRevive") is null, "the stasis ended");
         var heal = 600.0 + 2.0 * (match.Hero.AbilityPower + 0.1);
@@ -424,7 +426,7 @@ public static class BbZileanChecks
         match.Advance(0.3);
         match.Runtime.Combat.ApplyHit(match.Foe.NetId, hero.NetId, 9000.0, DamageType.Physical, DamageSourceKind.Spell);
         match.Advance(0.1);
-        TestAssert.True(hero.Alive && Math.Abs(hero.Health - 1.0) < 1e-6, "he survives with one health point");
+        TestAssert.True(hero.Alive && hero.Health is >= 1.0 and < 2.0, "he survives with one health point");
         TestAssert.True(match.Cast(0, match.Foe) == false, "and cannot cast in the stasis");
         match.Advance(3.1);
         TestAssert.Near(1.0 + 1100.0 + 2.0 * (hero.AbilityPower + 0.1), hero.Health, 3.0, "rank three heals 1100 + 2 x (ability power + 0.1)");

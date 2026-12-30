@@ -49,7 +49,7 @@ public static partial class BrainBuilds
         ["Gragas"] = ChampionClass.Mage, ["Graves"] = ChampionClass.Marksman, ["Hecarim"] = ChampionClass.Fighter,
         ["Heimerdinger"] = ChampionClass.Mage, ["Irelia"] = ChampionClass.Fighter, ["Janna"] = ChampionClass.Support,
         ["JarvanIV"] = ChampionClass.Fighter, ["Jax"] = ChampionClass.Fighter, ["Jayce"] = ChampionClass.Fighter,
-        ["Jinx"] = ChampionClass.Marksman, ["Karma"] = ChampionClass.Support, ["Karthus"] = ChampionClass.Mage,
+        ["Jinx"] = ChampionClass.Marksman, ["Karma"] = ChampionClass.Support, ["OldKarma"] = ChampionClass.Support, ["Karthus"] = ChampionClass.Mage,
         ["Kassadin"] = ChampionClass.Mage, ["Katarina"] = ChampionClass.Mage, ["Kayle"] = ChampionClass.Mage,
         ["Kennen"] = ChampionClass.Mage, ["Khazix"] = ChampionClass.Fighter, ["KogMaw"] = ChampionClass.Marksman,
         ["Leblanc"] = ChampionClass.Mage, ["LeeSin"] = ChampionClass.Fighter, ["Leona"] = ChampionClass.Tank,

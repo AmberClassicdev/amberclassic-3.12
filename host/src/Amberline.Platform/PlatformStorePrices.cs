@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Amberline.Data;
 
 namespace Amberline.Platform;
 
@@ -81,18 +82,29 @@ public sealed class PlatformStorePrices
     /// <summary>The label of a section's source (<c>sources[].label</c>), the price note of what it prices; null in a list without one.</summary>
     public string? Label(string sourceId) => Sources.FirstOrDefault(source => source.Id == sourceId)?.Label;
 
-    public int? ChampionIp(int championId) => _champions.TryGetValue(championId, out var price) ? price.Ip : _defaults?.ChampionIp;
+    // NOT RETAIL: a price list names the 116 champions of the release. An added one, and her skins, take the prices of the champion she stands
+    // beside (AddedChampions.PricedAs); without a price the store and the home page do not open at all.
+    private (int Ip, int Rp)? Champion(int id) => _champions.TryGetValue(id, out var price) || _champions.TryGetValue(AddedChampions.PricedAs(id), out price)
+        ? price : null;
 
-    public int? ChampionRp(int championId) => _champions.TryGetValue(championId, out var price) ? price.Rp : _defaults?.ChampionRp;
+    private int? Skin(int id) => _skins.TryGetValue(id, out var rp) || _skins.TryGetValue(AddedChampions.PricedAs(id / 1000) * 1000 + id % 1000, out rp) ? rp : null;
+
+    private const string AddedBasis = "Priced by us: not a champion of the release.";
+
+    public int? ChampionIp(int championId) => Champion(championId)?.Ip ?? _defaults?.ChampionIp;
+
+    public int? ChampionRp(int championId) => Champion(championId)?.Rp ?? _defaults?.ChampionRp;
 
     /// <summary>The RP price of a skin, or null when the list neither prices it nor has a default: then the skin is not for sale.</summary>
-    public int? SkinRp(int globalSkinId) => _skins.TryGetValue(globalSkinId, out var rp) ? rp : _defaults?.SkinRp;
+    public int? SkinRp(int globalSkinId) => Skin(globalSkinId) ?? _defaults?.SkinRp;
 
     /// <summary>The <c>Reconstruction:</c> basis of a champion's price, or null when the list prints it.</summary>
-    public string? ChampionBasis(int championId) => _championBasis.GetValueOrDefault(championId);
+    public string? ChampionBasis(int championId) => _championBasis.GetValueOrDefault(championId) ??
+        (AddedChampions.IsAdded(championId) ? AddedBasis : null);
 
     /// <summary>The <c>Reconstruction:</c> basis of a skin's RP price, or null when the list prints it.</summary>
-    public string? SkinBasis(int globalSkinId) => _skinBasis.GetValueOrDefault(globalSkinId);
+    public string? SkinBasis(int globalSkinId) => _skinBasis.GetValueOrDefault(globalSkinId) ??
+        (AddedChampions.IsAdded(globalSkinId / 1000) ? AddedBasis : null);
 
     /// <summary>The release day the list gives a champion or skin product (<c>released</c>), or null.</summary>
     public DateOnly? Released(string productId) => _released.TryGetValue(productId, out var day) ? day : null;

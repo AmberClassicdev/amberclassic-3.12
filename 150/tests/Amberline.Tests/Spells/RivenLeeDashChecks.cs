@@ -46,9 +46,9 @@ public static class RivenLeeDashChecks
         var cleave = Script("RivenTriCleave");
         var moves = Blocks(cleave, "SelfExecute").Where(block => block.Function == "BBMove").ToArray();
         TestAssert.Equal(3, moves.Length, "one BBMove per strike");
-        TestAssert.Equal("825,275,15|825,275,15|900,375,15",
+        TestAssert.Equal("953,275,15|953,275,15|945,375,15",
             string.Join("|", moves.Select(move => $"{move.Number("Speed")},{move.Number("IdealDistance")},{move.Number("MoveBackBy")}")),
-            "the shipped speed, ideal distance and step-back of the three strikes");
+            "the speed of the 3.11 to 3.13 replays, ideal distance and step-back of the three strikes");
         using var match = new Match("Riven");
         var hero = match.Hero;
         var foe = match.Foe;
@@ -61,8 +61,8 @@ public static class RivenLeeDashChecks
         // Far: no unit at the cursor, so the strike asks for 240 along the facing less the 15 it steps back.
         TestAssert.True(match.Cast(0, at: new Position2(7600, 7000)), "the open-floor strike is accepted");
         var (speed, seconds) = WatchDash(match, hero);
-        TestAssert.Near(825.0 * 225.0 / 275.0, speed, 0.5, "225 of the ideal 275: the speed is 825 x 225 / 275");
-        TestAssert.Near(275.0 / 825.0, seconds, 2 * Step, "and the dash lasts its ideal 275 / 825 s");
+        TestAssert.Near(953.0 * 225.0 / 275.0, speed, 0.5, "225 of the ideal 275: the speed is 953 x 225 / 275");
+        TestAssert.Near(275.0 / 953.0, seconds, 2 * Step, "and the dash lasts its ideal 275 / 953 s");
 
         // Near: the lock-on branch at a standing foe asks for the gap less 25 (at least 25), less the 15 it steps back.
         match.Advance(0.6);
@@ -73,18 +73,18 @@ public static class RivenLeeDashChecks
         var requested = Math.Max(gap - 25.0, 25.0) - 15.0;
         TestAssert.True(match.Cast(0, foe, at: foe.Position), "the lock-on strike is accepted");
         (speed, seconds) = WatchDash(match, hero);
-        TestAssert.Near(825.0 * requested / 275.0, speed, 0.5, $"a {requested:0.0}-unit strike at a close foe slows to 825 x {requested:0.0} / 275");
-        TestAssert.Near(275.0 / 825.0, seconds, 2 * Step, "and still lasts 275 / 825 s instead of a blink");
+        TestAssert.Near(953.0 * requested / 275.0, speed, 0.5, $"a {requested:0.0}-unit strike at a close foe slows to 953 x {requested:0.0} / 275");
+        TestAssert.Near(275.0 / 953.0, seconds, 2 * Step, "and still lasts 275 / 953 s instead of a blink");
 
-        // The third strike: 375 at 900 (the higher hop), the same 225 asked.
+        // The third strike: 375 at 945 (the higher hop), the same 225 asked.
         match.Advance(0.6);
         hero.SpellCooldowns[0] = 0;
         hero.Facing = new Position2(1, 0);
         foe.Position = new Position2(9000, 9000);
         TestAssert.True(match.Cast(0, at: new Position2(hero.Position.X + 600, hero.Position.Z)), "the third strike is accepted");
         (speed, seconds) = WatchDash(match, hero);
-        TestAssert.Near(900.0 * 225.0 / 375.0, speed, 0.5, "the third strike: 900 x 225 / 375");
-        TestAssert.Near(375.0 / 900.0, seconds, 2 * Step, "the third strike lasts 375 / 900 s");
+        TestAssert.Near(945.0 * 225.0 / 375.0, speed, 0.5, "the third strike: 945 x 225 / 375");
+        TestAssert.Near(375.0 / 945.0, seconds, 2 * Step, "the third strike lasts 375 / 945 s");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count,
             "no script failed: " + string.Join(" | ", match.Module.ScriptFailures.Select(failure => failure.Message)));
     }
@@ -126,7 +126,7 @@ public static class RivenLeeDashChecks
     /// <summary>
     /// 1.0.0.150 (20 December 2026): a flat dash longer than its ideal distance is sent at speed x (2 - ideal / travel), as Riot's 1.0.0.150/151
     /// servers sent Safeguard, Resonating Strike, Bladesurge, Shadow Dance, Lunar Rush and Zenith Blade (BbNativeHandlers.IdealSpeed); Safeguard's
-    /// ideal is the gap between the bodies and its travel the centre distance, so the speed is (1350 + move speed) x (centre + both radii) / centre.
+    /// ideal is the gap between the bodies and its travel the centre distance, so the speed is (1350 + move speed) x centre / gap.
     /// Before, travel / ideal sent 3 687 for 238 units where Riot sends about 2 600.
     /// </summary>
     [Check("spells-live-safeguard-dash-speed-is-riots-two-minus-ideal-over-travel")]
@@ -147,8 +147,8 @@ public static class RivenLeeDashChecks
             var radii = hero.CombatRadius + ally.CombatRadius;
             TestAssert.True(match.Cast(1, ally), $"Safeguard on the ally {centre} away is accepted");
             var (sent, _) = WatchDash(match, hero);
-            TestAssert.Near(speed * (centre + radii) / centre, sent, 1.0,
-                $"{centre} units: (1350 + {hero.Speed}) x ({centre} + {radii}) / {centre}, not x {centre} / {centre - radii}");
+            TestAssert.Near(speed * centre / (centre - radii), sent, 1.0,
+                $"{centre} units: (1350 + {hero.Speed}) x {centre} / {centre - radii}, the gap between the bodies");
             TestAssert.Equal(0, match.Module.ScriptFailures.Count,
                 "no script failed: " + string.Join(" | ", match.Module.ScriptFailures.Select(failure => failure.Message)));
         }
@@ -161,10 +161,9 @@ public static class RivenLeeDashChecks
         TestAssert.Near(1800.0, Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(1800.0, 900.0, 0.0), 1e-3, "ideal 0");
         // Not shorter than its ideal (Broken Wings, Piercing Strike): a fixed time.
         TestAssert.Near(825.0 * 225.0 / 275.0, Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(825.0, 225.0, 275.0), 1e-3, "225 of 275");
-        // An arc longer than its ideal (Fling, Dragon Strike): a fixed time too.
-        TestAssert.Near(1000.0 * 600.0 / 420.0, Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(1000.0, 600.0, 420.0, 60.0), 1e-3, "Fling");
-        // A flat dash longer than its ideal: speed x (2 - ideal / travel).
-        TestAssert.Near(1725.0 * (2.0 - 108.0 / 238.0), Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(1725.0, 238.0, 108.0), 1e-2, "238 for a 108 gap");
+        // Longer than its ideal (Fling, Dragon Strike, Resonating Strike): the same rule.
+        TestAssert.Near(1000.0 * 600.0 / 420.0, Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(1000.0, 600.0, 420.0), 1e-3, "Fling");
+        TestAssert.Near(1725.0 * 368.0 / 238.0, Amberline.Simulation.Spells.Bb.BbNativeHandlers.IdealSpeed(1725.0, 368.0, 238.0), 1e-2, "368 for a 238 gap");
     }
 
     [Check("spells-live-safeguard-reaches-an-ally-just-past-a-wall")]

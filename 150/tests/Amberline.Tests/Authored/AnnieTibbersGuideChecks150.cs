@@ -35,9 +35,10 @@ public static class AnnieTibbersGuideChecks150
             pet = match.Runtime.World.Entities.Values.FirstOrDefault(unit => unit.Alive && unit.PetState?.Kind == CloneKind.Tibbers && unit.OwnerNetId == match.Hero.NetId);
         }
         TestAssert.True(pet is not null, "Tibbers stands");
-        match.Advance(0.3);
+        // 3.11 to 3.13 replays: half a second before the first order to Tibbers.
+        match.Advance(0.6);
         TestAssert.Equal("InfernalGuardianGuide", match.Module.SpellName(match.Hero, 3), "while Tibbers lives the R slot holds the guide");
-        TestAssert.True(match.Hero.SpellCooldowns[3] == 0.0, "and the guide casts at once");
+        TestAssert.True(match.Hero.SpellCooldowns[3] == 0.0, "and the guide casts half a second after the summon");
 
         var point = pet!.Position + new Position2(0.0, 700.0);
         var before = Distance(pet.Position, point);

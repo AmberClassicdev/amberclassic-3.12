@@ -3,6 +3,15 @@
 OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "Level", RequiredVarTable = "InstanceVars" } },
 }
+-- 3.11 and 3.12 replays: the attack speed is there from the press, not from the hit.
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBGetSpellEffect, Params = { DestVar = "Speed", SpellName = "RengarQ", Effect = 5, LevelVar = "Level", LevelVarTable = "InstanceVars" } },
+  { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 0.01, DestVar = "Speed", MathOp = MO_MULTIPLY } },
+  { Function = BBIf, Params = { Src1Var = "Empowered", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Speed", Src1Value = 0, Src2Value = 2, DestVar = "Speed", MathOp = MO_MULTIPLY } },
+  } },
+  { Function = BBIncStat, Params = { Stat = IncPercentAttackSpeedMod, TargetVar = "Owner", DeltaVar = "Speed", Delta = 0 } },
+}
 BuffOnHitUnitBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "HitResult", Value2 = HIT_Miss, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "HitResult", Value2 = HIT_Dodge, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

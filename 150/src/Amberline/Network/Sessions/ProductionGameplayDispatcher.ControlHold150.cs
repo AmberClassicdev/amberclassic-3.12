@@ -17,10 +17,25 @@ namespace Amberline.Network.Sessions;
 /// 40 to 60 ms after the end.
 /// </para>
 /// <para>
-/// Not shown by the replays, so left as it was: a summoner spell or an item pressed under control, a spell pressed in a stasis, a spell that
-/// only a root blocks (CantCastWhileRooted), a spell on cooldown, sealed or without mana. Left out too: a charged spell (Varus's Piercing
-/// Arrow), whose release may come before the effect ends. Reconstruction: of several clicks the last one counts, and of several
-/// spells each instant one and the last normal one, as behind another spell's windup; the replays do not show the content of a command.
+/// 3.12, Flash (the one summoner spell of the pool, Teleport and Garrison apart, whose CanCastWhileDisabled is 0): Riot's 3.11 to 3.13 replays
+/// (146 files, matches recorded twice counted once) keep it too. After the last control effect that blocks it, 80 Flashes come in the first
+/// server frame (17 to 37 ms) and 26, 34, 22, 23, 15 in the five next ones; Ignite, Exhaust, Barrier, Ghost and Heal, which no such effect
+/// blocks, have no such peak (16, then 12, 16, 14, 12, 11). By effect, first frame against the mean of the five next: stun 33 to 10, silence 8
+/// to 1, root 14 to 5, knock-up 12 to 3, fear 4 to 0.4, taunt 3 to 1 (of 10), charm and suppression 1 each (of 9 and 4), knock-back 4 to 3 (not
+/// shown by itself). A root counts for Flash, which it blocks, and not for a champion spell, which it does not.
+/// </para>
+/// <para>
+/// 3.12, items, same files and count (a root alone blocks none of them): Zhonya's Hourglass (and Wooglet's Witchcap, the same spell) is used 11
+/// times in the first frame and 1, 0, 1, 3, 3 times in the five next ones, Tiamat and Ravenous Hydra 9 times and 1, 3, 3, 0, 0. The other
+/// items are too few or show no clear peak, so they are not kept: Locket of the Iron Solari 4 then 1, 1, 0, 0, 2, Blade of the Ruined King 4
+/// then 2, 2, 3, 1, 2, Health Potion 13 then 7, 6, 12, 5, 6, every other active 6 then 3, 5, 4, 3, 2.
+/// </para>
+/// <para>
+/// Not shown by the replays, so left as it was: another summoner spell or another item pressed under control, Flash pressed in the hero's own dash,
+/// a spell pressed in a stasis, a spell that only a root blocks (CantCastWhileRooted), a spell on cooldown, sealed or without mana. Left out
+/// too: a charged spell (Varus's Piercing Arrow), whose release may come before the effect ends. Reconstruction: of several clicks the last one
+/// counts, and of several spells each instant one and the last normal one, as behind another spell's windup; the replays do not show the
+/// content of a command.
 /// AMBERLINE_HOLD_CONTROL=0 in the server's environment drops these orders again, as before.
 /// </para>
 /// </summary>
@@ -37,7 +52,7 @@ internal sealed partial class ProductionGameplayDispatcher
         public readonly Entity Hero = hero;
         public SessionGameplayContext? Click;
         public readonly List<(int Slot, bool Instant, SessionGameplayContext Press)> Casts = new();
-        public int ClickSteps, CastSteps;
+        public int ClickSteps, CastSteps, FlashSteps;
     }
 
     private readonly Dictionary<uint, ControlHeld> _heldBehindControl = new();
@@ -62,14 +77,50 @@ internal sealed partial class ProductionGameplayDispatcher
         context.Hero.HeldPlayerOrder = true;
     }
 
-    /// <summary>Keeps a champion spell that nothing but the hero's control state refuses. False: the press is not one of those.</summary>
+    /// <summary>
+    /// The key of a press in <see cref="ControlHeld.Casts"/>: the champion slot, a negative number for a summoner slot, <see cref="ItemKeys"/>
+    /// and the item's id for an item, whose slot can hold another one when the effect ends.
+    /// </summary>
+    private static int HeldKey(SpellCastRequest request) => request.IsSummoner ? -1 - request.Slot : request.Slot;
+
+    private const int ItemKeys = 100;
+
+    /// <summary>Keeps an item of <see cref="ItemService.WaitsForControlEnd"/>. False: the press is not one of those.</summary>
+    private bool HoldItemBehindControl(SessionGameplayContext context, SpellCastRequest request)
+    {
+        if (!HoldControl || request.IsSummoner || !_items.WaitsForControlEnd(context.Hero, request.Slot)) return false;
+        var key = ItemKeys + context.Hero.Inventory[request.Slot - SpellSystem.ChampionSlotCount]!.ItemId;
+        var held = HeldBehindControl(context.Hero);
+        held.Casts.RemoveAll(press => press.Slot == key);
+        held.Casts.Add((key, true, context with { Payload = context.Payload.ToArray() }));
+        held.CastSteps = 0;
+        return true;
+    }
+
+    /// <summary>Whether a kept press still means what it meant: an item is still in the slot that was pressed.</summary>
+    private static bool StillThere(Entity hero, int key, SessionGameplayContext press) => key < ItemKeys ||
+        SpellSystem.ParseCastRequest(press.Payload.Span) is { } request &&
+        hero.Inventory[request.Slot - SpellSystem.ChampionSlotCount]?.ItemId == key - ItemKeys;
+
+    /// <summary>A newer use of the item was carried out in the step between the end of the effect and the kept press.</summary>
+    private void DropItemBehindControl(Entity hero, int itemId)
+    {
+        if (!_castingControlHeld && _heldBehindControl.TryGetValue(hero.NetId, out var held))
+            held.Casts.RemoveAll(press => press.Slot == ItemKeys + itemId);
+    }
+
+    /// <summary>Keeps a champion spell or Flash that nothing but the hero's control state refuses. False: the press is not one of those.</summary>
     private bool HoldCastBehindControl(SessionGameplayContext context, SpellCastRequest request, bool normal)
     {
-        if (!HoldControl || request.IsSummoner || !_spells.WaitsForControlEnd(context.Hero, request.Slot, _spells.CurrentTime)) return false;
+        if (!HoldControl || !(request.IsSummoner
+                ? _spells.FlashWaitsForControlEnd(context.Hero, request.Slot)
+                : _spells.WaitsForControlEnd(context.Hero, request.Slot, _spells.CurrentTime))) return false;
+        var key = HeldKey(request);
         var held = HeldBehindControl(context.Hero);
-        held.Casts.RemoveAll(press => press.Slot == request.Slot || normal && !press.Instant);
-        held.Casts.Add((request.Slot, !normal, context with { Payload = context.Payload.ToArray() }));
-        held.CastSteps = 0;
+        held.Casts.RemoveAll(press => press.Slot == key || normal && !press.Instant);
+        held.Casts.Add((key, !normal, context with { Payload = context.Payload.ToArray() }));
+        if (request.IsSummoner) held.FlashSteps = 0;
+        else held.CastSteps = 0;
         return true;
     }
 
@@ -81,10 +132,10 @@ internal sealed partial class ProductionGameplayDispatcher
     }
 
     /// <summary>A newer spell was cast in the step between the end of the effect and the kept press.</summary>
-    private void DropCastsBehindControl(Entity hero, int slot, bool normal)
+    private void DropCastsBehindControl(Entity hero, SpellCastRequest request, bool normal)
     {
         if (!_castingControlHeld && _heldBehindControl.TryGetValue(hero.NetId, out var held))
-            held.Casts.RemoveAll(press => press.Slot == slot || normal && !press.Instant);
+            held.Casts.RemoveAll(press => press.Slot == HeldKey(request) || normal && !press.Instant);
     }
 
     /// <summary>
@@ -104,13 +155,15 @@ internal sealed partial class ProductionGameplayDispatcher
                 continue;
             }
             held.CastSteps = SpellOwnerGate.ControlBlocks(hero) ? 0 : held.CastSteps + 1;
+            held.FlashSteps = _spells.FlashBlockedByControl(hero) ? 0 : held.FlashSteps + 1;
             held.ClickSteps = ControlBlocksClicks(hero) || IsRooted(hero) ? 0 : held.ClickSteps + 1;
-            if (held.Casts.Count > 0 && held.CastSteps > CastStepsAfterControl)
+            var casts = held.Casts.Where(press => (press.Slot < 0 ? held.FlashSteps : held.CastSteps) > CastStepsAfterControl).ToArray();
+            if (casts.Length > 0)
             {
-                var casts = held.Casts.ToArray();
-                held.Casts.Clear();
+                held.Casts.RemoveAll(press => casts.Contains(press));
                 _castingControlHeld = true;
-                try { foreach (var (_, _, press) in casts) Dispatch(press); }
+                try { foreach (var (key, _, press) in casts)
+                        if (StillThere(hero, key, press)) Dispatch(press); }
                 finally { _castingControlHeld = false; }
             }
             if (held.Click is { } click && held.ClickSteps > ClickStepsAfterControl)

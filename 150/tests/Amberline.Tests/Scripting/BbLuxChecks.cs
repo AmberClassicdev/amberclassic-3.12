@@ -159,26 +159,26 @@ public static class BbLuxChecks
         // Batch 340: the cast frame pays, not the press.
         match.Advance(match.CastFrameOf(2));
         TestAssert.Near(70.0, mana - match.Hero.Mana, 1.0, "70 mana at rank one");
-        match.Advance(1.0);
+        match.Advance(1.3);
         // The zone's creation frees the slot for the detonation (the script's BBSetSlotSpellCooldownTimeVer2 with the cooldown of
         // LSCooldown, which is the inibin's Effect3 of 12, is written at the detonation and at the zone's end): no cooldown while it is up.
         TestAssert.Near(0.0, match.Hero.SpellCooldowns[2], 1e-6, "the slot shows no cooldown while the zone is up");
         TestAssert.Near(0.8, match.Foe.Speed / speed, 0.01, "the zone slows the enemy in it by 20 percent at rank one");
     }
 
-    [Check("scripting.bb-lux-lucent-singularity-cooldown-counts-from-the-cast")]
-    public static void LucentSingularityCooldownCountsFromTheCast()
+    [Check("scripting.bb-lux-lucent-singularity-cooldown-counts-from-its-landing")]
+    public static void LucentSingularityCooldownCountsFromItsLanding()
     {
-        // 150 (Lux/Patch_history V1.0.0.135; row LSCooldown 10, patch Patches/LuxLightstrikeKugel.lua): a 10 second cooldown that starts at the
-        // cast, not at the detonation. Detonated three seconds after the press, about seven seconds are left.
+        // 3.11 to 3.13 replays (1 095 detonations; patch Patches/LuxLightstrikeKugel.lua): the 10 seconds count from the landing of the singularity.
         using var match = Arena();
-        var pressAt = match.Now;
         TestAssert.True(match.Cast(2, at: match.Foe.Position), "E casts");
-        match.Advance(3.0);
+        for (var i = 0; i < 60 && match.Module.SpellName(match.Hero, 2) != "LuxLightstrikeToggle"; i++) match.Advance(0.0324);
+        var landedAt = match.Now;
+        match.Advance(2.0);
         TestAssert.True(match.Cast(2, at: match.Foe.Position), "the second press is accepted");
         match.Advance(0.1);
         var left = match.Hero.SpellCooldowns[2];
-        TestAssert.Near(10.0, left + (match.Now - pressAt), 0.5, $"the cooldown is 10 seconds from the cast ({left:0.00} left)");
+        TestAssert.Near(10.0, left + (match.Now - landedAt), 0.08, $"the cooldown is 10 seconds from the landing ({left:0.00} left)");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }
 

@@ -58,6 +58,14 @@ public sealed partial class UtilityBrain
     private static UnitView? NearestFoe(Observation o, Position2 at, double within) =>
         o.Enemies.Where(e => !e.Dead && e.Kind == UnitKind.Hero && Distance(e.Position, at) < within).OrderBy(e => Distance(e.Position, at)).FirstOrDefault();
 
+    /// <summary>Quinn's Heightened Senses shows what is around her for two seconds: pressed when the hero she hunts has just gone out of sight.</summary>
+    private void HuntSenses(Observation o, List<BrainAction> acts)
+    {
+        var senses = o.Self.Spells.FirstOrDefault(s => s.Slot == 1);
+        if (senses is not null && senses.Name.Equals("QuinnW", StringComparison.OrdinalIgnoreCase) && Castable(o, senses) &&
+            Distance(_huntPoint, o.Self.Unit.Position) < 1800.0) PressSelf(o, 1, acts);
+    }
+
     /// <summary>Going there is no gift: out of the enemy's turrets, and its side is not outnumbered by two there.</summary>
     private static bool Welcoming(Observation o, Position2 at) => !UnderEnemyTurret(o, at, 0.0) &&
         o.Enemies.Count(e => !e.Dead && e.Kind == UnitKind.Hero && Distance(e.Position, at) < 800.0) <=
@@ -80,10 +88,18 @@ public sealed partial class UtilityBrain
     internal static double SlingReach(int rank, double held) =>
         300.0 + (750.0 + 100.0 * Math.Clamp(rank, 1, 5)) * Math.Clamp(held / (0.8 + 0.1 * Math.Clamp(rank, 1, 5)), 0.0, 1.0);
 
+    /// <summary>ZacE.lua: the leap goes at most 45 degrees (CastConeAngle) to either side of where he faced when the charge began; he does not turn while he holds it.</summary>
+    internal static bool SlingOpen(Position2 from, Position2 facing, Position2 at)
+    {
+        var (x, z) = (at.X - from.X, at.Z - from.Z);
+        var length = Math.Sqrt((x * x + z * z) * (facing.X * facing.X + facing.Z * facing.Z));
+        return length < 1e-6 || (x * facing.X + z * facing.Z) / length >= Math.Cos(Math.PI / 4.0) - 1e-6;
+    }
+
     /// <summary>
     /// The charge is held until the unit it is meant for is within the dash, then let go at where that unit will be. Vi walks on after it, slowed;
     /// any order ends Zac's charge, so he gets none. A charge begun to get away, or left without a target, goes toward its fountain, Zac's at the
-    /// longest hold. True: the decision is the charge's.
+    /// longest hold; when that lies outside his leap's quarter circle he walks instead, which ends the charge. True: the decision is the charge's.
     /// </summary>
     private bool HoldCharge(Observation o, List<BrainAction> acts)
     {
@@ -100,9 +116,10 @@ public sealed partial class UtilityBrain
         var full = vault ? 1.25 : 0.8 + 0.1 * Math.Clamp(o.Self.Spells[2].Rank, 1, 5);
         // The dash stops on a champion and strikes what is in its way: Vi counts on a little more than its length.
         var near = vault ? reach + 75.0 : reach;
+        bool Open(Position2 at) => vault || SlingOpen(me.Position, me.Facing, at);
         void Go(Position2 at)
         {
-            acts.Add(BrainAction.Release(slot, at));
+            acts.Add(Open(at) ? BrainAction.Release(slot, at) : BrainAction.Move(at));
             _chargeGone = true;
             Task = $"release-{slot}";
         }
@@ -120,15 +137,15 @@ public sealed partial class UtilityBrain
                 at = Predict(prey, vault ? length / 1475.0 : length / (520.0 + 0.58 * length));
             }
             _chargePoint = at;
-            if (Distance(me.Position, at) <= near) Go(at);
+            if (Distance(me.Position, at) <= near && Open(at)) Go(at);
             // It got away: after it only as far as that lands well, else back.
-            else if (held >= full + 1.0) Go(Toward(me.Position, at, reach) is var last && Welcoming(o, last) && Distance(last, at) < 500.0 ? last : WayOut(o, reach) ?? last);
+            else if (held >= full + 1.0) Go(Toward(me.Position, at, reach) is var last && Welcoming(o, last) && Distance(last, at) < 500.0 ? last : WayOut(o, reach, open: Open) ?? last);
             else if (vault) Move(o, at, acts);
             return true;
         }
         if (held >= full)
         {
-            Go(WayOut(o, reach) ?? Toward(me.Position, o.OwnFountain, reach));
+            Go(WayOut(o, reach, open: Open) ?? Toward(me.Position, o.OwnFountain, reach));
             return true;
         }
         if (vault) Move(o, Toward(me.Position, o.OwnFountain, 600.0), acts);
@@ -422,9 +439,9 @@ public sealed partial class UtilityBrain
                 return blessed is not null && Press(o, slot, blessed.Position, blessed.Id, acts);
             }
 
-            // Heightened Senses shows what is around her for two seconds: pressed when the hero she hunts has just gone out of sight.
+            // Heightened Senses: only during a hunt, which passes over the spells (HuntSenses).
             case "quinnw":
-                return monster is null && !escaping && Castable(o, s) && o.Time < _huntUntil && Distance(_huntPoint, me.Position) < 1800.0 && PressSelf(o, slot, acts);
+                return false;
             // Tag Team: Valor's speed closes on a hurt hero or takes her away.
             case "quinnr":
                 if (!Castable(o, s) || monster is not null) return false;

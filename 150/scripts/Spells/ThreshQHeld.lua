@@ -4,8 +4,14 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBSetSpell, Params = { SlotNumber = 0, SlotType = SpellSlots, SlotBook = SPELLBOOK_CHAMPION, SpellName = "ThreshQLeap",
       TargetVar = "Owner" } },
+  -- 3.11 to 3.13 replays: 0.50 on a champion (149 of 149), 0 on any other unit (25 of 25).
+  { Function = BBSetVarInTable, Params = { DestVar = "Wait", SrcValue = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "ThreshQPrey", SrcVarTable = "CharVars" } },
+  { Function = BBIf, Params = { Src1Var = "Prey", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Wait", SrcValue = 0.5 } },
+  } },
   { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
-      SlotNumber = 0, Src = 0.5, BroadcastEvent = false } },
+      SlotNumber = 0, Src = 0, SrcVar = "Wait", BroadcastEvent = false } },
 }
 BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },

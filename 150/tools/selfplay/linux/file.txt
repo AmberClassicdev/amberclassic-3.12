@@ -1,0 +1,4 @@
+# nom | commande. Jouées dans l'ordre ; une ligne finie n'est pas rejouée.
+faille-gen7-contre-en-ligne | simulate --mode rift --a gen7 --b avant-rift --pairs 64 --series 1240 --bot-tuning {dossier}/reglages/versions.json --keep {dossier}/parties
+aram-version2-contre-en-ligne | simulate --mode aram --a aram2 --b avant-aram --pairs 64 --series 1241 --bot-tuning {dossier}/reglages/versions.json --keep {dossier}/parties
+dominion-version1-contre-en-ligne | simulate --mode dominion --a dominion1 --b avant-dominion --pairs 64 --series 1242 --bot-tuning {dossier}/reglages/versions.json --keep {dossier}/parties

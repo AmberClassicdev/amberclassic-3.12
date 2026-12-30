@@ -99,7 +99,8 @@ public static class BbLeonaChecks
     }
 
     // BuffOnPreAttack: BBSkipNextAutoAttack and the extra-slot cast of LeonaShieldOfDaybreakAttack, which deals the total attack damage as
-    // physical, BonusDamage 40 (rank one) + 0.3 AP as magic, marks the target with LeonaSunlight (3.5 s) and stuns it for 1.25 s (3.12 spell data, Effect1; 132: 1 s; not a turret).
+    // physical, BonusDamage 40 (rank one) + 0.3 AP as magic, marks the target with LeonaSunlight (3.5 s) and stuns it for 1 s (the script; 187 of 187 on heroes without
+    // tenacity in the recorded 3.11 to 3.13 matches. The tooltip says 1.25, an error V6.13 and V6.14 name; not a turret).
     // The buff goes, the slot unseals, and OnBuffDeactivate writes SpellCooldown times 1 + the cooldown mod. Batch 335 (owner, 26 October
     // 2026, "Wiki value per spell"): the script's table says 12 at rank one, the inibin and the wiki (V1.0.0.123) 11; BbScriptOverrides
     // loads 11/10/9/8/7 into the script's table, so 11 reaches the slot.
@@ -117,8 +118,8 @@ public static class BbLeonaChecks
         TestAssert.True(AdvanceUntil(match, () => Has(match.Foe, "Stun"), 1.0), "the strike stuns the foe; foe buffs: " + Names(match.Foe));
         TestAssert.Equal(1, HitsOf(match, "Foe", 40.0), "BonusDamage 40 magic at rank one (no ability power); hits " + Hits(match, "Foe"));
         TestAssert.True(Has(match.Foe, "LeonaSunlight"), "the strike marks the foe with Sunlight");
-        match.Advance(1.15);
-        TestAssert.True(Has(match.Foe, "Stun"), "the stun holds for its 1.25 seconds");
+        match.Advance(0.9);
+        TestAssert.True(Has(match.Foe, "Stun"), "the stun holds for its second");
         match.Advance(0.2 + HolderPass150.Lag); // 1.0.0.150: it ends on the foe's pass
         TestAssert.False(Has(match.Foe, "Stun"), "and ends after it");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
@@ -224,8 +225,7 @@ public static class BbLeonaChecks
         TestAssert.False(Has(match.FarFoe, "Stun"), "the edge foe is not; buffs: " + Names(match.FarFoe));
         TestAssert.True(Has(match.FarFoe, "LeonaSolarFlareSlow") && Has(match.Foe, "LeonaSolarFlareSlow"), "both are slowed");
         TestAssert.True(Has(match.FarFoe, "LeonaSunlight") && Has(match.Foe, "LeonaSunlight"), "both are marked");
-        match.Runtime.HeroStats.Refresh(match.FarFoe, push: false);
-        match.Runtime.HeroStats.Refresh(match.FarFoe, push: false);
+        match.Runtime.HeroStats.SettleStats(match.FarFoe); // His next update.
         TestAssert.True(match.FarFoe.Speed < edgeSpeed * 0.5, $"the slow cuts the edge foe's speed ({edgeSpeed:0.#} -> {match.FarFoe.Speed:0.#})");
         match.Advance(1.8); // 1.5 s and the holder's next pass (0.267 s): a buff ends on a pass
         TestAssert.False(Has(match.Foe, "Stun"), "the stun ends after 1.5 s");

@@ -255,6 +255,36 @@ public static class BbVeigarChecks
         TestAssert.True(Buff(edge, "Stun") is null, "the stun is over by 2.2 seconds");
     }
 
+    /// <summary>
+    /// The effect a script puts at the cast point stands on the ground, in the river too (-65): the 3.12 client sends the point without a height. Riot's
+    /// 3.11 and 3.12 replays: 64 Event Horizons of 64 on the ground. Aqua Prison's splash is 100 above it, its warning on it.
+    /// </summary>
+    [Check("scripting.fixes-312-an-effect-at-the-cast-point-stands-on-the-ground")]
+    public static void EffectAtTheCastPointStandsOnTheGround()
+    {
+        foreach (var (champion, slot, effect, raise) in new[]
+                 {
+                     ("Veigar", 2, "permission_desecrate_green_cas", 0.0), ("Nami", 0, "Nami_Q_ground_green", 0.0), ("Nami", 0, "Nami_Q_tar_ground", 100.0),
+                 })
+        foreach (var point in new[] { new Position2(8077, 6431), new Position2(7130, 7260) })
+        {
+            using var match = new Match(champion, foeChampion: "Annie");
+            match.Learn(1);
+            match.Hero.Position = new Position2(point.X - 300, point.Z);
+            match.Foe.Position = new Position2(12000, 11000);
+            match.Advance(0.3);
+            match.Refill();
+            var wire = Observe(match, Team.Order, match.Hero);
+            var ground = match.Runtime.Spells.Movement.Navigation.HeightAt(point);
+            TestAssert.True(match.Cast(slot, at: point), $"{champion} casts at the point");
+            match.Advance(2.0);
+            var create = wire.Packets.Select(item => item.Packet).FirstOrDefault(packet => packet.Plaintext.Length > 0 && EffectNamed(packet, effect));
+            if (create is null) throw new InvalidOperationException($"{effect} is not created");
+            // The source position of the 0x8C create: x i16 @33, height f32 @35, z i16 @39.
+            TestAssert.Near(ground + raise, BinaryPrimitives.ReadSingleLittleEndian(create.Plaintext.Span[35..]), 0.5, $"the height of {effect}");
+        }
+    }
+
     /// <summary>Event Horizon keeps stunning after Veigar dies (1.0.0.136, "Fixed a bug where Event Horizon stopped stunning units if Veigar died").</summary>
     [Check("authored150.veigar-event-horizon-stuns-after-veigar-dies")]
     public static void EventHorizonStunsAfterVeigarDies()

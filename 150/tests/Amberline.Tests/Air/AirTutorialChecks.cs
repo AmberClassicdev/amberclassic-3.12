@@ -275,6 +275,20 @@ public static class AirTutorialChecks
             }
     }
 
+    /// <summary>NOT RETAIL (see <see cref="PlatformGames.TutorialJoinLimit"/>): a player who takes the start again from AIR's reconnect has the whole limit to join.</summary>
+    [Check("server.air312-reconnect-gives-the-join-limit-again")]
+    public static void ReconnectGivesTheJoinLimitAgain()
+    {
+        var limit = PlatformGames.TutorialJoinLimit;
+        var again = TimeSpan.FromSeconds(178);
+        var solo = LeaverGame(GameMaps.Normal);
+        solo.StartTaken = LeaverLaunch + again;
+        var waiting = LeaverRemote("Waiting for players", connected: false);
+        TestAssert.False(Left(solo, waiting, limit), "joining at the first launch's limit: stays");
+        TestAssert.False(Left(solo, waiting, again + limit - TimeSpan.FromSeconds(1)), "still within the limit");
+        TestAssert.True(Left(solo, waiting, again + limit), "never connected: ends");
+    }
+
     /// <summary>
     /// 1.0.0.150 line, NOT RETAIL (see PlatformGames.ReleaseUnjoinedSoloGame): a player asking from AIR's home for a new game while the
     /// platform still holds them in a launched one-human game they never connected to is released from it at once, instead of PG-0012

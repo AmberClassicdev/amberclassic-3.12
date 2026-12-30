@@ -155,6 +155,8 @@ public static class Program
                 "masteries would do nothing in your games. Check your internet connection, or install from the client zip. " + ServerScripts.Describe(settings.DataRoot));
         Console.WriteLine(ServerScripts.Describe(settings.DataRoot));
         var airRoot = Path.GetFullPath(settings.AirRoot ?? Path.Combine(AppContext.BaseDirectory, "..", "air"));
+        // NOT RETAIL: the added champion's files, before the champion list is read. A failure leaves the 116 of 3.12.
+        await AddedChampionDownload.EnsureAsync(string.IsNullOrWhiteSpace(settings.DataRoot) ? GameDataPaths.ResolveRoot() : Path.GetFullPath(settings.DataRoot), airRoot, Console.WriteLine);
         // ChampionCatalog reads its rows from this AIR client (AirChampionData.ResolveSwf).
         Environment.SetEnvironmentVariable("AIR_CLIENT_ROOT", airRoot);
         if (AirGameDtos.ReloadChampionsIfTheAirFolderChanged())
@@ -163,7 +165,8 @@ public static class Program
         // and the store would never list them. Say so at start, naming the folder.
         try
         {
-            var missing = Amberline.Data.ChampionCatalog.PlayableNames.Except(Amberline.Data.ChampionCatalog.Playable.Select(c => c.Name)).ToArray();
+            var missing = Amberline.Data.ChampionCatalog.PlayableNames.Except(Amberline.Data.ChampionCatalog.Playable.Select(c => c.Name))
+                .Where(name => !Amberline.Data.AddedChampions.IsAdded(name)).ToArray();
             if (missing.Length > 0)
                 Console.WriteLine($"WARNING: the AIR folder {airRoot} is not the AIR 3.12 client: its AirGeneratedContent.swf lacks " +
                     $"{missing.Length} champions ({string.Join(", ", missing)}). Point the platform at the 3.12 AIR folder.");
@@ -192,6 +195,8 @@ public static class Program
         {
             // 1.0.0.150 line: AIR 1.70's accept window of a popped queue game.
             PopAcceptTime = AirLine.PopAcceptTime,
+            // NOT RETAIL: the added champion plays only where every player has her files.
+            HasAddedChampions = sessions.HasAddedChampions,
         };
         // NOT RETAIL (batch 853): a game's stream goes only to its own spectators: a friend's account through the tunnel, or one signed in on this PC.
         spectators.MayWatch = (gameId, account) => games.MaySpectate(gameId, account, sessions.IsLocalAccount);
@@ -239,6 +244,9 @@ public static class Program
                 sessions.ObserveOrigin(connection, !tunnelPeers.IsDirectLocal(settings.RtmpPort, peer));
                 // NOT RETAIL: the game address the friend's player tool reported on this tunnel, for that player's game start.
                 sessions.ObserveGameAddress(connection, tunnelPeers.GameAddress(settings.RtmpPort, peer));
+                // NOT RETAIL: the added champion's files. An AIR client on this PC runs on the host's own game folder (HostPlay, LinuxPlay).
+                sessions.ObserveAddedChampions(connection, tunnelPeers.IsDirectLocal(settings.RtmpPort, peer) ||
+                    tunnelPeers.AddedChampions(settings.RtmpPort, peer) == Folders.AddedChampionPack.Version);
             });
         services.CloseConnection = rtmp.Close;
         games.Push = (account, body) => rtmp.Push(account, body);

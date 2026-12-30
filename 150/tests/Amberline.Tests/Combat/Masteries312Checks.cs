@@ -322,7 +322,7 @@ public static partial class ChampionLiveRegressionChecks
             else Want("642 Tenacious on a 2.5 s stun", stun.ExpiresAt, 2.125);
             var speed = hero.Speed;
             hero.Buffs.Add(new BuffState("exhaust-slow", new BuffPayload { MoveSpeedMult = -0.3 }, expiresAt: 100.0));
-            match.Runtime.HeroStats.Refresh(hero);
+            match.Runtime.HeroStats.SettleStats(hero);
             Want("632 Relentless on a 30 % slow", hero.Speed / speed, 0.745);
         }
         {
@@ -353,6 +353,33 @@ public static partial class ChampionLiveRegressionChecks
             Want($"541 Lethality on {champion}", Crit(2) - Crit(0), want);
         }
         TestAssert.True(failures.Count == 0, "state talents: " + string.Join("; ", failures));
+    }
+
+    /// <summary>
+    /// Havoc is in the hits of Crescent Slash and Cull the Meek, though their scripts pass IgnoreDamageIncreaseMods (replays of 3.11 to 3.13).
+    /// </summary>
+    [Check("masteries-312-havoc-reaches-the-spells-that-ignore-increases")]
+    public static void HavocIgnored312()
+    {
+        double Hit(string champion, int slot, int havoc)
+        {
+            using var match = new Match(champion, Team.Order, enemyChampion: "Garen", masteries: Masteries312(new Dictionary<int, int>
+                { [513] = 4, [523] = 4, [531] = havoc, [533] = 1 }.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key, pair => pair.Value)));
+            var hero = match.Hero(0); var enemy = match.Hero(1);
+            hero.Position = MasteryMid; enemy.Position = MasteryMid + new Position2(200, 0);
+            AdvanceSteps(match, 1.0);
+            enemy.Health = enemy.MaxHealth;
+            var before = enemy.Health;
+            TestAssert.True(match.TryCastGround(0, slot, enemy.Position), $"{champion}: the spell");
+            for (var step = 0; step < 30 && enemy.Health >= before; step++) match.Runtime.Tick(1.0 / 30.0);
+            TestAssert.True(enemy.Health < before, $"{champion}, slot {slot}: the hit");
+            return before - enemy.Health;
+        }
+        foreach (var (champion, slot, want) in new[] { ("Akali", 2, 1.02), ("Renekton", 0, 1.02) })
+        {
+            var (with, without) = (Hit(champion, slot, 3), Hit(champion, slot, 0));
+            TestAssert.Near(want, with / without, 1e-3, $"{champion}, slot {slot}: {with:F2} with Havoc, {without:F2} without");
+        }
     }
 
     /// <summary>

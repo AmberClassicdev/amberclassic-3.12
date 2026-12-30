@@ -280,7 +280,7 @@ public static class BlueBuffLiveChecks
         runtime.Tick(0.01);
         TestAssert.True(hero.Alive, "the hero respawns");
         runtime.Tick(0.25);
-        runtime.HeroStats.Refresh(hero);
+        runtime.HeroStats.SettleStats(hero); // The update after the poll.
         TestAssert.True(hero.Buffs.Count(buff => buff.Name == "ZhonyasRing") == 1,
             "one ZhonyasRing on the living hero's first poll after the respawn");
         TestAssert.Near(before, hero.AbilityPower, 1e-9, "the AP on the first poll after the respawn");

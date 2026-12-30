@@ -39,7 +39,7 @@ public static class SpectatorGridChecks
             var meta = await JsonAsync(port, Meta(42));
             TestAssert.Equal(42, meta.GetProperty("gameKey").GetProperty("gameId").GetInt32(), "gameKey.gameId");
             TestAssert.False(meta.GetProperty("gameEnded").GetBoolean(), "gameEnded");
-            TestAssert.True(meta.GetProperty("chunkTimeInterval").GetInt64() is > 2 * 3600 * 1000 and < int.MaxValue / 180, "the client never gives up downloading, and 90 minutes of chunks fit its arithmetic");
+            TestAssert.Equal((30_000, 60_000), (meta.GetProperty("chunkTimeInterval").GetInt32(), meta.GetProperty("keyFrameTimeInterval").GetInt32()), "Riot's intervals");
             var recording = new SpectatorRecording(folder, SpectatorChunk.NewChunkKey(), clock);
             recording.AppendStartup([Packet()]);
             var (head, body) = await GetAsync(port, Chunk(42, 1));
@@ -47,7 +47,7 @@ public static class SpectatorGridChecks
             TestAssert.True(head.Contains("\r\nContent-Type: application/octet-stream", StringComparison.Ordinal), head);
             TestAssert.Equal(Convert.ToHexString(File.ReadAllBytes(SpectatorRecording.ChunkPath(folder, 1))), Convert.ToHexString(body), "the chunk file as is");
 
-            // Five chunks of the match closed (4 s, then 30 s each: 0:04, 0:34, 1:04, 1:34, 2:04), ids 2 to 6.
+            // The spawn's chunk (2), then the match, half a minute each: ids 3 to 7. The keyframes stand at 0:00, 1:00 and 2:00.
             var played = 0;
             // 3.12 line: written at its time in the match, read once the retail delay (SpectatorGrid.Delay, none on 132 and 150) has passed.
             void Close(int seconds)
@@ -56,59 +56,51 @@ public static class SpectatorGridChecks
                 recording.AppendGame([Packet()], TimeSpan.FromSeconds(seconds));
                 clock.Now += SpectatorGrid.Delay;
             }
-            foreach (var seconds in new[] { 4, 30, 30, 30, 30 }) Close(seconds);
-            async Task<(int Chunk, long Since, int End)> Last(long number)
+            async Task<(int Chunk, long Since, int Next, int Keyframe, int After, int End)> Last()
             {
-                var info = await JsonAsync(port, $"/observer-mode/rest/consumer/getLastChunkInfo/NA1/42/{number}/token");
-                return (info.GetProperty("chunkId").GetInt32(), info.GetProperty("availableSince").GetInt64(), info.GetProperty("endGameChunkId").GetInt32());
+                var info = await JsonAsync(port, "/observer-mode/rest/consumer/getLastChunkInfo/NA1/42/0/token");
+                TestAssert.Equal((1, 3), (info.GetProperty("endStartupChunkId").GetInt32(), info.GetProperty("startGameChunkId").GetInt32()), "the spawn's chunk is in neither");
+                return (info.GetProperty("chunkId").GetInt32(), info.GetProperty("availableSince").GetInt64(), info.GetProperty("nextAvailableChunk").GetInt32(),
+                    info.GetProperty("keyFrameId").GetInt32(), info.GetProperty("nextChunkId").GetInt32(), info.GetProperty("endGameChunkId").GetInt32());
             }
-            // While the client loads it is offered the chunk before the newest (it ends at 1:34) and no later one.
-            meta = await JsonAsync(port, Meta(42));
-            var lag = meta.GetProperty("clientAddedLag").GetInt64();
-            TestAssert.Equal((5, 30_000L, 0), await Last(lag), "the chunk before the newest");
-            // Live as the client reckons it: that chunk's start + availableSince - the lag, and up to 1.1 s that pass between two questions.
-            TestAssert.True(94_000 - lag is > 85_000 and < 91_000, $"the client joins shortly before 1:34 ({94_000 - lag} ms)");
+            static byte[] Frame(int id) => [(byte)id, 2, 3];
+            for (var id = 1; id <= 3; id++) File.WriteAllBytes(SpectatorRecorder.KeyframePath(folder, id), Frame(id));
+            Close(0);
+            TestAssert.Equal((2, 0L, 30_000, 0, 0, 0), await Last(), "nothing of the match yet: the client waits");
             Close(30);
-            TestAssert.Equal((5, 30_000L, 0), await Last(lag), "no more while it loads, whatever closes");
-            // It says 0 from the moment it winds the match forward: the rest comes a moment later, or it would wind on.
-            TestAssert.Equal(5, (await Last(0)).Chunk, "it winds");
-            clock.Now += TimeSpan.FromSeconds(2.5);
-            TestAssert.Equal(5, (await Last(0)).Chunk, "still winding");
-            clock.Now += TimeSpan.FromSeconds(1);
-            TestAssert.Equal((7, 30_000L, 0), await Last(0), "then all there is");
-            TestAssert.Equal(5, (await JsonAsync(port, Meta(42))).GetProperty("lastChunkId").GetInt32() - 1, "a client that starts now joins later");
-
-            // The match's start as the one keyframe, once the recorder wrote it: without one the client crashes when its viewer goes back in time.
-            TestAssert.Equal(0, meta.GetProperty("lastKeyFrameId").GetInt32(), "a stream without a keyframe names none");
-            byte[] start = [1, 2, 3];
-            File.WriteAllBytes(SpectatorRecorder.KeyframePath(folder), start);
+            // Live as the client reckons it is the chunk's start + availableSince - clientAddedLag (30 s): ten seconds before the newest chunk
+            // when it is offered, so there is time to fetch it, and on from there.
+            TestAssert.Equal(30_000, (await JsonAsync(port, Meta(42))).GetProperty("clientAddedLag").GetInt32(), "the lag");
+            TestAssert.Equal((3, 20_000L, 30_000, 1, 3, 0), await Last(), "the first half minute, with the first keyframe");
+            clock.Now += TimeSpan.FromSeconds(25);
+            TestAssert.Equal((3, 45_000L, 5_000, 1, 3, 0), await Last(), "the next one in five seconds");
+            Close(30);
+            TestAssert.Equal((4, 20_000L, 30_000, 1, 3, 0), await Last(), "the second half minute");
+            Close(30);
+            TestAssert.Equal((5, 20_000L, 30_000, 1, 3, 0), await Last(), "live is not at 1:00 yet: a client that comes now joins from the keyframe before");
+            TestAssert.True((await GetAsync(port, KeyFrame(42, 2))).Head.StartsWith("HTTP/1.0 404 ", StringComparison.Ordinal), "nor is the next one served");
+            clock.Now += TimeSpan.FromSeconds(10);
+            TestAssert.Equal((5, 30_000L, 20_000, 2, 5, 0), await Last(), "live is at 1:00: the second keyframe and the chunk that starts there");
+            clock.Now += TimeSpan.FromSeconds(60);
+            TestAssert.Equal(1_000, (await Last()).Next, "a chunk that is late is asked for every second");
+            Close(30);
+            Close(30);
+            clock.Now += TimeSpan.FromSeconds(10);
+            TestAssert.Equal((7, 30_000L, 20_000, 3, 7, 0), await Last(), "the third at 2:00");
             meta = await JsonAsync(port, Meta(42));
-            var chunkInfo = await JsonAsync(port, "/observer-mode/rest/consumer/getLastChunkInfo/NA1/42/0/token");
-            TestAssert.Equal((1, 1, 2), (meta.GetProperty("lastKeyFrameId").GetInt32(), chunkInfo.GetProperty("keyFrameId").GetInt32(),
-                chunkInfo.GetProperty("nextChunkId").GetInt32()), "keyframe 1, and the match's first chunk after it");
-            TestAssert.Equal(Convert.ToHexString(start), Convert.ToHexString((await GetAsync(port, "/observer-mode/rest/consumer/getKeyFrame/NA1/42/1/token")).Body), "the keyframe as is");
+            TestAssert.Equal((7, 3), (meta.GetProperty("lastChunkId").GetInt32(), meta.GetProperty("lastKeyFrameId").GetInt32()), "the metadata say the same");
+            foreach (var id in new[] { 1, 2, 3 })
+                TestAssert.Equal(Convert.ToHexString(Frame(id)), Convert.ToHexString((await GetAsync(port, KeyFrame(42, id))).Body), $"keyframe {id} as is");
 
             // The end: the last chunk ends the game once it is offered.
             Close(10);
             clock.Now -= SpectatorGrid.Delay;
             recording.End();
-            clock.Now += SpectatorGrid.Delay;
-            lag = (await JsonAsync(port, Meta(42))).GetProperty("clientAddedLag").GetInt64();
-            TestAssert.Equal((7, 30_000L, 0), await Last(lag), "not told before it is offered");
-            await Last(0);
-            clock.Now += TimeSpan.FromSeconds(10);
-            TestAssert.Equal((8, meta.GetProperty("chunkTimeInterval").GetInt64(), 8), await Last(0), "the end");
-            clock.Now = Start.AddSeconds(played);
-            // One of the first spectators: the first game chunk is short, and the match starts at 0:00.
-            var second42 = Path.Combine(root, "second");
-            TestAssert.True(grid.Add(44, second42));
-            var early = new SpectatorRecording(second42, SpectatorChunk.NewChunkKey(), clock);
-            early.AppendStartup([Packet()]);
-            early.AppendGame([Packet()], TimeSpan.FromSeconds(4));
-            early.AppendGame([Packet()], TimeSpan.FromSeconds(30));
-            clock.Now += SpectatorGrid.Delay;
-            meta = await JsonAsync(port, Meta(44));
-            TestAssert.Equal((2, 5500L), (meta.GetProperty("lastChunkId").GetInt32(), meta.GetProperty("clientAddedLag").GetInt64()), "live is 1.5 s before 0:00");
+            clock.Now += SpectatorGrid.Delay - TimeSpan.FromSeconds(1);
+            TestAssert.Equal((7, 0), ((await Last()).Chunk, (await Last()).End), "not told before it is offered");
+            clock.Now += TimeSpan.FromSeconds(1);
+            TestAssert.Equal((8, 20_000L, 0, 3, 7, 8), await Last(), "the end");
+            TestAssert.True((await JsonAsync(port, Meta(42))).GetProperty("gameEnded").GetBoolean(), "and the metadata say so");
 
             // The client's own first question, and its metadata question with the number it adds.
             var (versionHead, version) = await GetAsync(port, "/observer-mode/rest/consumer/version");
@@ -116,7 +108,7 @@ public static class SpectatorGridChecks
             TestAssert.Equal("1.80.35", Encoding.ASCII.GetString(version));
 
             // Anything else is 404 (400 for what is not a GET); the platform id, <n> and token segments are not read.
-            foreach (var path in new[] { Meta(43), Chunk(42, 0), Chunk(42, 9), "/observer-mode/rest/consumer/getKeyFrame/NA1/42/2/token",
+            foreach (var path in new[] { Meta(43), Chunk(42, 0), Chunk(42, 9), KeyFrame(42, 0), KeyFrame(42, 4),
                          "/observer-mode/rest/consumer/getGameMetaData/NA1/42", "/observer-mode/rest/consumer/getGameDataChunk/NA1/42/x/token",
                          "/observer-mode/rest/consumer/getGameMetaData/NA1/-42/token", "/observer-mode/rest/consumer/nothing/NA1/42/1/token", "/" })
                 TestAssert.True((await GetAsync(port, path)).Head.StartsWith("HTTP/1.0 404 Not Found\r\n", StringComparison.Ordinal), path);
@@ -175,6 +167,8 @@ public static class SpectatorGridChecks
     public static string ChunkInfo(long gameId) => $"/observer-mode/rest/consumer/getLastChunkInfo/NA1/{gameId}/30000/token";
 
     public static string Chunk(long gameId, int id) => $"/observer-mode/rest/consumer/getGameDataChunk/NA1/{gameId}/{id}/token";
+
+    private static string KeyFrame(long gameId, int id) => $"/observer-mode/rest/consumer/getKeyFrame/NA1/{gameId}/{id}/token";
 
     public static SpectatorPacket Packet() => new(0, 1, [0x57, 0, 0, 0, 0, 1, 2]);
 

@@ -254,7 +254,7 @@ public static class BbRenektonChecks
         var scaleBefore = ModelScale.Of(match.Hero);
         SetFury(match, 0.0);
         TestAssert.True(match.Cast(3, match.Hero), "Dominus casts");
-        match.Advance(0.5);
+        match.Advance(0.6);
         TestAssert.Near(300.0, match.Hero.MaxHealth - maxBefore, 0.5, "Dominus adds 300 health at rank one");
         TestAssert.Near(1.2, ModelScale.Of(match.Hero), 0.001, "the model grows by 0.2 (the scale is 1.2)");
         TestAssert.Near(1.0, scaleBefore, 0.001, "the scale was 1 before");

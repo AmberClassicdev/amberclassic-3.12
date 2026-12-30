@@ -423,7 +423,8 @@ public static partial class ChampionLiveRegressionChecks
         var hero = match.Hero(0);
         var enemy = match.Hero(1);
         hero.Level = 7;
-        hero.AbilityPower = 100;
+        match.Runtime.SpellBuffs.Add(hero, "TestAbilityPower", BuffType.Internal, 100.0, hero.NetId, new BuffPayload { AbilityPower = 100 });
+        match.Runtime.HeroStats.SettleStats(hero);
         var buff = hero.Buffs.Single(item => item.Name == "OrianaSpellSword");
         match.Runtime.Tick(0.1);
         // BuffOnUpdateActions executes at once and every ten seconds: the table is indexed by the hero's level, the damage adds 0.15 AP
@@ -460,12 +461,13 @@ public static partial class ChampionLiveRegressionChecks
         var baseSpeed = enemy.Speed;
         match.CastGround(0, ball.Position, slot: 1);
         match.Runtime.Tick(.5);
+        match.Runtime.HeroStats.SettleStats(enemy); // The next update.
         TestAssert.True(enemy.Health < health, "the wave's own damage lands in 225 around the ball");
         TestAssert.True(enemy.Buffs.Any(buff => buff.Name == "OrianaSlow") && ally.Buffs.Any(buff => buff.Name == "OrianaHaste"),
             "OrianaDissonanceWave slows the enemies and hastes the allies standing in it");
         var slowed = enemy.Speed;
         TestAssert.True(slowed < baseSpeed, "the slow takes speed");
-        match.Runtime.Tick(1.0);
+        for (var step = 0; step < 30; step++) match.Runtime.Tick(1.0 / 30.0);
         // While the foe stands in the field the wave replaces OrianaSlow every 0.25 s (BUFF_REPLACE_EXISTING restarts TicksLeft at 8), so the
         // slow holds its full strength; once the foe is out, the buff's own BuffOnUpdateStats counts TicksLeft down and the speed returns.
         TestAssert.True(enemy.Speed <= slowed + 1e-6, $"inside the field the wave's refresh keeps the slow at full strength ({slowed} then {enemy.Speed})");

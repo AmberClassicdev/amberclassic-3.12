@@ -51,6 +51,7 @@ public static partial class ChampionLiveRegressionChecks
             var slow = runtime.SpellBuffs.Add(actor, "FearSpeedExternalSlow",
                 BuffType.Slow, .2, shaco.NetId,
                 new BuffPayload { MoveSpeedMult = -.25 });
+            if (!npc) runtime.HeroStats.SettleStats(actor); // A hero's next update.
             TestAssert.True(slow is not null && actor.Speed < fearSpeed &&
                             ReferenceEquals(move, actor.ForcedMove),
                 $"{team}/{npc}: a separate speed modifier keeps the same Fear route");
@@ -68,6 +69,7 @@ public static partial class ChampionLiveRegressionChecks
                 $"{team}/{npc}: attached Fear state follows the same speed");
 
             runtime.Buffs.TickBuffs(actor, .21);
+            if (!npc) runtime.HeroStats.SettleStats(actor);
             TestAssert.False(actor.Buffs.Contains(slow!),
                 $"{team}/{npc}: the external slow expires before Fear");
             TestAssert.True(actor.Buffs.Any(buff => buff.Name == "Fear") &&

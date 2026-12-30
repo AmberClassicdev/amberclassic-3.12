@@ -44,7 +44,7 @@ public static class XinZhaoChecks150
         var armor = match.Foe.Armor;
         Attack(match, match.Foe);
         TestAssert.True(Buff(match.Foe, "XenZhaoIntimidate") is not null, "the attacked foe is challenged");
-        match.Advance(0.1);
+        match.Advance(0.3);
         TestAssert.Near(armor * 0.85, match.Foe.Armor, 0.5, $"its armor is cut by 15% ({armor} -> {match.Foe.Armor})");
         var minion = LaneMinion(match, new Position2(7000, 7120));
         Attack(match, minion);
@@ -171,7 +171,7 @@ public static class XinZhaoChecks150
         TestAssert.True(match.Foe.Health < foeHealth && minion.Health < minionHealth, "both are hit");
         TestAssert.True(Buff(minion, "MoveAway") is not null, "the minion is knocked back");
         TestAssert.True(Buff(match.Foe, "MoveAway") is null, "the challenged foe is not");
-        match.Advance(0.1);
+        match.Advance(0.3);
         var perChampion = GameData.Default.Spell("XenZhaoParry", 3).EffectNumber(3, 1);
         TestAssert.Near(armor + perChampion, match.Hero.Armor, 0.5, $"+{perChampion} armor for one champion hit");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");

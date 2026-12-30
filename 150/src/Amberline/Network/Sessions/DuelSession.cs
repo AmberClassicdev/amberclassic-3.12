@@ -770,6 +770,10 @@ public sealed partial class DuelSession
                 participant.Hero.MatchStatistics.RecordDisconnect(_startClock);
         }
         Started = true;
+        // Patch notes V3.7: "Players who fail to connect to the game will now be granted the same bonus Magic Resistance/Armor that disconnected
+        // players receive." The hooks of a lost connection give it (DisconnectTimer).
+        foreach (var participant in _participants)
+            if (_loadingTimedOut.Contains(participant.PlayerId)) _combat.NotifyHeroConnection(participant.Hero!, connected: false);
         if (Spectator is { } spectator) spectator.Start(() => BuildSpectatorStartup(spectator.Observer.View));
         return true;
     }
@@ -1021,6 +1025,10 @@ public sealed partial class DuelSession
             case PingPackets.ClientOpcode:
                 if (Started && HandleMapPing(output, participantForInput, plaintext, now))
                     MarkActivity(participantForInput);
+                break;
+            case Patch312Wire.GameOptionsOpcode:
+                // Sent once, when the client creates its hero: before the start for every player who loads faster than the last one.
+                DispatchGameplay(input, static _ => false);
                 break;
             case SurrenderPackets.ClientOpcode:
                 HandleSurrender(output, participantForInput, plaintext);
@@ -1593,6 +1601,20 @@ public sealed partial class DuelSession
         foreach (var entity in MapEntities)
             participant.View.Known.Add(entity.NetId);
         var packets = _spawn.BuildMapReadyBurst(participant, MapEntities).ToList();
+        AddStructureState(packets);
+        AddRunningClock(packets);
+        // Reconstruction: retail's reconnect burst is not recovered. That same 0xC9 jumps the client's clock from 0, and the map script's timers
+        // advance by clock deltas (the map script's update), so every timer elapses at once, including
+        // the 10 s AllowDamageOnBuildings timer. Its Lua re-protects each lane turret except the
+        // front one on the first frame after the sync and overwrites the protection state sent with
+        // this burst. Resend that state once this frame has certainly run (ResendReconnectProtection).
+        _reconnectProtectAt[participant.PlayerId] = World.Clock.Monotonic() + ReconnectProtectionDelaySeconds;
+        return packets;
+    }
+
+    // The buildings as they stand: the activation loops, the nexuses' idle particles, the fallen turrets and inhibitors.
+    private void AddStructureState(List<PlaintextPacket> packets)
+    {
         packets.AddRange(ActivationLoopPackets());
         if (_nexusIdleParticlesSent)
             packets.Add(SpawnPackets.SwitchNexusesToIdleParticles());
@@ -1622,6 +1644,10 @@ public sealed partial class DuelSession
                     checked((float)Math.Clamp(remaining, 0.0, float.MaxValue)), dead: true));
             }
         }
+    }
+
+    private void AddRunningClock(List<PlaintextPacket> packets)
+    {
         var currentClock = _combatClock();
         if (!double.IsFinite(currentClock)) currentClock = 0.0;
         currentClock = Math.Clamp(currentClock, 0.0, float.MaxValue);
@@ -1638,12 +1664,37 @@ public sealed partial class DuelSession
         packets.Add(SpawnPackets.SyncMissionStartTime(0.0f));
         packets.Add(ClockPacket(
             ProtocolEncoding.Float32(Math.Clamp(hudTime, 0.0, float.MaxValue), nameof(hudTime))));
-        // Reconstruction: retail's reconnect burst is not recovered. That same 0xC9 jumps the client's clock from 0, and the map script's timers
-        // advance by clock deltas (the map script's update), so every timer elapses at once, including
-        // the 10 s AllowDamageOnBuildings timer. Its Lua re-protects each lane turret except the
-        // front one on the first frame after the sync and overwrites the protection state sent with
-        // this burst. Resend that state once this frame has certainly run (ResendReconnectProtection).
-        _reconnectProtectAt[participant.PlayerId] = World.Clock.Monotonic() + ReconnectProtectionDelaySeconds;
+    }
+
+    /// <summary>
+    /// 3.12: the start of a spectator's keyframe, the match as a client that comes into it must first build it (Riot's 3.12.0.258 keyframes:
+    /// StartSpawn, the heroes, the turrets, EndSpawn, StartGame, the clock). The flush that follows shows <paramref name="view"/> the units, and
+    /// <see cref="MatchRuntimeNetwork.BuildSpectatorState"/> gives the heroes' state.
+    /// </summary>
+    internal IReadOnlyList<PlaintextPacket> BuildSpectatorKeyframe(Amberline.Network.Replication.ReplicationView view)
+    {
+        var packets = new List<PlaintextPacket>();
+        packets.AddRange(_spawn.BuildHeroSpawnBurst(null, _participants, revealNonRecipient: false, includeChampionSpells: false,
+            includeClassicHeroStats: false));
+        foreach (var member in _participants)
+            if (member.Hero is { } hero) view.Known.Add(hero.NetId);
+        foreach (var entity in MapEntities) view.Known.Add(entity.NetId);
+        packets.AddRange(_spawn.BuildMapReadyBurst(view, null, MapEntities));
+        AddStructureState(packets);
+        AddRunningClock(packets);
+        return packets;
+    }
+
+    /// <summary>
+    /// 3.12: the end of a spectator's keyframe: every hero's whole HeroStats row (Riot's keyframes carry it for all ten; the client reads the gold
+    /// each has earned there), and a running pause.
+    /// </summary>
+    internal IReadOnlyList<PlaintextPacket> BuildSpectatorMatchState()
+    {
+        var packets = new List<PlaintextPacket>();
+        foreach (var member in _participants)
+            if (member.Hero is { } hero) packets.Add(_spawn.BuildClassicHeroStats(hero, ClassicHeroStatsNow(), member.PlayerId));
+        AddReconnectPause(packets);
         return packets;
     }
 

@@ -9,9 +9,9 @@ using Amberline.Simulation.Maps;
 namespace Amberline.Tests;
 
 /// <summary>
-/// The Twisted Treeline altars' sight as a client receives it, against Riot's three 1.0.0.151 Twisted Treeline replays: a 300 bubble per
-/// team over each altar and a 1 bubble over the altar itself, both for the whole match; a capture takes the area bubble from the team that
-/// does not hold the altar. Until 20 December 2026 the bubble went out once with a 1 s life and the client lost the altars' sight.
+/// The Twisted Treeline altars' sight as a client receives it, against twelve 3.10 Twisted Treeline replays: a 1 bubble per team over the
+/// altar itself for the whole match, and a 300 bubble over it for the team that holds it. A neutral altar shows nothing more since V1.0.0.152
+/// ("Neutral altars will no longer grant vision"). Until 20 December 2026 the bubble went out once with a 1 s life and the client lost the altars' sight.
 /// </summary>
 public static class Map10AltarSightChecks
 {
@@ -65,19 +65,18 @@ public static class Map10AltarSightChecks
             double Now() => runtime.Combat.CurrentTime;
             while (Now() < TwistedTreelineScript.AltarUnlockSeconds - 2.0) runtime.Tick(step);
 
-            // The Order client: over each altar one 300 bubble and one 1 bubble, sent once, for the whole match.
+            // The Order client: over each altar one 1 bubble, sent once, for the whole match, and no 300 one.
             var adds = sent.Select(AsAdd).OfType<Bubble>().ToList();
             foreach (var altar in new[] { TwistedTreelineScript.WestAltar, TwistedTreelineScript.EastAltar })
             {
                 var over = adds.Where(bubble => Over(bubble, altar)).ToList();
-                TestAssert.Equal(1, over.Count(bubble => bubble.Radius == 300f), "one area bubble over each altar");
+                TestAssert.Equal(0, over.Count(bubble => bubble.Radius == 300f), "no area bubble over a neutral altar");
                 TestAssert.Equal(1, over.Count(bubble => bubble.Radius == 1f), "one bubble over the altar itself");
                 TestAssert.True(over.All(bubble => bubble.Ttl > 20000f), "the altar bubbles last the match");
             }
-            var westArea = adds.Single(bubble => Over(bubble, TwistedTreelineScript.WestAltar) && bubble.Radius == 300f).Id;
             TestAssert.False(sent.Any(packet => packet.Bytes[0] == 0x38), "no altar bubble removed before a capture");
 
-            // Chaos takes the West altar: Order loses its area bubble there, keeps the one over the altar itself and the East altar's.
+            // Chaos takes the West altar: it alone gets the area bubble there.
             var chaos = runtime.Session.Participants[1].Hero!;
             var west = script!.Altars[0];
             var from = sent.Count;
@@ -88,9 +87,6 @@ public static class Map10AltarSightChecks
             }
             TestAssert.Equal(Team.Chaos, west.Owner, "Chaos takes the West altar");
             for (var tick = 0; tick < 30; tick++) runtime.Tick(step);
-            var removed = sent.Skip(from).Where(packet => packet.Bytes[0] == 0x38 && packet.Bytes.Length == 9)
-                .Select(packet => BinaryPrimitives.ReadUInt32LittleEndian(packet.Bytes.AsSpan(5))).ToList();
-            TestAssert.Equal(1, removed.Count(id => id == westArea), "Order's area bubble over the West altar goes");
             TestAssert.False(sent.Skip(from).Select(AsAdd).OfType<Bubble>().Any(bubble => Over(bubble, TwistedTreelineScript.WestAltar) && bubble.Radius == 300f),
                 "Order gets no new area bubble over an altar Chaos holds");
             TestAssert.True(runtime.World.TimedVisionBubbles.Any(bubble => bubble.Team == Team.Chaos && bubble.Radius == 300.0 &&

@@ -59,8 +59,32 @@ internal readonly record struct CharacterState(
             if (buff.Name == "CantAttack") attack = false;
             if (buff.DisablesActions) attack = cast = move = false;
         }
+        // The attack bit a dash takes is the client's alone here: a dashing hero's attack orders wait in HeroAttackOrderSystem.
+        var dash = DashClears(unit);
+        if ((dash & 2u) != 0) cast = false;
+        if ((dash & 4u) != 0) move = false;
         return new CharacterState(attack, cast, move, taunted, feared, asleep, suppressed);
     }
+
+    /// <summary>
+    /// 3.12: the CanAttack (1), CanCast (2) and CanMove (4) bits that are off while a champion's own dash runs and that the shipped script of the
+    /// dash does not clear, by the name of the script that moves. Measured in Riot's 3.11 to 3.13 replays, the hero's word 0.16 s after the cast
+    /// (its commonest value, of all the casts read): attack off in 165 of 172 Spirit Rush, 119 of 172 Shadow Dance, 151 of 160 Valkyrie, 114 of 117
+    /// Quickdraw, 70 of 77 Bladesurge, 301 of 335 Distortion, 99 of 106 Nimbus Strike, 72 of 83 Aegis of Zeonia, 882 of 937 Broken Wings, 116 of 117
+    /// Shadow Dash (Shen), 245 of 253 Spinning Slash, 592 of 620 Pounce, 509 of 577 Resonating Strike, 372 of 398 Safeguard, 28 of 31 To the Skies!;
+    /// attack and move off in 30 of 33 Unstoppable Force; cast off in 21 of 21 Cataclysm; attack and cast off in 19 of 20 Dragon's Descent. A dash
+    /// that is not here follows its script alone: Body Slam keeps all three bits in 369 of 371.
+    /// </summary>
+    public static uint DashClears(Entity unit) =>
+        unit.UnitType != UnitType.Hero || unit.ForcedMove is not { Completed: false } move ? 0u : move.Effect switch
+        {
+            "AhriTumbleKick" or "AkaliShadowDanceKick" or "CarpetBomb" or "GravesMove" or "IreliaGatotsuDash" or "LeblancSlideMove" or
+                "LeblancSlideMoveM" or "MonkeyKingNimbusKick" or "Pantheon_LeapBash" or "RivenTriCleave" or "ShenShadowDash" or "slash" or "Slash" or
+                "Pounce" or "BlindMonkQTwoDash" or "BlindMonkWOneDash" or "JayceToTheSkies" or "ShyvanaTransformLeap" => 1u,
+            "UFSlash" => 1u | 4u,
+            "JarvanIVCataclysm" => 2u,
+            _ => 0u,
+        };
 
     /// <summary>
     /// The 32-bit ActionState word the client replicates for a unit (the base unit's action word, its local bit 0 for a hero), read off
@@ -140,7 +164,7 @@ internal readonly record struct CharacterState(
             if (payload.NoRender) word |= NoRender;
             if (payload.ForceRenderParticles) word |= ForceRenderParticles;
         }
-        return word;
+        return word & ~DashClears(unit);
     }
 
     /// <summary>

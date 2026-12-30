@@ -176,6 +176,114 @@ public static class Authored150DravenChecks
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
 
+    private static Position2? Axes(Match match) => match.Runtime.Spells.SharedProjectiles
+        .Where(projectile => projectile.Snapshot is { SpellName: "DravenR", Launched: true }).Select(projectile => (Position2?)projectile.Snapshot.Position).FirstOrDefault();
+
+    /// <summary>The distance from the point to the nearest floor cell's centre.</summary>
+    private static double Floor(Amberline.Data.NavigationGrid grid, Position2 point)
+    {
+        var best = double.PositiveInfinity;
+        for (var row = 0; row < grid.CountY; row++)
+        for (var column = 0; column < grid.CountX; column++)
+            if (grid.IsWalkable(new Amberline.Data.NavCell(column, row))) best = Math.Min(best, Dist(point, grid.CellToWorld(new Amberline.Data.NavCell(column, row))));
+        return best;
+    }
+
+    [Check("scripting.authored150-draven-312-whirling-death-comes-back-from-the-edge-of-every-map", Serial = true, TimeoutSeconds = 300)]
+    public static void WhirlingDeathEdge()
+    {
+        // Patch 3.12: thrown at nobody and never recalled, the axes turn 1000 past the last floor (looked at every 0.25 s, 500 of flight) and fly home.
+        var failures = new List<string>();
+        try
+        {
+            foreach (var mapId in new[] { GameMaps.Normal, 8, 10, 12 })
+            {
+                var paths = Amberline.Data.GameDataPaths.Default.ForMap(mapId);
+                Amberline.Data.GameData.ConfigureDefault(paths);
+                var grid = Amberline.Data.NavigationGrid.Load(paths);
+                var middle = grid.ProjectToMovementFloor(new Position2((grid.MinX + grid.MaxX) / 2, (grid.MinZ + grid.MaxZ) / 2));
+                for (var turn = 0; turn < 8; turn++)
+                {
+                    using var match = new Match("Draven", foeChampion: "Orianna", navigation: grid, mapId: mapId);
+                    match.Learn(1);
+                    var (dx, dz) = (Math.Cos(turn * Math.PI / 4), Math.Sin(turn * Math.PI / 4));
+                    match.Hero.Position = middle;
+                    match.Hero.MaxHealth = match.Hero.Health = 1e6;
+                    foreach (var other in new[] { match.Ally, match.Foe, match.FarFoe }) other.Position = grid.ProjectToMovementFloor(middle + new Position2(-900 * dx, -900 * dz));
+                    match.Refill();
+                    var name = $"map {mapId}, {turn * 45} degrees";
+                    if (!match.Cast(3, null, at: middle + new Position2(500 * dx, 500 * dz))) { failures.Add($"{name}: no cast"); continue; }
+                    var start = match.Now;
+                    match.Advance(0.7);
+                    Position2? turned = null, last = null;
+                    var (far, left) = (0.0, 0.0);
+                    while (match.Now - start < 30 && Axes(match) is { } at)
+                    {
+                        if (turned is null && Buff(match.Hero, "DravenRDoublecast") is null) { turned = at; left = match.Now - start; }
+                        far = Math.Max(far, Dist(at, middle));
+                        last = at;
+                        match.Advance(BbM3.Step);
+                    }
+                    var off = turned is { } point ? Floor(grid, point) : -1;
+                    Console.WriteLine($"{name}: turned {left:0.00} s after the press, {off:0} from the floor, farthest {far:0}, back after {match.Now - start:0.00} s");
+                    if (off is < 1000 or > 1600) failures.Add($"{name}: turned {off:0} from the floor");
+                    if (Axes(match) is not null || last is not { } end || Dist(end, match.Hero.Position) > 200) failures.Add($"{name}: the axes are not back");
+                    if (match.Module.SpellName(match.Hero, 3) != "DravenRCast" || match.Hero.SpellCooldowns[3] < 60) failures.Add($"{name}: the slot is not Whirling Death on cooldown");
+                    if (match.Module.ScriptFailures.Count > 0) failures.Add($"{name}: {match.Module.ScriptFailures[0]}");
+                }
+            }
+        }
+        finally { Amberline.Data.GameData.ConfigureDefault(Amberline.Data.GameDataPaths.Default); }
+        TestAssert.True(failures.Count == 0, string.Join(" | ", failures));
+    }
+
+    [Check("scripting.authored150-draven-312-whirling-death-damage-starts-again-when-the-axes-start-back")]
+    public static void WhirlingDeathShare()
+    {
+        // 0.92 for each unit struck before in the pass. The second foe is met after the turn is asked and before the axes start back: still 92%.
+        using var match = Arena(rank: 3);
+        match.Foe.Position = new Position2(8000, 7000);
+        match.FarFoe.Position = new Position2(8400, 7000);
+        TestAssert.True(match.Cast(3, null, at: new Position2(8000, 7000)), "Whirling Death casts");
+        match.Advance(4.0);
+        var (near, far) = (HitsOn(match, "Foe"), HitsOn(match, "FarFoe"));
+        TestAssert.True(near.Count == 2 && far.Count == 2, $"each foe is struck twice ({string.Join(" | ", match.Log.Hits)})");
+        TestAssert.Near(375, near[0].Raw, 0.5, "the first foe on the way out");
+        TestAssert.Near(375 * 0.92, far[0].Raw, 0.5, "the second on the way out");
+        TestAssert.Near(375, far[1].Raw, 0.5, "the second, first on the way back");
+        TestAssert.Near(375 * 0.92, near[1].Raw, 0.5, "the first on the way back");
+        TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
+    }
+
+    [Check("scripting.authored150-draven-312-whirling-death-after-his-death")]
+    public static void WhirlingDeathDead()
+    {
+        // Dead before the axes start back: they are gone at the edge, and the slot has its whole cooldown. Dead after: they reach his body.
+        foreach (var returning in new[] { false, true })
+        {
+            using var match = Arena(rank: 1);
+            match.Foe.Position = new Position2(7000, 9000);
+            TestAssert.True(match.Cast(3, null, at: new Position2(9000, 7000)), "Whirling Death casts");
+            match.Advance(1.3);
+            if (returning)
+            {
+                TestAssert.True(match.Cast(3, match.Hero), "the recast casts");
+                match.Advance(0.7);
+            }
+            match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
+            TestAssert.False(match.Hero.Alive, "Draven is dead");
+            match.Advance(0.1);
+            TestAssert.True(Buff(match.Hero, "DravenRDoublecast") is null, "the window is closed");
+            TestAssert.Equal("DravenRCast", match.Module.SpellName(match.Hero, 3), "the slot is Whirling Death again");
+            Position2? last = null;
+            for (var i = 0; i < 300 && Axes(match) is { } at; i++) { last = at; match.Advance(BbM3.Step); }
+            TestAssert.True(Axes(match) is null && last is not null, "the axes are gone");
+            var home = Dist(last!.Value, match.Hero.Position);
+            TestAssert.True(returning ? home < 200 : home > 3000, $"they end {home:0} from the body");
+            TestAssert.Equal(0, match.Module.ScriptFailures.Count, $"no script failure ({string.Join(" | ", match.Module.ScriptFailures)})");
+        }
+    }
+
     [Check("scripting.authored150-draven-whirling-death-recast-turns-the-axes")]
     public static void WhirlingDeathRecast()
     {

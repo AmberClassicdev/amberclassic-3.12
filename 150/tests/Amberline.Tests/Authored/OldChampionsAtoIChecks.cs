@@ -33,7 +33,7 @@ public static class OldChampionsAtoIChecks
             "Hiten Style passive heal (1.0.0.136)");
         TestAssert.Equal([10.0, 14.0, 18.0, 22.0, 26.0], Table(Set(Load("IreliaHitenStyleCharged"), "HealthRestoration"), "SrcValueByLevel"),
             "Hiten Style active heal stays doubled (1.0.0.136)");
-        TestAssert.Equal([0.9, 0.85, 0.8, 0.75, 0.7], Table(Set(Load("BurningAgony"), "DurationMod"), "SrcValueByLevel"),
+        TestAssert.Equal([0.1, 0.15, 0.2, 0.25, 0.3], Table(Set(Load("BurningAgony"), "Tenacity"), "SrcValueByLevel"),
             "Burning Agony crowd control reduction 10-30% (1.0.0.139)");
         var grab = Load("RocketGrabMissile").Walk().Select(entry => entry.Block).Where(block => block.Function == "BBApplyDamage").ToList();
         TestAssert.True(grab.All(block => Table(block, "DamageByLevel").SequenceEqual([80.0, 135.0, 190.0, 245.0, 300.0])), "Rocket Grab 80-300 (1.0.0.136)");

@@ -23,7 +23,7 @@ TargetExecuteBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "LucianPassiveBuff",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
       Duration = 6.5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_Q_laser.troy", BindObjectVar = "Nothing", PosVar = "Here",
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Lucian_Q_laser.troy", BindObjectVar = "Nothing", PosHeight312 = 150, PosVar = "Here",
       TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
       FollowsGroundTilt = false, FacesTarget = false, TargetPosVar = "LucianTo", TargetPosVarTable = "CharVars" } },

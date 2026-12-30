@@ -256,8 +256,12 @@ public static partial class ChampionLiveRegressionChecks
             var hero = match.Hero(0);
             hero.Position = new Position2(6500, 7000);
             hero.Inventory = [new InventorySlot(item), null, null, null, null, null];
-            TestAssert.False(match.TryCastGround(0, 4, new Position2(7101, 7000)), $"item {item}: 601 is out of reach");
+            // 3.12: out of reach the ward is not placed, the hero walks into range first (SpellSystem.ApproachForItem).
+            match.TryCastGround(0, 4, new Position2(7101, 7000));
+            TestAssert.True(hero.PendingCast is not null && hero.Inventory[0] is not null &&
+                !match.Runtime.World.Entities.Values.Any(unit => unit.IsWard), $"item {item}: 601 is out of reach");
             TestAssert.True(match.TryCastGround(0, 4, new Position2(7099, 7000)), $"item {item}: 599 places the ward");
+            TestAssert.True(match.Runtime.World.Entities.Values.Any(unit => unit.IsWard), $"item {item}: the ward stands");
             TestAssert.Equal(consumed, hero.Inventory[0] is null, $"item {item}: the use spends its charge as Consumed says");
         }
     }

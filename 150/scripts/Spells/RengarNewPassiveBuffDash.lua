@@ -93,7 +93,7 @@ OnBuffActivateBuildingBlocks = {
         MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0 } },
   } },
 }
--- The landing, as Riot's server (1.0.0.151 replays, 124 landings): Rengar_LeapEnd on the ground where he lands, bound to nothing, and
+-- The landing, as Riot's server: Rengar_LeapEnd bound to the leap's target (3.11 replays, 370 of 370; 1.0.0.151 left it on the ground), and
 -- BloodSlash.troy on the leap's target (123 of 124; the 1.0.0.150 stub preloads bloodslash).
 -- The leap is his attack: Riot's server dealt the attack's damage (0x62 with the attack bit) to the target as he landed, with no attack
 -- packet before it (230 of 247 leaps; in 15 an attack packet came first), and his next attack started from that hit. BBLeapAttack150
@@ -101,12 +101,11 @@ OnBuffActivateBuildingBlocks = {
 -- 2026: "Passive Jump doesnt count as a Autoattack").
 BuffOnMoveEndBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-  { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Here" } },
-  { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Nothing", PosVar = "Here", EffectName = "Rengar_LeapEnd.troy", Flags = 0, EffectIDVar = "EndFx",
-      TargetObjectVar = "Nothing", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+  { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "Prey", SrcVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Prey", EffectName = "Rengar_LeapEnd.troy", Flags = 0, EffectIDVar = "EndFx",
+      TargetObjectVar = "Prey", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
       FollowsGroundTilt = false, FacesTarget = false } },
-  { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "Prey", SrcVarTable = "InstanceVars" } },
   { Function = BBIf, Params = { Src1Var = "Prey", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {
     { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Prey", EffectName = "BloodSlash.troy", Flags = 0, EffectIDVar = "SlashFx",
         TargetObjectVar = "Prey", SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,

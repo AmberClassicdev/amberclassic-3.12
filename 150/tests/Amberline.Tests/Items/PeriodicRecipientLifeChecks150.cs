@@ -135,6 +135,7 @@ public static partial class ChampionLiveRegressionChecks
                 DamageType.Physical, DamageSourceKind.Basic));
             TestAssert.True(recipient.Buffs.Any(buff => buff.Name == alias),
                 $"{team}/{item}: real item hit attaches {alias}");
+            runtime.HeroStats.SettleStats(recipient); // His next update.
             if (item == 3071)
                 TestAssert.True(recipient.Armor < armor, "Black Cleaver lowers armor in this life");
             if (item == 3114)
@@ -156,6 +157,7 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.False(recipient.Buffs.Any(buff => buff.Name == alias ||
                 BuffLifecycle.IsItemSlowRow(buff.Name)),
                 $"{team}/{item}: new life carries no old item debuff");
+            runtime.HeroStats.SettleStats(recipient);
             TestAssert.Near(armor, recipient.Armor, 1e-6, "new life restores baseline armor");
             TestAssert.Near(spellBlock, recipient.SpellBlock, 1e-6, "new life restores baseline MR");
             TestAssert.Near(speed, recipient.Speed, 1e-6, "new life restores baseline move speed");

@@ -59,7 +59,7 @@ public static class BbAniviaChecks
     /// <summary>Two stat refreshes: an update hook of a buff adds its stat during the previous refresh.</summary>
     private static void Refresh(Match match, Entity unit)
     {
-        match.Runtime.HeroStats.Refresh(unit, push: false);
+        match.Runtime.HeroStats.SettleStats(unit);
         match.Runtime.HeroStats.Refresh(unit, push: false);
     }
 
@@ -147,9 +147,8 @@ public static class BbAniviaChecks
         match.Advance(0.05);
         TestAssert.True(Find(hero, "FlashFrost") is null, "the second press ends the toggle");
         TestAssert.Near(Mitigated(60.0, 30.0), hp - foe.Health, 0.5, "the detonation deals rank one's 60 magic against 30 magic resist");
-        // Batch 350 (owner, 26 October 2026, "Wiki value per spell"): the script's second-press literal is 0.75, the tooltip and inibin effect 4 say
-        // one second, and the wiki (V1.0.0.111) fixed the 0.75 s stun to the tooltip's one second; BbScriptOverrides loads 1.0 into the literal.
-        TestAssert.Near(1.0, Left(match, foe, "Stun"), 0.08, "the second press stuns for one second (wiki V1.0.0.111; the script's literal 0.75 is stale)");
+        // 3.12: the script's own literal (BBApplyStun 0.75 on the second press). 212 replayed stuns after a second press, all 0.75 s.
+        TestAssert.Near(0.75, Left(match, foe, "Stun"), 0.08, "the second press stuns for 0.75 second (the shipped literal, 3.12 replays)");
         TestAssert.Near(12.0, hero.SpellCooldowns[0], 0.1, "the cooldown starts at the detonation: 12 at rank one (CooldownPerLevel)");
         TestAssert.True(Find(foe, "Chilled") is not null, "the detonation chills what it hits");
     }
@@ -406,8 +405,10 @@ public static class BbAniviaChecks
         TestAssert.Equal(1, foe.Buffs.Count(buff => buff.Name == "Chilled" && buff.CasterNetId == hero.NetId), "one chill from the storm: " + Names(foe));
         TestAssert.Near(baseSpeed * 0.8, foe.Speed, 1.0, "20 percent slower");
         TestAssert.True(match.Cast(3, at: hero.Position), "a second press turns the storm off");
-        match.Advance(1.5);
-        TestAssert.True(Find(foe, "Chilled") is null, "the last chill ends a second after the storm");
+        match.Advance(1.2);
+        TestAssert.True(Find(foe, "Chilled") is not null, "a chill of the storm's half second lasts 2 s");
+        match.Advance(1.3);
+        TestAssert.True(Find(foe, "Chilled") is null, "the last chill ends two seconds after the storm");
         TestAssert.Near(baseSpeed, foe.Speed, 1.0, "and the speed is back");
     }
 

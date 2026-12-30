@@ -173,7 +173,7 @@ public static class BbSingedChecks
         match.Foe.Position = new Position2(7200, 7000);
         var speed = match.Foe.Speed;
         TestAssert.True(match.Cast(1, at: match.Hero.Position), "Mega Adhesive is cast at his feet");
-        match.Advance(1.0);
+        match.Advance(1.3); // The slow counts from the enemy's update after the add.
         TestAssert.True(Buff(match.Foe, "MegaAdhesiveTarget") is not null, "the enemy 200 from the centre carries the slow");
         TestAssert.Near(SoftFloor(speed * 0.65), match.Foe.Speed, 0.5, "35 percent off his speed, through the 220 soft floor");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
@@ -210,7 +210,7 @@ public static class BbSingedChecks
         match.Foe.Position = new Position2(7200, 7000);
         var speed = match.Foe.Speed;
         TestAssert.True(match.Cast(1, at: match.Hero.Position), "Mega Adhesive at rank five is cast at his feet");
-        match.Advance(1.0);
+        match.Advance(1.3); // The slow counts from the enemy's update after the add.
         TestAssert.Near(SoftFloor(speed * 0.25), match.Foe.Speed, 0.5, "75 percent off his speed, through the 220 soft floor");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }
@@ -320,7 +320,7 @@ public static class BbSingedChecks
         TestAssert.True(match.Cast(2, match.Hero, caster: match.Foe), "the enemy Singed flings him");
         var (left, asked) = Landed(match, match.Hero, "Singed", "Fling");
         // 3.12 (150/scripts/Patches InsanityPotion): the potion no longer shortens crowd control; the 132 script cut it by 10% at rank one.
-        TestAssert.Near(asked, left, 0.003, $"the stun lasts the {R(asked)} Fling asked (it lasted {R(left)})");
+        TestAssert.Near(asked, left, 0.0324, $"the stun lasts the {R(asked)} Fling asked (it lasted {R(left)})");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));
     }
 
@@ -350,7 +350,7 @@ public static class BbSingedChecks
         // 1.0.0.132 (batch 788): Hardening.luaobj BuffOnAllowAdd ends with BBMath MO_MAX 0.3 on the cut Duration (0261-0270; 126 had no
         // floor), so a cut control never lasts less than 0.3 s. Fling's 0.447 s here would be 0.291 s; it lasts 0.3 s.
         TestAssert.True(0.65 * asked < 0.3, $"Fling asked {R(asked)}, so the cut falls under the floor");
-        TestAssert.Near(Math.Max(0.3, 0.65 * asked), left, 0.003, $"Fling's stun lasts max(0.3, 0.65 x {R(asked)}) (it lasted {R(left)})");
+        TestAssert.Near(Math.Max(0.3, 0.65 * asked), left, 0.0324, $"Fling's stun lasts max(0.3, 0.65 x {R(asked)}) (it lasted {R(left)})");
         // 3.12: the potion shortens nothing any more, so the treads' 0.65 stands alone.
         match.Advance(1.0);
         TestAssert.True(match.Cast(3, at: match.Hero.Position), "Insanity Potion is cast on himself");

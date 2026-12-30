@@ -182,6 +182,7 @@ public static class ItemRenewalLiveChecks
             "first Rylai spell slow applies its movement modifier to the marker");
         TestAssert.Near(0.0, strong.Payload.MoveSpeedMult, 1e-9,
             "first Rylai row stays empty");
+        runtime.HeroStats.SettleStats(target); // His next update.
         var speedWithStrong = target.Speed;
 
         capture.Clear();
@@ -217,11 +218,13 @@ public static class ItemRenewalLiveChecks
         TestAssert.False(target.Buffs.Contains(renewed), "stronger slow expires");
         TestAssert.Near(-0.15, slowMarker.Payload.MoveSpeedMult, 1e-9,
             "weaker slow becomes the marker's selection when the stronger one expires");
+        runtime.HeroStats.SettleStats(target);
         TestAssert.True(target.Speed > speedWithStrong,
             "effective speed rises after the stronger slow expires");
 
         weak.ExpiresAt = 0.1;
         runtime.Buffs.TickBuffs(target, 0.2);
+        runtime.HeroStats.SettleStats(target);
         TestAssert.Near(baseSpeed, target.Speed, 1e-9,
             "all internal slows are removed without a residual speed penalty");
 

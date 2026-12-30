@@ -27,7 +27,7 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "OwnerPos" } },
   { Function = BBSpellCast, Params = { CasterVar = "Attacker", TargetVar = "Attacker", PosVar = "Attacker", EndPosVar = "Attacker", OverrideCastPosition = true, OverrideCastPosVar = "OwnerPos",
       SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
-  { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Nothing", EffectName = "trundle_r_voice0.troy", Flags = 0, EffectIDVar = "Voice", TargetObjectVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } },
+  { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Nothing", EffectName = "trundle_r_voice0.troy", AtOrigin312 = true, Flags = 0, EffectIDVar = "Voice", TargetObjectVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } },
 }
 BuffOnUpdateActionsBuildingBlocks = {
   { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 1, TrackTimeVar = "LastTimeExecuted", TrackTimeVarTable = "InstanceVars", ExecuteImmediately = false }, SubBlocks = {

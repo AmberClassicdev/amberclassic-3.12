@@ -152,6 +152,7 @@ public sealed partial class ReplicationDelivery
         // stack. Deduplicate at their common send boundary, after routing.
         if (IsCharacterFadePush(packet, out var key) && observer.View.CharacterFades.Contains(key)) return;
         if (IsRepeatedSpellTooltips(observer, packet.Plaintext.Span)) return;
+        packet = WithCharacterStack(observer, packet);
         packet = observer.View.ForClient(packet);
         observer.Transport.Send(packet);
         if (IsCharacterFadePush(packet, out key)) observer.View.CharacterFades.Add(key);
@@ -160,6 +161,21 @@ public sealed partial class ReplicationDelivery
         if (packet.Plaintext.Length >= 5 && packet.Plaintext.Span[0] == SpellPackets.PlayAnimationOpcode &&
             BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) is var animated)
             observer.View.MoveClips[animated] = World.Get(animated)?.ForcedMove;
+    }
+
+    // 3.12: a reveal replaces the client's stack of characters pushed on the unit (Patch312Wire.EnterVisibility), so it carries every layer the unit
+    // holds and the view then holds just these: a push or a pop queued in the same step is already in it. Sent without them, the reveal
+    // turned Shyvana's dragon back into her human model, with the dragon's spells, for whoever saw her come out of the fog.
+    private PlaintextPacket WithCharacterStack(ReplicationObserver observer, PlaintextPacket packet)
+    {
+        var bytes = packet.Plaintext.Span;
+        if (bytes.Length < 7 || bytes[0] != VisionPackets.EnterVisibilityOpcode) return packet;
+        var unit = BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]);
+        observer.View.CharacterData.RemoveWhere(held => held.Actor == unit);
+        if (_characterData.Count == 0) return packet;
+        var layers = CharacterDataOf(unit);
+        foreach (var layer in layers) observer.View.CharacterData.Add((unit, layer.Change));
+        return VisionPackets.WithCharacterStack(packet, layers.Select(layer => layer.Packet).ToArray());
     }
 
     // Batch 554: every hero stat push (each buff add or remove on the hero, a level-up, the one-second block: HeroStatsService.Push,

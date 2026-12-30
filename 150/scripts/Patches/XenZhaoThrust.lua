@@ -29,8 +29,9 @@ Patches = {
   } },
   -- The window for the second strike: Riot's BuffAdd2 of XenZhaoComboAuto carries 3.0 s (150/151 replays, 339 adds; 5 in the 1.0.0.132 script).
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "XenZhaoComboAuto" }, Set = { Duration = 3 } },
-  { Global = "TargetExecuteBuildingBlocks", Append = {
+  { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "xenZiou_ChainAttack_01.troy" }, Count = 1, Blocks = {
     { Function = BBGetSkinID, Params = { UnitVar = "Attacker", SkinIDVar = "Skin312" } },
-    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Target", EffectName = "xenziou_wind_chainattack01.troy", Flags = 0, EffectIDVar = "Fx312", TargetObjectVar = "Target", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = false } } } },
+    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 5, CompareOp = CO_EQUAL }, SubBlocks = { { Function = "Matched", Set = { EffectName = "xenziou_wind_chainattack01.troy" } } } },
+    { Function = BBElse, Params = {}, SubBlocks = { { Function = "Matched" } } },
   } },
 }

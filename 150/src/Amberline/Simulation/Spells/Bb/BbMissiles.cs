@@ -95,10 +95,16 @@ internal sealed class BbMissileFlight
     public Position3 CastEndPosition { get; }
     public Position2 Position { get; private set; }
     /// <summary>Batch 713: how far above the terrain the missile flies (a line's launch height, <see cref="BbLineMissile"/>); its script points carry it.</summary>
-    public double Height { get; init; }
+    public double LaunchHeight { get; private init; }
+    /// <summary>
+    /// The height now: the launch height, and as much of <see cref="EndHeightAugment"/> as the way flown (Lissandra's shards leave from 100 to 67 above
+    /// the ground, the farther her spear went: 222 of 222 in the 3.11 replays).
+    /// </summary>
+    public double Height { get => LaunchHeight + EndHeightAugment * FlownShare; init => LaunchHeight = value; }
+    internal double FlownShare { get; set; }
     /// <summary>
     /// What a line's end adds to its flight height (<c>SpellData*LineMissileTargetHeightAugment</c>): MissileEndPosition is the ground at the end plus
-    /// <see cref="Height"/> plus this. Riot's 1.0.0.151 replays: Galio's Resolute Smite (-150) puts galio_concussiveBlast_mis_tar 50 below the
+    /// <see cref="LaunchHeight"/> plus this. Riot's 1.0.0.151 replays: Galio's Resolute Smite (-150) puts galio_concussiveBlast_mis_tar 50 below the
     /// ground (51 of 55), the lines without one 100 above it.
     /// </summary>
     public double EndHeightAugment { get; init; }

@@ -102,7 +102,10 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
         Position2? launchFrom = null, bool announcedByMissilePacket = false, int itemId = 0, double launchHeight = 0.0,
         bool createdByMissilePacket = false)
     {
-        _launchHeight = launchHeight;
+        // 3.12: a homing missile leaves 100 above its caster, or from the very point its cast overrides (3.11 and 3.12 replays: Tides of Blood,
+        // Hextech Micro-Rockets, Lucian's second shot, Sona's three songs, Condemn at 100; Alpha Strike 100, Runaan's Hurricane 120, Syndra's
+        // spheres 0 or 60 from their own points). The client flies it from the packet's height to its target.
+        _launchHeight = launchFrom is not null ? launchHeight : caster.Height + BbLineMissile.LaunchHeightWithoutJoint;
         _chain = chain;
         _child = child;
         _announcedByMissilePacket = announcedByMissilePacket;
@@ -340,8 +343,7 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
             if (_castRemaining <= 1e-9) _flight?.Move(_position, target);
             // A chain missile replicates through its own packet (0x71, not the plain 0x41 a late observer would get here).
             if (_castRemaining <= 1e-9 && _chain is null)
-                ChampionSpellSupport.RefreshMissile(system, Caster, _castInfo, _origin, _position, target.Position, speed, homing: true,
-                    launchHeight: _launchHeight);
+                RefreshLive(system, target, speed);
             return true;
         }
         _position = target.Position;
@@ -391,26 +393,27 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
         var length = Math.Sqrt(dx * dx + dz * dz);
         var direction = length > 1e-9 ? new Position3(dx / length, 0.0, dz / length) : new Position3(0.0, 0.0, 1.0);
         var speed = _cast.Data.MissileSpeed;
-        // Batch 481b: a launch height starts the missile above the ground point and lets it fall at the rate the flight covers ground.
-        var raised = _launchHeight == 0.0 ? start : new Position3(start.X, start.Y + HeightAt(_position, target.Position), start.Z);
-        var fall = _launchHeight == 0.0 ? 0.0 : -_launchHeight * speed / Math.Max(Distance(_origin, target.Position), 1e-9);
+        var raised = ChampionSpellSupport.Raised(start, _launchHeight);
         system.Effects.SendMissile(Caster, _castInfo, raised, direction,
-            new Position3(direction.X * speed, fall, direction.Z * speed), raised, end, Ground(system, Caster.Position),
+            new Position3(direction.X * speed, 0.0, direction.Z * speed), raised, end, Ground(system, Caster.Position),
             needsCastAnnouncement: true);
         return true;
     }
 
     /// <summary>
-    /// Batch 481b (Reconstruction): the missile's height above its ground point. A launch height (the guardian's crystal, see
-    /// <c>OdinGuardianShot</c>) lies over the origin and falls in proportion to the horizontal distance flown to the target, so the shot
-    /// leaves the bone and lands on the target's ground. Zero for every other missile.
+    /// The live missile for a view that first sees it in flight. 3.12: it is still at its launch height over the ground (homing missiles of the 3.11
+    /// and 3.12 replays joined in flight: 77 of 110 at 100, start and position alike); its end is the target's ground point.
     /// </summary>
-    private double HeightAt(Position2 position, Position2 end)
+    private void RefreshLive(SpellSystem system, Entity target, double speed)
     {
-        if (_launchHeight == 0.0) return 0.0;
-        var total = Distance(_origin, end);
-        var flown = total <= 1e-9 ? 1.0 : Math.Clamp(Distance(_origin, position) / total, 0.0, 1.0);
-        return _launchHeight * (1.0 - flown);
+        if (_castInfo.MissileNetId == 0) return;
+        var start = ChampionSpellSupport.Raised(Ground(system, _origin), _launchHeight);
+        var current = ChampionSpellSupport.Raised(Ground(system, _position), _launchHeight);
+        var length = Distance(_origin, target.Position);
+        var life = length <= 1e-9 ? 0.0f : (float)Math.Clamp(Distance(_origin, _position) / length, 0.0, 1.0);
+        var direction = ChampionSpellSupport.Direction(_position, target.Position);
+        system.Effects.RefreshMissile(Caster, _castInfo, current, direction, new Position3(direction.X * speed, 0.0, direction.Z * speed),
+            start, Ground(system, target.Position), Ground(system, Caster.Position), _castInfo.LaunchPosition, checked((float)speed), life);
     }
 
     private static double Distance(Position2 a, Position2 b)
@@ -500,6 +503,11 @@ internal sealed class BbSpellProjectile : ISharedSpellProjectile, ILaunchAnnounc
     {
         var before = _host.Channels.Of(Caster);
         _atWindupEnd?.Invoke();
+        if (_cast.AtCastFrame)
+        {
+            _host.Router.RunCastFrameHooks(Caster, _slot, _cast.Data.Name, _script, _rank);
+            _host.Spells.FinishChampionCast(Caster, _slot, _cast);
+        }
         if (reached <= 1e-9 || _host.Channels.Of(Caster) is not { } channel || ReferenceEquals(channel, before)) return;
         channel.Remaining += reached;
         channel.Elapsed -= reached;

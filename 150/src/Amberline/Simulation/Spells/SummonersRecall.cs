@@ -26,7 +26,7 @@ public sealed partial class SpellSystem
             return false;
         // ZhonyasRingShield explicitly seals both summoner slots. This gate
         // precedes every summoner family, including the advanced spells.
-        if (hero.Buffs.Any(buff => buff.Name == "ZhonyasRingShield")) return false;
+        if (hero.Buffs.Any(buff => StasisBuffs.Is(buff.Name))) return false;
         // The same gate for a slot a script sealed (SpellSlotSeals); a queued cast meets it again at the landing.
         if (hero.SpellSeals.IsSealed(true, request.Slot)) return false;
         EnsureSpellLists(hero);
@@ -349,7 +349,7 @@ public sealed partial class SpellSystem
         var name = SummonerSpellName(hero, request.Slot);
         if (name is null || !AnnouncesUnitTarget(name) || name == "SummonerTeleport") return null;
         if (!SummonerCasterGate(hero, name) || hero.SummonerCooldowns[request.Slot] > 0.0 ||
-            hero.Buffs.Any(buff => buff.Name == "ZhonyasRingShield")) return null;
+            hero.Buffs.Any(buff => StasisBuffs.Is(buff.Name))) return null;
         var target = _world.Get(request.TargetNetId);
         return target is not null && SummonerTargetLegal(hero, name, target) &&
                Distance(hero.Position, target.Position) > SummonerCastRange(name) ? target : null;
@@ -555,10 +555,4 @@ public sealed partial class SpellSystem
         buff.Type is BuffType.Stun or BuffType.Silence or BuffType.Taunt or BuffType.Fear or BuffType.Sleep or
             BuffType.Suppression or BuffType.Invulnerability or BuffType.Charm or BuffType.Knockup or BuffType.Knockback ||
         buff.Payload.ActionDisabled || buff.Payload.Silence || buff.Payload.Silenced);
-
-    // Only SummonerFlash (CanMove) and SummonerRevive (dead owner) ship a
-    // CanCastBuildingBlocks; both refuse a dashing owner, so neither queues.
-    private static bool SummonerRefusesDash(Entity hero, int slot) =>
-        slot < hero.SummonerSpells.Count && hero.SummonerSpells[slot] != "TeleportCancel" &&
-        SummonerLoadout.CanonicalFromDisplay(hero.SummonerSpells[slot]) is "SummonerFlash" or "SummonerRevive";
 }

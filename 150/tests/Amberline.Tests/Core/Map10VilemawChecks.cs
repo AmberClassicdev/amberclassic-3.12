@@ -18,7 +18,7 @@ namespace Amberline.Tests;
 /// production binds it; a hit wakes its rotation (TT_ActionTimer / TT_ActionTimer2). The rotation follows Riot's one replayed Vilemaw fight
 /// (LoLReplay 1.0.0.151 spectator 0b45a6be): Vilemaw never turns and aims by animation; Webbing (TT_SpiderbossAttack) beyond reach adds four
 /// stacks of Corrosion, Vile Sting comes as a pair (TT_SpiderbossAttack2 then 3, 0.52 s apart) that strikes the ground at the champion, then the
-/// Smash three times (three slams on a line, the first one striking), and the Vortex (TT_SpiderbossVortex) waits 20 s from the first hit.
+/// Smash three times (three slams on a line, the first one striking), and the Vortex (TT_SpiderbossVortex) replaces a Webbing.
 /// </summary>
 public static class Map10VilemawChecks
 {
@@ -129,30 +129,66 @@ public static class Map10VilemawChecks
         }
     }
 
-    [Check("map10.vilemaw-vortex-waits-then-pulls-the-cone", Serial = true, TimeoutSeconds = 300)]
-    public static void VortexWaitsThenPullsTheCone()
+    // Riot's 3.03 and 3.10 replays (12 casts, 15 champions pulled): cast on Vilemaw itself, the pull 0.83 to 0.90 s after the cast whatever the distance, up to 60
+    // degrees off the front, to 98-102 from the centre at 798-847, under a stun of 0.5 s that ends with a shorter pull; then Vilemaw pushes them out.
+    [Check("map10.vilemaw-vortex-pulls-everybody-around-into-its-body", Serial = true, TimeoutSeconds = 300)]
+    public static void VortexPullsEverybodyAround()
     {
         using var lair = Lair.Open();
         var (vilemaw, hero, other) = (lair.Vilemaw, lair.Order, lair.Chaos);
-        lair.Place(hero, 0.0, 650.0); // in front, the closest champion, beyond reach: the Vortex's target
-        lair.Place(other, 75.0, Gap(vilemaw, other, 900.0)); // to the side, farther, outside the cone
+        double Now() => lair.Runtime.World.Clock.Now();
+        lair.Place(hero, 0.0, 650.0); // beyond the stings' reach
+        lair.Place(other, 55.0, 720.0);
         lair.Wake(hero);
-        lair.RunUntil(4.0, () => false);
-        TestAssert.False(Has(hero, "TT_SpiderbossVortexStun"), "no Vortex in the first seconds (Riot: none in a 12 s fight)");
-        TestAssert.True(lair.Casts("TT_SpiderbossAttack") > 0, "Webbing meanwhile");
-        TestAssert.True(Has(vilemaw, "TT_SpiderbossVortexCD"), "the first hit starts the Vortex's wait");
-        var timeline = lair.RunUntil(20.0, () => Has(hero, "TT_SpiderbossVortexStun"));
-        TestAssert.True(Has(hero, "TT_SpiderbossVortexStun"), "the Vortex reels in its target once ready; " + timeline);
-        var reelStart = lair.Runtime.World.Clock.Now();
-        var otherStart = other.Position;
-        TestAssert.True(hero.Buffs.Any(buff => buff.Name == "TT_SpiderbossVortexStun" && buff.Type == BuffType.Stun), "the reel stuns");
-        TestAssert.Equal(1, lair.Casts("TT_SpiderbossVortex"), "the reel comes from Vilemaw's Vortex (Data*Spell1), cast at the champion");
-        TestAssert.False(Has(other, "TT_SpiderbossVortexStun"), "a champion to the side is outside the cone");
+        TestAssert.False(Has(vilemaw, "TT_SpiderbossVortexCD"), "the Vortex is ready from the first hit");
+        var timeline = lair.RunUntil(60.0, () => lair.Casts("TT_SpiderbossVortex") > 0);
+        TestAssert.Equal(1, lair.Casts("TT_SpiderbossVortex"), "the Vortex comes instead of a Webbing; " + timeline);
+        var cast = Now();
+        timeline = lair.RunUntil(2.0, () => hero.ForcedMove is not null);
+        TestAssert.Near(0.85, Now() - cast, 0.08, "the pull after the cast's delay; " + timeline);
+        var pull = Now();
+        foreach (var unit in new[] { hero, other })
+        {
+            var move = unit.ForcedMove;
+            TestAssert.True(move is not null, "both are pulled, the one 55 degrees to the side too");
+            TestAssert.Near(100.0, Distance(move!.Destination, vilemaw.Position), 3.0, "to 100 from Vilemaw's centre");
+            TestAssert.True(move.Speed is >= 799.0 and <= 851.0, $"at 800 to 850 ({move.Speed:0})");
+            var stun = unit.Buffs.Single(buff => buff.Name == "TT_SpiderbossVortexStun");
+            TestAssert.Equal(BuffType.Stun, stun.Type, "the reel stuns");
+        }
         lair.RunUntil(2.0, () => !Has(hero, "TT_SpiderbossVortexStun"));
-        TestAssert.Near(1.4, lair.Runtime.World.Clock.Now() - reelStart, 0.27, "the reel lasts the record's ChannelDuration (1.4 s), to the carrier's pass (0.267 s)");
-        var gap = Distance(hero.Position, vilemaw.Position) - hero.CombatRadius - vilemaw.CombatRadius;
-        TestAssert.True(gap < 100.0, $"the reel pulls the target to Vilemaw (gap {gap:0.0} between the bodies)");
-        TestAssert.Near(Distance(otherStart, other.Position), 0.0, 1e-6, "the champion outside the cone stays");
+        TestAssert.Near(0.6, Now() - pull, 0.2, "for 0.5 s, to the buff's pass");
+        var nearest = 1e9;
+        lair.RunUntil(3.0, () =>
+        {
+            nearest = Math.Min(nearest, Distance(hero.Position, vilemaw.Position));
+            return nearest < 110.0 && Distance(hero.Position, vilemaw.Position) > 290.0;
+        });
+        TestAssert.True(nearest < 110.0, $"the pull goes to its end after the stun ({nearest:0})");
+        TestAssert.True(Distance(hero.Position, vilemaw.Position) > 290.0, "then Vilemaw pushes the champion out");
+        TestAssert.False(Has(hero, "TT_SpiderbossVortexStun") || Has(other, "TT_SpiderbossVortexStun"), "nobody stays stunned");
+        TestAssert.True(Has(vilemaw, "TT_SpiderbossVortexCD"), "the next Vortex waits");
+        TestAssert.Equal(0, lair.Failures.Count, "no script failure: " + string.Join("; ", lair.Failures));
+    }
+
+    // A pull shorter than the stun ends it (Riot: 0.36 s for a champion pulled from 343).
+    [Check("map10.vilemaw-vortex-stun-ends-with-a-short-pull", Serial = true, TimeoutSeconds = 300)]
+    public static void VortexStunEndsWithAShortPull()
+    {
+        using var lair = Lair.Open();
+        var (vilemaw, hero) = (lair.Vilemaw, lair.Order);
+        lair.Place(lair.Chaos, 0.0, 4000.0);
+        lair.Place(hero, 0.0, 650.0);
+        lair.Wake(hero);
+        lair.RunUntil(60.0, () => lair.Casts("TT_SpiderbossVortex") > 0);
+        lair.Place(hero, 30.0, 340.0); // while the Vortex is being cast
+        lair.RunUntil(2.0, () => Has(hero, "TT_SpiderbossVortexStun"));
+        TestAssert.True(Has(hero, "TT_SpiderbossVortexStun"), "the reel stuns");
+        var start = lair.Runtime.World.Clock.Now();
+        lair.RunUntil(1.0, () => !Has(hero, "TT_SpiderbossVortexStun"));
+        var lasted = lair.Runtime.World.Clock.Now() - start;
+        TestAssert.True(lasted is > 0.25 and < 0.42, $"the stun ends with the pull ({lasted:0.00} s)");
+        TestAssert.Near(100.0, Distance(hero.Position, vilemaw.Position), 6.0, "at 100 from Vilemaw's centre");
         TestAssert.Equal(0, lair.Failures.Count, "no script failure: " + string.Join("; ", lair.Failures));
     }
 
@@ -245,6 +281,78 @@ public static class Map10VilemawChecks
         TestAssert.Equal(0, lair.Failures.Count, "no script failure: " + string.Join("; ", lair.Failures));
     }
 
+    // Reported 29 December 2026: a champion could stay inside Vilemaw. Riot's server moves out the one a dash brought there (15 pushes in 10 replays,
+    // 3.03 and 3.10): 300 from the centre, within 60 degrees of Vilemaw's front, at the champion's movement speed, its facing kept, its attack resumed.
+    // One that stands at 157 or more stays (Lee Sin 3.8 s).
+    [Check("map10.vilemaw-pushes-out-a-champion-inside", Serial = true, TimeoutSeconds = 300)]
+    public static void PushesOutAChampionInside()
+    {
+        using var lair = Lair.Open("Garen");
+        var (vilemaw, hero, other) = (lair.Vilemaw, lair.Order, lair.Chaos);
+        lair.Place(other, 0.0, 4000.0);
+        lair.RunUntil(1.0, () => false); // Vilemaw's buff has begun its passes
+        var ends = new List<double>();
+        foreach (var (degrees, depth) in new[] { (0.0, 20.0), (90.0, 60.0), (180.0, 100.0), (-90.0, 118.0), (180.0, 60.0), (45.0, 1.0) })
+        {
+            lair.Place(hero, degrees, depth);
+            lair.Runtime.Movement.Teleported(hero);
+            var facing = hero.Facing;
+            var attacks = ends.Count > 0; // the first one has no order: an attack turns the champion by itself
+            if (attacks) lair.Runtime.Spells.HeroOrders!.ResumeExplicitAttack(hero, vilemaw.NetId, vilemaw.Position, false);
+            var entered = lair.Runtime.World.Clock.Now();
+            var timeline = lair.RunUntil(0.4, () => hero.ForcedMove is not null);
+            TestAssert.True(hero.ForcedMove is not null, $"pushed from {depth:0} at {degrees:0} degrees; " + timeline);
+            TestAssert.True(lair.Runtime.World.Clock.Now() - entered <= 0.35, "within the pass");
+            var move = hero.ForcedMove!;
+            TestAssert.Near(hero.Speed, move.Speed, 0.5, "at the champion's movement speed");
+            TestAssert.Near(300.0, Distance(move.Destination, vilemaw.Position), 3.0, "to 300 from the centre");
+            var ahead = Angle(vilemaw, move.Destination);
+            TestAssert.True(Math.Abs(ahead) <= 61.0, $"in front of Vilemaw ({ahead:0} degrees)");
+            ends.Add(ahead);
+            if (!attacks) TestAssert.Near(1.0, facing.X * hero.Facing.X + facing.Z * hero.Facing.Z, 0.01, "the facing is kept");
+            lair.RunUntil(1.5, () => hero.ForcedMove is null);
+            TestAssert.True(Distance(hero.Position, vilemaw.Position) > 290.0, "and lands there");
+            if (!attacks) continue;
+            var health = vilemaw.Health;
+            lair.RunUntil(3.0, () => vilemaw.Health < health);
+            TestAssert.True(vilemaw.Health < health, "the champion goes back to its attack");
+            hero.AttackTarget = null;
+        }
+        TestAssert.True(ends.Max() - ends.Min() > 5.0, "the direction varies: " + string.Join(", ", ends.Select(end => end.ToString("0"))));
+
+        lair.Place(hero, 0.0, 157.0);
+        lair.Runtime.Movement.Teleported(hero);
+        var pushed = false;
+        lair.RunUntil(1.5, () => pushed |= hero.ForcedMove is not null);
+        TestAssert.False(pushed, "a champion at 157 is left there");
+        TestAssert.Equal(0, lair.Failures.Count, "no script failure: " + string.Join("; ", lair.Failures));
+    }
+
+    // Xin Zhao's Audacious Charge ends on Vilemaw in the same replays: the dash runs to its end, then the push.
+    [Check("map10.vilemaw-pushes-out-after-the-dash-is-over", Serial = true, TimeoutSeconds = 300)]
+    public static void PushesOutAfterTheDashIsOver()
+    {
+        using var lair = Lair.Open("Garen");
+        var (vilemaw, hero) = (lair.Vilemaw, lair.Order);
+        lair.Place(lair.Chaos, 0.0, 4000.0);
+        lair.Place(hero, 0.0, 120.0);
+        lair.Runtime.Movement.Teleported(hero);
+        // A slow move across Vilemaw, longer than two passes.
+        lair.Runtime.Movement.StartForcedMove(hero.NetId, new ForcedMoveState(vilemaw.Position, 150.0, 5.0, hero.NetId, "check", false), cancelOrder: true);
+        var inside = hero.ForcedMove;
+        lair.RunUntil(0.7, () => false);
+        TestAssert.True(ReferenceEquals(inside, hero.ForcedMove), "the dash is not cut short");
+        var timeline = lair.RunUntil(2.5, () => Distance(hero.Position, vilemaw.Position) > 290.0);
+        TestAssert.True(Distance(hero.Position, vilemaw.Position) > 290.0, "then the champion is moved out; " + timeline);
+    }
+
+    /// <summary>Degrees between Vilemaw's front and <paramref name="point"/>.</summary>
+    private static double Angle(Entity vilemaw, Position2 point)
+    {
+        var (x, z) = (point.X - vilemaw.Position.X, point.Z - vilemaw.Position.Z);
+        return Math.Atan2(vilemaw.Facing.X * z - vilemaw.Facing.Z * x, vilemaw.Facing.X * x + vilemaw.Facing.Z * z) * 180.0 / Math.PI;
+    }
+
     // Riot's server replicated Vilemaw's action state as 0x0A from its spawn (OnReplication 0xC1, LoLReplay 1.0.0.151 spectators 0b45a6be, 8c52f4f3
     // and 6204835c): it can cast and is immovable, it neither attacks nor moves, as the Baron. Leashed.luaobj 1.0.0.150 then gives up a target out of
     // an immovable monster's attack range (TimerAttack: GetAmImmovable -> Retreat) and Vilemaw leaves the fight until somebody hits it again.
@@ -266,7 +374,7 @@ public static class Map10VilemawChecks
         TestAssert.Equal("engage", vilemaw.NeutralState, "the fight goes on while the champion stays in range");
 
         vilemaw.Health = vilemaw.MaxHealth * 0.5;
-        lair.Place(hero, 0.0, 3000.0);
+        lair.Place(hero, 0.0, 2400.0); // not beside the other: a sting under way strikes around its target
         lair.RunUntil(3.0, () => false);
         TestAssert.True(vilemaw.AttackTarget is null, "the champion out of attack range is given up");
         TestAssert.True(vilemaw.NeutralState != "engage", $"Vilemaw left the fight ({vilemaw.NeutralState})");

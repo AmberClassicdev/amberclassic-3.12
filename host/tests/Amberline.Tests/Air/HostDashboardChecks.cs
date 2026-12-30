@@ -308,10 +308,7 @@ public static class HostDashboardChecks
             // The firewall card is hidden as Unreadable; a pass that reads Blocked shows the Blocked card, and the Unreadable entry goes.
             using (var hide = await client.PostAsync(HostDashboard.PagePath + "/hide", Form(token, ("code", "A-NET-02"), ("subject", "Unreadable"))))
                 TestAssert.Equal(HttpStatusCode.Redirect, hide.StatusCode, "Hide the unreadable firewall");
-            firewall.Shown = [new ShownRule("Amberline block", new Dictionary<string, string>
-            {
-                ["Enabled"] = "Yes", ["Direction"] = "In", ["Action"] = "Block", ["Program"] = Environment.ProcessPath!,
-            })];
+            firewall.Shown = [new ShownRule("Amberline block", Enabled: true, Inbound: true, Program: Environment.ProcessPath!)];
             using (var answer = await client.PostAsync(HostDashboard.PagePath + "/network", Form(token)))
                 TestAssert.Equal(HttpStatusCode.Redirect, answer.StatusCode, "Test again");
             status = await StatusAsync(client);
@@ -1243,7 +1240,7 @@ public static class HostDashboardChecks
 
     /// <summary>
     /// The firewall read-back as a list: no Amberline rule until the elevation ran (or <see cref="Added"/>), then <see cref="Allowed"/> as
-    /// netsh prints them; an elevation replaces them with <see cref="Next"/> when it is set.
+    /// Windows gives them; an elevation replaces them with <see cref="Next"/> when it is set.
     /// </summary>
     internal sealed class FakeFirewall
     {
@@ -1254,11 +1251,7 @@ public static class HostDashboardChecks
         public List<ElevatedCommand> Commands { get; } = [];
 
         public Task<IReadOnlyList<ShownRule>?> ReadAsync(CancellationToken cancel) => Task.FromResult<IReadOnlyList<ShownRule>?>(_added
-            ? [.. Allowed.Select(rule => new ShownRule(rule.Name, new Dictionary<string, string>
-            {
-                ["Enabled"] = "Yes", ["Direction"] = "In", ["Profiles"] = "Domain,Private,Public", ["Action"] = "Allow",
-                ["Program"] = rule.Program, ["Protocol"] = rule.Protocol, ["LocalPort"] = rule.LocalPort,
-            }))]
+            ? [.. Allowed.Select(rule => new ShownRule(rule.Name, true, true, true, ShownRule.EveryProfile, rule.Protocol == "TCP" ? 6 : 17, rule.LocalPort, rule.Program))]
             : []);
 
         public Task<int?> RunAsync(ElevatedCommand command, CancellationToken cancel)

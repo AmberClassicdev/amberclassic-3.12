@@ -42,10 +42,18 @@ public static partial class ChampionLiveRegressionChecks
         using var _ = match;
         match.Runtime.HeroStats.Refresh(fiora);
         var moveSpeed = fiora.Speed;
+        // The way left in contact is shorter than one champion tick, so the move is over within its step: its speed is read in its packet.
+        var now = 0.0;
+        var wire = new BbM3.WireCapture(() => now);
+        match.Runtime.Delivery.AddObserver(new Amberline.Network.Replication.ReplicationObserver(9001, fiora.Team, fiora.NetId, wire, ready: true));
         TestAssert.True(Cast150(match, fiora, 0, annie.Position, annie), "Lunge casts");
-        var (length, speed) = LongestMove150(match, fiora, 1.0);
-        TestAssert.True(length > 30.0, $"Fiora dashes ({length:0})");
-        TestAssert.Near(1200.0 + moveSpeed, speed, 1.0, $"1200 + her move speed ({moveSpeed:0})");
+        for (; now < 1.0; now += 1.0 / 30.0) match.Runtime.Tick(1.0 / 30.0);
+        var speeds = wire.Packets.Where(packet => packet.Packet.Plaintext.Span[0] == Amberline.Network.Protocol.VisionPackets.DashOpcode)
+            .Select(packet => Amberline.Network.Diagnostics.WirePacketDecoder.Decode(packet.Packet.Plaintext.Span, packet.Packet.Channel).Fields)
+            .Where(fields => fields.GetValueOrDefault("unit_netid") is uint unit && unit == fiora.NetId)
+            .Select(fields => Convert.ToDouble(fields["speed"])).ToList();
+        TestAssert.True(speeds.Count > 0, "Fiora dashes");
+        TestAssert.Near(1200.0 + moveSpeed, speeds[0], 1.0, $"1200 + her move speed ({moveSpeed:0})");
     }
 
     // 1.0.0.148, 149 and 151: 92 champions pushed, median 300.

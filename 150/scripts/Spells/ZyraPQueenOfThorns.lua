@@ -1,7 +1,8 @@
 -- Zyra, Rise of the Thorns: her plant form, the zombie life ZyraPassiveDeathDisplay starts (see it for the sources). NOT RETAIL: written
 -- for Amberline. For the buff's 8 s she stands where she fell, out of reach, and her four ability slots hold the thorn
 -- (ZyraPassiveDeathManager; ZyraPassiveDeathManagerFire, the record with zyra_passive_plant_mis_fire.troy, for Wildfire Zyra, skin 1, whose
--- particles are the _hellvine ones). The slots open 2 s after her death (the tooltip's "After 2 seconds"). One thorn: firing it closes the
+-- particles are the _hellvine ones). The slots open 1.5 s after her death, with the plant
+-- (the tooltip says 2 s; 45 thorns of the 3.11 to 3.13 replays: the first 1.58 s after it, 20 before 2 s). One thorn: firing it closes the
 -- four slots, and the life ends 1 s later (ZyraPQueenOfThornsCD); unfired, it ends with the buff. The end forces her dead (BBForceDead,
 -- as KogMawIcathianSurprise does) and gives her spells back with what is left of their cooldowns.
 -- Reconstruction, no 2012 source: what her body plays (the Death clip held from 2.25 s, Idle1 played as Underground), the hidden health
@@ -34,10 +35,10 @@ OnBuffActivateBuildingBlocks = {
     { Function = BBSetSpell, Params = { TargetVar = "Owner", SlotBook = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 2, SpellName = "ZyraPassiveDeathManager" } },
     { Function = BBSetSpell, Params = { TargetVar = "Owner", SlotBook = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 3, SpellName = "ZyraPassiveDeathManager" } },
   } },
-  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 0, Src = 2, BroadcastEvent = false } },
-  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 1, Src = 2, BroadcastEvent = false } },
-  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 2, Src = 2, BroadcastEvent = false } },
-  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 3, Src = 2, BroadcastEvent = false } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 0, Src = 1.5, BroadcastEvent = false } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 1, Src = 1.5, BroadcastEvent = false } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 2, Src = 1.5, BroadcastEvent = false } },
+  { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots, SlotNumber = 3, Src = 1.5, BroadcastEvent = false } },
   { Function = BBSetStatus, Params = { Status = SetTargetable, TargetVar = "Owner", SrcValue = false } },
   { Function = BBSetStatus, Params = { Status = SetInvulnerable, TargetVar = "Owner", SrcValue = true } },
   { Function = BBSetStatus, Params = { Status = SetCanMove, TargetVar = "Owner", SrcValue = false } },

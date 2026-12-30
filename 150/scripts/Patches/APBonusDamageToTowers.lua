@@ -4,11 +4,14 @@
 --   code. The values come from Talents/<id>.lua, which give their sources.
 -- 511 Ignite: +5 and +5 while it is on cooldown (values: client text). 541: twice the share on a melee champion. 611 Heal: +5 Health per
 --   level (client text).
--- 612: the share of missing Health, per second. 651: once a second, enemy champions in sight within 700 (LoL wiki, page Defender; the
---   period is the one of the 1.0.0.132 script of MonkeyKingPassive). 712: MasteryInitiator, 5 seconds, measured on 3.12 replays.
+-- 612: the share of missing Health, per second. 651: every 0.5 s, enemy champions in sight within 700 (LoL wiki, page Defender; the period from
+--   the replays of 3.11 to 3.13: 1,440 changes of 1 to 3 armor and magic resist come two updates of 0.25 s after the last, 66 come one
+--   after). 712: MasteryInitiator, 5 seconds, measured on 3.12 replays.
 -- 544: magic damage before the attack's own, never on a turret. 551: client text, 2 seconds. 751: 3 and 5 gold, 5 seconds (client text).
--- 642: the same effects as Hardening, the Tenacity buff of the items, which reads both shares together (HeroStats) when the champion holds
---   it.
+-- Tenacity (642, items, Courage, Burning Agony, Ionian Fervor, Cleanse): one rule for every source (patch notes V3.01: champions "now gain tenacity instead",
+--   it "stacks with item tenacity, mastery tenacity and Cleanse"). In the 3.11 to 3.13 replays (3,500 enemy buffs on a champion with some, against
+--   mPercentCCReduction) it shortens stuns, silences, taunts, slows, snares, fears, charms, blinds and flees, never below 0.3 s: a control of 0.25 s
+--   lasts 0.3 s. Every other type keeps its duration, knock-ups and knock-backs (555 of 555) included.
 Patches = {
   { Global = "BuffOnUpdateStatsBuildingBlocks", Append = {
     { Function = BBIf, Params = { Src1Var = "offensiveMastery", Src1VarTable = "AvatarVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
@@ -71,7 +74,7 @@ Patches = {
   } },
   { Global = "BuffOnUpdateActionsBuildingBlocks", Append = {
     { Function = BBIf, Params = { Src1Var = "MasteryDefenderAmt", Src1VarTable = "AvatarVars", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
-      { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 1, TrackTimeVar = "DefenderTime", TrackTimeVarTable = "InstanceVars", ExecuteImmediately = true }, SubBlocks = {
+      { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 0.5, TrackTimeVar = "DefenderTime", TrackTimeVarTable = "InstanceVars", ExecuteImmediately = true }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "DefenderCount", SrcValue = 0 } },
         { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 700, Flags = "AffectEnemies AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
           { Function = BBCanSeeTarget, Params = { ViewerVar = "Owner", TargetVar = "Unit", ResultVar = "CanSee" } },
@@ -88,7 +91,9 @@ Patches = {
       { Function = BBIf, Params = { Src1Var = "Target", CompareOp = CO_IS_NOT_TURRET }, SubBlocks = {
         { Function = BBGetStat, Params = { Stat = GetFlatMagicDamageMod, TargetVar = "Owner", DestVar = "SpellswordPower" } },
         { Function = BBMath, Params = { DestVar = "SpellswordDamage", MathOp = MO_MULTIPLY, Src1Var = "SpellswordPower", Src1Value = 0, Src2Var = "MasterySpellswordAmt", Src2Value = 0, Src2VarTable = "AvatarVars" } },
-        { Function = BBIf, Params = { Src1Var = "SpellswordDamage", CompareOp = CO_GREATER_THAN, Value2 = 0 }, SubBlocks = {
+        -- Under 1 (less than 20 ability power) Riot deals nothing: 3.11 and 3.12 replays, 1 233 of 1 241 such attacks of
+        -- 13 champions show no hit of that size, while those worth 1.05 and more show it.
+        { Function = BBIf, Params = { Src1Var = "SpellswordDamage", CompareOp = CO_GREATER_THAN_OR_EQUAL, Value2 = 1 }, SubBlocks = {
           { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Target", Damage = 0, DamageVar = "SpellswordDamage", DamageType = MAGIC_DAMAGE, SourceDamageType = DAMAGESOURCE_PROC, PercentOfAttack = 1, SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
         } },
       } },
@@ -124,37 +129,41 @@ Patches = {
     } },
   } },
   { Global = "BuffOnAllowAddBuildingBlocks", Append = {
-    { Function = BBIf, Params = { Src1Var = "MasteryTenaciousAmt", Src1VarTable = "AvatarVars", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
-      { Function = BBIfNotHasBuff, Params = { OwnerVar = "Owner", CasterVar = "Owner", BuffName = "Hardening" }, SubBlocks = {
-        { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_DIFFERENT_TEAM, Src2Var = "Attacker" }, SubBlocks = {
-          { Function = BBMath, Params = { DestVar = "TenaciousShare", MathOp = MO_SUBTRACT, Src1Value = 1, Src2Var = "MasteryTenaciousAmt", Src2VarTable = "AvatarVars", Src2Value = 0 } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Snare }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Slow }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Fear }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Net }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Sleep }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Stun }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Taunt }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Silence }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
-          { Function = BBIf, Params = { Src1Var = "Type", CompareOp = CO_EQUAL, Value2 = BUFF_Blind }, SubBlocks = {
-            { Function = BBMath, Params = { DestVar = "Duration", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenaciousShare", Src2Value = 0 } },
-          } },
+    { Function = BBGetStat, Params = { Stat = GetPercentHardnessMod, TargetVar = "Owner", DestVar = "Tenacity" } },
+    { Function = BBIf, Params = { Src1Var = "Tenacity", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_DIFFERENT_TEAM, Src2Var = "Attacker" }, SubBlocks = {
+        { Function = BBMath, Params = { DestVar = "TenacityLeft", MathOp = MO_SUBTRACT, Src1Value = 1, Src2Var = "Tenacity", Src2Value = 0 } },
+        { Function = BBMath, Params = { DestVar = "Shorter", MathOp = MO_MULTIPLY, Src1Var = "Duration", Src1Value = 0, Src2Var = "TenacityLeft", Src2Value = 0 } },
+        { Function = BBMath, Params = { DestVar = "Shorter", MathOp = MO_MAX, Src1Value = 0.3, Src2Var = "Shorter", Src2Value = 0 } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Snare }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Slow }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Fear }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Sleep }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Stun }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Taunt }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Silence }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Blind }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Charm }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Type312", CompareOp = CO_EQUAL, Value2 = BUFF_Flee }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Duration", SrcVar = "Shorter" } },
         } },
       } },
     } },

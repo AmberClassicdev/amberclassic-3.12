@@ -63,7 +63,7 @@ OnBuffActivateBuildingBlocks = {
 }
 -- Attacks on wards do not use a charge (patch notes, V3.03).
 BuffOnLaunchAttackBuildingBlocks = {
-  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", BuffName = "SharedWardBuff" }, SubBlocks = {
+  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", CasterVar = "Nothing", BuffName = "SharedWardBuff" }, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "Launches", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_GREATER_THAN }, SubBlocks = {
       { Function = BBMath, Params = { Src1Var = "Launches", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1,
           DestVar = "Launches", DestVarTable = "InstanceVars", MathOp = MO_SUBTRACT } },
@@ -92,7 +92,7 @@ BuffOnLaunchAttackBuildingBlocks = {
   } },
 }
 BuffOnHitUnitBuildingBlocks = {
-  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", BuffName = "SharedWardBuff" }, SubBlocks = {
+  { Function = BBIfNotHasBuff, Params = { OwnerVar = "Target", CasterVar = "Nothing", BuffName = "SharedWardBuff" }, SubBlocks = {
     { Function = BBMath, Params = { Src1Var = "Hits", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, DestVar = "Hits",
         DestVarTable = "InstanceVars", MathOp = MO_SUBTRACT } },
     { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 1 } },

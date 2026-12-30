@@ -258,6 +258,13 @@ public sealed class MatchRuntime : IDisposable
         _fidelityTrace?.Dispose();
     }
 
+    /// <summary>
+    /// The server loop's step. Riot's 3.11 and 3.12 replays: the 0.25 s pass of the buffs (SpellSystem.StepSelfUpdate) comes every 0.2590 to
+    /// 0.2599 s (seven replays, 28 667 intervals), 8 frames of 0.0324 s. At 1/30 s the pass was 0.2667 s: every buff that ends on it, and every
+    /// periodic, ran late (Prowl 2.40 s for 2.08 s, Yordle Snap Trap's sight 8.27 s for 8.04 s) or, for a buff of 1.05 s, a whole pass early.
+    /// </summary>
+    public const double FrameSeconds = 0.0324;
+
     /// <summary>Runs one source-ordered simulation step through the real driver.</summary>
     /// <param name="dt">Game time to run.</param>
     /// <param name="owedSeconds">Game time the server loop owes the wall clock when it calls, dt included; null when no wall clock drives the match (tools, checks).</param>
@@ -273,7 +280,7 @@ public sealed class MatchRuntime : IDisposable
             Delivery.Flush();
             return;
         }
-        const double maximumStep = 1.0 / 30.0;
+        var maximumStep = owedSeconds is null ? 1.0 / 30.0 : FrameSeconds;
         const double epsilon = 1e-12;
         // What the match still owes the wall clock after each step: the debt the server loop came with, less the steps run, plus the time
         // this call has taken so far (its packets leave when it returns).
@@ -310,6 +317,35 @@ public sealed class MatchRuntime : IDisposable
     private const double ShopEnabledPeriod = 60.0;
     private double _nextShopEnabled;
 
+    /// <summary>
+    /// The champion of a player who is not there walks to its team's spawn point, from the moment the connection is lost (eight
+    /// players in seven replays, two of them 3.12: all of them, those who never connected included; the +1000 of DisconnectTimer comes 60 s later). Patch notes V3.9:
+    /// "Summoners that disconnect while CC'ed will now properly run back to base", so the order is given again once it can walk.
+    /// </summary>
+    private void WalkAbsentPlayersHome()
+    {
+        if (!Session.Started || Session.Result is not null || Combat.GameOver || Combat.CurrentTime < _nextAbsentWalk) return;
+        _nextAbsentWalk = Combat.CurrentTime + 0.25;
+        foreach (var participant in Session.Participants)
+        {
+            if (participant.IsBot || participant.Hero is not { Alive: true } hero || !hero.MatchStatistics.IsDisconnected) continue;
+            var home = MapDefinitions.TeamSpawn(hero.Team);
+            bool AtHome(Position2 point) => Math.Pow(point.X - home.X, 2) + Math.Pow(point.Z - home.Z, 2) < 50.0 * 50.0;
+            if (AtHome(hero.Position) || hero.Waypoints.Count > 0 && AtHome(hero.Waypoints[^1])) continue;
+            if (hero.ForcedMove is not null || hero.ActiveScriptChannels > 0 || Spells.RecallRemaining(hero) > 0.0 ||
+                !Amberline.Simulation.Buffs.BuffLifecycle.ControlOf(hero).CouldMove ||
+                hero.Buffs.Any(buff => buff.Type is BuffType.Taunt or BuffType.Fear or BuffType.Charm or BuffType.Flee)) continue;
+            Combat.InterruptBasicAttack(hero);
+            hero.AttackTarget = null;
+            hero.HeroPursuit = null;
+            hero.HeroAutoAcquire = false;
+            var route = Spells.Movement.SetMoveOrder(hero.NetId, home);
+            if (route.Count > 0 && Spells.Effects.IsReferenceReady(hero)) Spells.Effects.SendWaypoints(hero, route, World.Clock.SyncId());
+        }
+    }
+
+    private double _nextAbsentWalk;
+
     private void RunSimulationStep(double dt)
     {
         var startedBefore = Session.Started;
@@ -319,6 +355,7 @@ public sealed class MatchRuntime : IDisposable
         if (!startedBefore && !Session.Started)
             return;
         SendShopEnabled();
+        WalkAbsentPlayersHome();
         // The routes of units the server walked away from the clients' drawing go out again before this step's flush (RouteDrift).
         RouteDrift.Step(dt, Delivery.Lateness, Delivery.CatchingUp);
         // Visibility is a source simulation phase. Flush it before the
@@ -519,6 +556,9 @@ internal sealed class CombatSpellAdapter : ISpellCombatService
 
     public double HealingMultiplier(Entity target) =>
         _combat.HealingReceivedMultiplier(target);
+
+    public double HealingMultiplier(Entity target, Entity? healer, double amount) =>
+        _combat.HealingReceivedMultiplier(target, healer, amount);
 
     public bool ApplyDamage(Entity source, Entity target, double amount,
         DamageType type, DamageSourceKind? sourceKind, double vampScale = 1.0) =>

@@ -1,8 +1,11 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Elastic Slingshot (E), 3.12.0.258, a charged spell like VarusQ. Riot = the
 -- 3.11 and 3.12 replays (3 games with Zac). The reach grows evenly from CastRange to CastRangeGrowthMax over CastRangeGrowthDuration (Riot
 -- sends the slot's new reach about ten times a second; this server does not, the client has the same three numbers). Letting go leaps to
--- the aim, at most that far. Zac does not move meanwhile; another order, a silence or a stun, or 4.5 s without letting go end the charge
--- with half of the price back and half of the cooldown (tooltip; Riot: 24 of 158 charges end without a leap, the longest after 4.58 s).
+-- the aim, at most that far and at most CastConeAngle (45) degrees to either side of where he faced when the charge began; an aim past that
+-- keeps its distance and comes to the edge (Riot: 133 leaps, none past 48 degrees; the three aimed 67, 73 and 162 degrees off land 43 to 46
+-- off). Riot's facing packets are the aim, then the first direction again; the cast's end names the aim itself. Zac does not move
+-- meanwhile; another order, a silence or a stun, or 4.5 s without letting go end the charge with half of the price back and half of the
+-- cooldown (tooltip; Riot: 24 of 158 charges end without a leap, the longest after 4.58 s).
 CanCastBuildingBlocks = {
   { Function = BBSetReturnValue, Params = { SrcValue = true } },
   { Function = BBIfHasBuff, Params = { OwnerVar = "Owner", AttackerVar = "Owner", BuffName = "ZacR" }, SubBlocks = {
@@ -67,14 +70,20 @@ BuffOnUpdateActionsBuildingBlocks = {
       { Function = BBMath, Params = { Src1Var = "Reach", Src1Value = 0, Src2Var = "Least", Src2Value = 0, DestVar = "Reach",
           MathOp = MO_ADD } },
       { Function = BBSetVarInTable, Params = { DestVar = "Aim", SrcVar = "ChargePosition", SrcVarTable = "CharVars" } },
+      { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 100, OffsetAngle = 0, PositionVar = "Front" } },
       { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "Aim" } },
-      { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "Aim", DestVar = "Distance" } },
-      { Function = BBIf, Params = { Src1Var = "Distance", Src2Var = "Reach", CompareOp = CO_GREATER_THAN }, SubBlocks = {
-        { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0,
-            PositionVar = "Aim" } },
-        { Function = BBSetVarInTable, Params = { DestVar = "Distance", SrcVar = "Reach" } },
-      } },
+      { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "Front" } },
       { Function = BBEndChargeCast150, Params = { OwnerVar = "Owner", SlotNumber = 2, AimVar = "Aim" } },
+      { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "Aim", DestVar = "Distance" } },
+      { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Var = "Reach", Src2Value = 0, DestVar = "Distance",
+          MathOp = MO_MIN } },
+      { Function = BBGetOffsetAngle, Params = { UnitVar = "Owner", OffsetPointVar = "Aim", OutputAngleVar = "Side" } },
+      { Function = BBGetSpellEffect, Params = { DestVar = "Cone", DataField = "CastConeAngle", SpellName = "ZacE" } },
+      { Function = BBMath, Params = { Src1Var = "Side", Src1Value = 0, Src2Var = "Cone", Src2Value = 0, DestVar = "Side", MathOp = MO_MIN } },
+      { Function = BBMath, Params = { Src1Var = "Cone", Src1Value = 0, Src2Value = -1, DestVar = "Cone", MathOp = MO_MULTIPLY } },
+      { Function = BBMath, Params = { Src1Var = "Side", Src1Value = 0, Src2Var = "Cone", Src2Value = 0, DestVar = "Side", MathOp = MO_MAX } },
+      { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Distance", OffsetAngle = 0,
+          OffsetAngleVar = "Side", PositionVar = "Aim" } },
       { Function = BBSetVarInTable, Params = { DestVar = "Aim", DestVarTable = "InstanceVars", SrcVar = "Aim" } },
       { Function = BBSpellBuffRemoveCurrent, Params = { TargetVar = "Owner" } },
     } },
@@ -110,9 +119,6 @@ OnBuffDeactivateBuildingBlocks = {
       { Function = BBEndChargeCast150, Params = { OwnerVar = "Owner", SlotNumber = 2, Failed = true } },
       { Function = BBIncHealth, Params = { TargetVar = "Owner", HealerVar = "Owner", Delta = 0, DeltaVar = "Back",
           DeltaVarTable = "InstanceVars" } },
-      { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
-      { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Start", Src2VarTable = "InstanceVars", Src2Value = 0,
-          DestVar = "Held", MathOp = MO_SUBTRACT } },
       { Function = BBGetSpellEffect, Params = { DestVar = "Cool", DataField = "Cooldown", SpellName = "ZacE", DataFieldByLevel = true,
           LevelVar = "Level", LevelVarTable = "InstanceVars" } },
       { Function = BBGetStat, Params = { Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat" } },
@@ -120,9 +126,7 @@ OnBuffDeactivateBuildingBlocks = {
       { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Var = "CooldownMult", Src2Value = 0, DestVar = "Cool",
           MathOp = MO_MULTIPLY } },
       { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Value = 0.5, DestVar = "Cool", MathOp = MO_MULTIPLY } },
-      { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Var = "Held", Src2Value = 0, DestVar = "Cool",
-          MathOp = MO_SUBTRACT } },
-      { Function = BBMath, Params = { Src1Var = "Cool", Src1Value = 0, Src2Value = 0, DestVar = "Cool", MathOp = MO_MAX } },
+      -- Half of it from the moment he gives up (3.11 to 3.13 replays: 8.99 of 18.24 after 1.1 s and after 2.7 s of charge).
       { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION,
           SlotType = SpellSlots, SlotNumber = 2, Src = 0, SrcVar = "Cool", BroadcastEvent = false } },
     } },

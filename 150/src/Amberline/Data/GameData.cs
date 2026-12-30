@@ -272,7 +272,7 @@ public sealed partial class GameData
     private HashSet<string>? _clientBuffNames;
     private HashSet<string>? _buffDataNames;
     private string[]? _spellInibinNames;
-    private readonly Dictionary<string, bool> _uncancellableWindups = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (bool Uncancellable, bool Instant)> _uncancellableWindups = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _uncancellableChannels = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _persistsThroughDeath = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _channelDurations = new(StringComparer.OrdinalIgnoreCase);
@@ -353,19 +353,28 @@ public sealed partial class GameData
     /// time its packet carries. Read from the raw inibin and cached, so a name that is not a spell file is false and a spell a cast
     /// never names is never loaded.
     /// </summary>
-    public bool SpellHasUncancellableWindup(string name)
+    public bool SpellHasUncancellableWindup(string name) => UncancellableWindup(name) is { Uncancellable: true, Instant: false };
+
+    /// <summary>
+    /// Whether a swing made with this attack spell cannot be cancelled in its windup: <c>SpellData*CantCancelWhileWindingUp</c> alone. The
+    /// windup of a swing is the attack's, also for an instacast spell (3.12: Trundle's TrundleQ and Nasus's SiphoningStrikeAttack are the two
+    /// attack spells with both). Riot's 3.11 server: 69 of 69 Chomps land at the end of an attack windup and none is stopped in it.
+    /// </summary>
+    public bool AttackSpellHasUncancellableWindup(string name) => UncancellableWindup(name).Uncancellable;
+
+    private (bool Uncancellable, bool Instant) UncancellableWindup(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (_uncancellableWindups.TryGetValue(name, out var cached)) return cached;
         var path = Paths.Data($"Spells/{name}.inibin");
-        var flag = false;
+        var flags = (false, false);
         if (File.Exists(path))
         {
             var raw = InibinReader.Load(path);
-            flag = SpellData.CantCancelWhileWindingUpFlag(raw) && !SpellData.InstantFlag(raw);
+            flags = (SpellData.CantCancelWhileWindingUpFlag(raw), SpellData.InstantFlag(raw));
         }
-        _uncancellableWindups.Add(name, flag);
-        return flag;
+        _uncancellableWindups.Add(name, flags);
+        return flags;
     }
 
     /// <summary>

@@ -88,8 +88,9 @@ public static class BbB916Checks
             var dash = DashOf(wire, foe) ?? throw new InvalidOperationException($"{name}: no dash packet for the unit");
             var (dx, dz) = (dash.End[0] - dash.Start[0], dash.End[1] - dash.Start[1]);
             if (axis) AssertDrawn(name, dash, speed);
+            // 180 by 240, less the 50 units of the champion tick the path starts ahead.
             else
-                TestAssert.True(Math.Abs(dx - 180.0f) <= 2.0f && Math.Abs(dz - 240.0f) <= 2.0f,
+                TestAssert.True(Math.Abs(dx - 150.0f) <= 2.0f && Math.Abs(dz - 200.0f) <= 2.0f,
                     $"{name}: a diagonal dash keeps its own end: {Show(dash.Start)} -> {Show(dash.End)}");
             match.Advance(1.3);
             TestAssert.True(foe.ForcedMove is null, $"{name}: the dash landed");

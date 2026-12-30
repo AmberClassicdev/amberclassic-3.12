@@ -20,6 +20,13 @@ BuffOnUpdateActionsBuildingBlocks = {
     { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 330,
         Flags = "AffectFriends AffectMinions AffectUntargetable ", IteratorVar = "Soul", BuffNameFilter = "ThreshPassiveSoulsDead",
         InclusiveBuffFilter = true }, SubBlocks = {
+      -- The soul leaves 50 above the ground in its first second, 100 above after it (3.11 and 3.12 replays: 403 and 766; age 1.0 at most in 98 percent of the
+      -- first, more than 1.0 in 90 percent of the second), and 100 to the lantern (154 of 154).
+      { Function = BBSetVarInTable, Params = { DestVar = "SoulHeight", SrcValue = 100 } },
+      { Function = BBGetBuffRemainingDuration, Params = { TargetVar = "Soul", BuffName = "ThreshPassiveSoulsDead", DestVar = "Left" } },
+      { Function = BBIf, Params = { Src1Var = "Left", Value2 = 14, CompareOp = CO_GREATER_THAN }, SubBlocks = {
+        { Function = BBSetVarInTable, Params = { DestVar = "SoulHeight", SrcValue = 50 } },
+      } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Soul", AttackerVar = "Owner", BuffName = "ThreshPassiveSoulsDead",
           ResetDuration = 0 } },
       { Function = BBMath, Params = { Src1Var = "ThreshSouls", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1,
@@ -28,7 +35,7 @@ BuffOnUpdateActionsBuildingBlocks = {
       { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
           SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
       { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Owner", PosVar = "Owner", EndPosVar = "Owner",
-          OverrideCastPosition = true, OverrideCastPosVar = "SoulPos", SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1,
+          OverrideCastPosition = true, OverrideCastPosVar = "SoulPos", CastHeight312 = 0, CastHeight312Var = "SoulHeight", SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1,
           OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
           UpdateAutoAttackTimer = false } },
       { Function = BBPlayAnimation, Params = { AnimationName = "Lantern_Open", ScaleTime = 0, TargetVar = "Owner", Loop = false,
@@ -56,7 +63,7 @@ BuffOnUpdateActionsBuildingBlocks = {
         { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 0, SpellbookType = SPELLBOOK_CHAMPION,
             SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
         { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Lantern", PosVar = "Lantern", EndPosVar = "Lantern",
-            OverrideCastPosition = true, OverrideCastPosVar = "SoulPos", SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1,
+            OverrideCastPosition = true, OverrideCastPosVar = "SoulPos", CastHeight312 = 100, SlotNumber = 2, SlotType = ExtraSlots, OverrideForceLevel = 1,
             OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
             UpdateAutoAttackTimer = false } },
         { Function = BBPlayAnimation, Params = { AnimationName = "Lantern_Open", ScaleTime = 0, TargetVar = "Owner", Loop = false,

@@ -104,9 +104,11 @@ public static partial class AirDtos
 
     /// <param name="skinsOff">Batch 751: the host's skins switch is off (<see cref="AirGameDtos.SkinIds"/>), so no champion lists a skin.</param>
     /// <param name="disabled">Batch 751: the champions the host turned off (<see cref="PlatformControls.DisabledChampions"/>).</param>
+    /// <param name="added">NOT RETAIL: whether the player's PC has the added champion's files (<see cref="PlatformSessions.HasAddedChampions"/>); without
+    /// them the client is not told of her.</param>
     public static ArrayCollection Champions(PlatformAccount? account = null, PlatformEconomyRules? rules = null, bool skinsOff = false,
-        IReadOnlySet<int>? disabled = null) => AirWire.List(
-        AirGameDtos.AllChampionNames.OrderBy(pair => pair.Key)
+        IReadOnlySet<int>? disabled = null, bool added = true) => AirWire.List(
+        AirGameDtos.AllChampionNames.Where(pair => added || !Amberline.Data.AddedChampions.IsAdded(pair.Key)).OrderBy(pair => pair.Key)
             .Select(pair => Champion(pair.Value, pair.Key, account, rules, skinsOff, !Greyed(disabled, pair.Key))));
 
     /// <summary>

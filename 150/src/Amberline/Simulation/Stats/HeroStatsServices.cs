@@ -99,7 +99,7 @@ public sealed class HeroStatsService
         ApplyLoadoutContribution(hero, stats);
 
         // BBIncMaxHealth with IncCurrentHealth false adds to the pool without healing: that part of the change is not a gain of current health.
-        var nonHealing = hero.Buffs.Sum(buff => buff.Payload.NonHealingMaxHp) + (hero.CharacterScriptStats?.NonHealingMaxHp ?? 0.0) +
+        var nonHealing = StatBuffs(hero).Sum(buff => buff.Payload.NonHealingMaxHp) + (hero.CharacterScriptStats?.NonHealingMaxHp ?? 0.0) +
                          (hero.ItemScriptStats?.NonHealingMaxHp ?? 0.0);
         var healthGain = stats.MaxHp - previousMaxHealth - (nonHealing - hero.NonHealingMaxHp);
         hero.NonHealingMaxHp = nonHealing;
@@ -137,6 +137,47 @@ public sealed class HeroStatsService
         return stats;
     }
 
+    // The buffs whose stats leave with them. In the 3.11 to 3.13 replays the stats of a buff that ends on a pass change in that frame for these
+    // names, and on the next pass (0.24 to 0.34 s after the remove) for 129 of the 177 other pairs of buff and stat.
+    private static readonly HashSet<string> EndWithTheirStats = new(StringComparer.Ordinal)
+    {
+        "AbsoluteZeroSlow", "CardmasterSlow", "Cripple", "IceBlast", "InfectedCleaverMissile", "JudicatorReckoning", "KogMawIcathianSurprise",
+        "LandslideDebuff", "Masochism", "MegaAdhesiveTarget", "MockingShoutSlow", "olafSlow", "OrianaHaste", "OrianaSlow", "PowerBall",
+        "PowerBallSlow", "Slow", "WallofPainTarget", "Wither",
+    };
+
+    /// <summary>
+    /// The buffs a hero's stats count: those he held when his last pass began (<see cref="SettleStats"/>), or the live ones before his first pass.
+    /// A zone replaces its slow at every pass (Mega Adhesive): the one it took off counts until the new one does.
+    /// </summary>
+    internal static IEnumerable<BuffState> StatBuffs(Entity hero) => hero.SettledBuffs is not { } settled ? hero.Buffs
+        : settled.Where(row => !EndWithTheirStats.Contains(row.Settled.Name) || hero.Buffs.Any(buff => buff.Name == row.Settled.Name)).Select(row => row.Settled);
+
+    /// <summary>
+    /// The start of a hero's 0.25 s pass: his stats are rebuilt from the buffs he holds now, and stay so until the next one. In 60 replays of 3.11 to
+    /// 3.13 the armor, spell block, attack damage, ability power, speeds, cooldown and maximum health of a buff reach the hero's replicated stats 0 to
+    /// 0.26 s after its add, evenly (Slow 2420 adds, Rising Spell Force 714, The Black Cleaver 298), and always on the next pass for a buff added
+    /// by a pass; the hit that adds an armor or spell block reduction does not see it (Starcall 146 of 149, Spell Flux 73 of 76, Crushing Blow 45 of 45,
+    /// Slice and Dice 15 of 15).
+    /// </summary>
+    internal void SettleStats(Entity hero)
+    {
+        EnsureHero(hero);
+        if (hero.SettledBuffs is { } settled && settled.Count == hero.Buffs.Count &&
+            settled.Zip(hero.Buffs).All(pair => ReferenceEquals(pair.First.Live, pair.Second) && pair.First.SameStats(pair.Second))) return;
+        var last = hero.SettledBuffs is null ? null : Calculate(hero);
+        hero.SettledBuffs = hero.Buffs.Select(buff => new SettledBuff(buff)).ToArray();
+        // Most buffs give no stat: nothing to rebuild.
+        if (last is null || last == Calculate(hero) with { MasteryContribution = last.MasteryContribution }) return;
+        var before = Shown(hero);
+        Refresh(hero);
+        if (Shown(hero) != before) Push(hero);
+    }
+
+    private static (double, double, double, double, double, double, double, (double, double, double, double, double, double)) Shown(Entity hero) =>
+        (hero.MaxHealth, hero.MaxMana, hero.AttackDamage, hero.AbilityPower, hero.Armor, hero.SpellBlock, hero.Speed,
+            (hero.AttackSpeedMod, hero.CooldownMod, hero.AttackRange, hero.CritChance, hero.LifeSteal, hero.SpellVamp));
+
     /// <summary>Calculates loadout-aware stats without mutating combat fields.</summary>
     public HeroStats Calculate(Entity hero)
     {
@@ -153,7 +194,7 @@ public sealed class HeroStatsService
     /// </summary>
     private static IEnumerable<BuffState> ScriptedPayloads(Entity hero)
     {
-        IEnumerable<BuffState> payloads = hero.Buffs;
+        var payloads = StatBuffs(hero);
         if (hero.CharacterScriptStats is { } own) payloads = payloads.Append(new BuffState("CharacterScript", own));
         if (hero.ItemScriptStats is { } items) payloads = payloads.Append(new BuffState("ItemScript", items));
         return payloads;
@@ -179,11 +220,13 @@ public sealed class HeroStatsService
         var buffHardControl = hero.AnyBuffOrStatus(IsHardControlled);
         var silence = hero.Buffs.Any(buff => buff.Type == BuffType.Silence || buff.Payload.Silence);
         // The whole ActionState word the client keeps (CharacterState.ActionWord), not only its three permission bits: a taunted,
-        // feared, asleep, suppressed or ghosted hero is told so, and the client's order gates read them. The pending-cast and
-        // forced-move holds below are this server's own and clear the permission bits on top of it.
+        // feared, asleep, suppressed or ghosted hero is told so, and the client's order gates read them. The pending-cast hold
+        // below is this server's own and clears the permission bits on top of it.
+        // 3.12: a displacement clears no bit by itself. In Riot's 3.11 to 3.13 replays the word follows the scripts only: 7 (attack, cast, move)
+        // in 369 of 371 Body Slams, 544 of 550 Leap Strikes and 139 of 149 Arctic Assaults, 6 in Pounce and Broken Wings (their scripts
+        // take the attack bit), 2 in Tumble, Slice and Dice and Unstoppable Force (their scripts take the move bit too).
         var actionState = CharacterState.ActionWord(hero);
         if (pendingActionBlocked) actionState &= ~7u;
-        if (hero.ForcedMove is not null && hero.ForcedMove.Effect != "Fear") actionState &= ~5u;
 
         uint castBits1 = uint.MaxValue;
         uint castBits2 = uint.MaxValue;

@@ -62,6 +62,8 @@ CharOnSpellCastBuildingBlocks = {
       { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 650, OffsetAngle = 0, PositionVar = "TargetPos" } },
       { Function = BBSetVarInTable, Params = { DestVar = "Distance", SrcValue = 650 } },
     } },
+    { Function = BBGetNearestPassablePosition, Params = { Owner = "Owner", PositionVar = "TargetPos", NewPositionVar = "TargetPos",
+        Riot312Leap = true } },
     { Function = BBGetPAROrHealth, Params = { DestVar = "Health", OwnerVar = "Owner", Function = GetHealth, PARType = PAR_MANA } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Price", Effect = 3, SpellName = "AatroxQ", LevelVar = "Level" } },
     { Function = BBMath, Params = { Src1Var = "Price", Src1Value = 0, Src2Var = "Health", Src2Value = 0, DestVar = "Price",

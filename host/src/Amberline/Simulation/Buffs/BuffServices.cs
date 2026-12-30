@@ -22,6 +22,7 @@ public interface ICombatBuffHooks
 {
     bool IsPendingActionBlocked(Entity unit);
     double HealingMultiplier(Entity unit);
+    double HealingMultiplier(Entity unit, Entity? healer, double amount) => HealingMultiplier(unit);
     void InterruptBasicAttack(Entity unit);
     // Legacy hooks without a cancellation result cannot justify a client stop.
     void InterruptBasicAttack(Entity unit, out bool cancelledWindup)

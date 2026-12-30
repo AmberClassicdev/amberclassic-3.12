@@ -196,7 +196,8 @@ public sealed class PlatformServices
                     return List(PlatformStoreCalendar.OpenMapIds
                         .Select(id => Object(AirProtocolNames.GameMapEnabledDTO, ("gameMapId", id), ("minPlayers", 1))).ToArray());
                 case ("inventoryService", "getAvailableChampions"):
-                    return AirDtos.Champions(account, accounts.EconomyRules, accounts.Controls.PaidContentOff, accounts.Controls.DisabledChampions);
+                    return AirDtos.Champions(account, accounts.EconomyRules, accounts.Controls.PaidContentOff, accounts.Controls.DisabledChampions,
+                        sessions.HasAddedChampions(account.Id));
                 case ("inventoryService", "getSumonerActiveBoosts"):
                     return AirDtos.ActiveBoosts(account);
                 case ("inventoryService", "isStoreEnabled"):

@@ -146,6 +146,10 @@ public static class DominionProps
         Maps.MapLevelProps.CrystalScar.Single(prop => prop.PropName == (team == Team.Order ? OrderStairsProp : ChaosStairsProp)).Position;
     private static Position2 StairsPoint(Team team) => new(StairsPosition(team).X, StairsPosition(team).Z);
 
+    /// <summary>3.12: the direction Riot's server gives every effect of a team's stairs (the gem, the lasers and their hits, the damage beam: 551 of 551 in the
+    /// 3.11 replays).</summary>
+    private static Position3 StairsDirection(Team team) => team == Team.Order ? new(-0.0681740790605545, 0.0, -0.997673511505127) : new(-0.9616700410842896, 0.0, -0.27420902252197266);
+
     /// <summary>The crystal prop's character (the 0xD9 PropName): the shipped folder <c>DATA/Characters/Odin_SOG_{Order,Chaos}_Crystal</c>.</summary>
     public static string CrystalSkin(Team team) => team == Team.Order ? "Odin_SOG_Order_Crystal" : "Odin_SOG_Chaos_Crystal";
 
@@ -205,7 +209,7 @@ public static class DominionProps
             // 3.12: the gem sits on the stairs' own bone from the start (3.11 replays, 0.2 s in), so it rises with the stairs' Raise. Riot's
             // server sends the crystal prop no clip before the fall.
             packets.Add(FxPackets.CreateGroup(SpellPackets.BuffNameHash(CrystalGemEffect(team)), CrystalGemNetId(team), StairsPoint(team),
-                bounds, (_, _) => StairsPosition(team).Y, bindNetId: StairsNetId(team), boneHash: SpellPackets.BuffNameHash(GemBone), flags: 0x20));
+                bounds, (_, _) => StairsPosition(team).Y, bindNetId: StairsNetId(team), boneHash: SpellPackets.BuffNameHash(GemBone), flags: 0x20, direction: StairsDirection(team)));
         }
         return packets;
     }
@@ -291,7 +295,7 @@ public static class DominionProps
             _on = drained;
             if (drained is not { } team) return messages;
             PlaintextPacket Beam(string effect) => FxPackets.CreateGroup(SpellPackets.BuffNameHash(effect), HurtBeamNetId(team), StairsPoint(team),
-                bounds, (_, _) => StairsPosition(team).Y, bindNetId: StairsNetId(team), boneHash: SpellPackets.BuffNameHash(GemBone), flags: 0x20);
+                bounds, (_, _) => StairsPosition(team).Y, bindNetId: StairsNetId(team), boneHash: SpellPackets.BuffNameHash(GemBone), flags: 0x20, direction: StairsDirection(team));
             messages.Add(new EffectCreateReplicationMessage(Beam("odin_hurtbeam_red"), HurtBeamNetId(team), AlliedTeam: team,
                 EnemyPacket: Beam("odin_hurtbeam_green"), Persistent: true, CreationVisibleTeams: EveryViewer));
             return messages;
@@ -328,9 +332,9 @@ public static class DominionProps
         var gemBone = SpellPackets.BuffNameHash(GemBone);
         PlaintextPacket Beam(string effect, string bone) => FxPackets.CreateGroup(SpellPackets.BuffNameHash(effect),
             BeamNetId(team, bone), at, bounds, (_, _) => height, targetPosition: at, ownerPosition: at,
-            targetNetId: stairs, bindNetId: stairs, targetBoneHash: gemBone, boneHash: SpellPackets.BuffNameHash(StairBone(team, bone)), flags: 0x20);
+            targetNetId: stairs, bindNetId: stairs, targetBoneHash: gemBone, boneHash: SpellPackets.BuffNameHash(StairBone(team, bone)), flags: 0x20, direction: StairsDirection(team));
         PlaintextPacket Core(string effect) => FxPackets.CreateGroup(SpellPackets.BuffNameHash(effect), BeamHitNetId(team, stage),
-            at, bounds, (_, _) => height, bindNetId: stairs, boneHash: gemBone, flags: 0x20);
+            at, bounds, (_, _) => height, bindNetId: stairs, boneHash: gemBone, flags: 0x20, direction: StairsDirection(team));
         EffectCreateReplicationMessage Message(PlaintextPacket own, PlaintextPacket enemy, uint effectNetId) =>
             new(own, effectNetId, AlliedTeam: team, EnemyPacket: enemy, Persistent: true, CreationVisibleTeams: EveryViewer);
         var (ownCore, enemyCore) = BeamHitEffects(team);

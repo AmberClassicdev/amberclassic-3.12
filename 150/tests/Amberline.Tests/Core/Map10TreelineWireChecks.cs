@@ -55,7 +55,7 @@ public static class Map10TreelineWireChecks
             double Now() => runtime.Combat.CurrentTime;
             while (Now() < TwistedTreelineScript.AltarUnlockSeconds - 2.0) runtime.Tick(step);
 
-            // An 8 s capture of the West altar: its mana (the meter) reaches the client at every server step, rising each time.
+            // An 8.8 s capture of the West altar: its mana (the meter) reaches the client at every server step, rising each time.
             var west = script!.Altars[0];
             var from = sent.Count;
             while (west.Owner != Team.Order && Now() < TwistedTreelineScript.AltarUnlockSeconds + 12.0)
@@ -72,6 +72,10 @@ public static class Map10TreelineWireChecks
             TestAssert.True(capAdd is not null, "the capturing champion gets TreelineLanternCap");
             TestAssert.Equal(1, (int)capAdd![8], "TreelineLanternCap is hidden (no icon in the buff bar)");
             TestAssert.Equal(west.Unit!.NetId, BinaryPrimitives.ReadUInt32LittleEndian(capAdd.AsSpan(21)), "TreelineLanternCap is cast by the altar");
+            // Every effect of an altar stands at the altar's own height, not the floor's (3.11 replays).
+            var altarHeight = BitConverter.GetBytes((float)TwistedTreelineScript.AltarHeight);
+            var raised = ofCapture.Count(bytes => bytes[0] == FxPackets.CreateGroupOpcode && bytes.AsSpan().IndexOf(altarHeight) >= 0);
+            TestAssert.True(raised >= 4, $"the capture's effects stand at the altar's height ({raised})");
             var tierAdd = ofCapture.FirstOrDefault(bytes => IsAddOf(bytes, hero.NetId, "TreelineMasterBuffT1Left"));
             TestAssert.True(tierAdd is not null, "Order gets TreelineMasterBuffT1Left");
             TestAssert.Equal(0, (int)tierAdd![8], "the tier buff is shown");
@@ -84,12 +88,12 @@ public static class Map10TreelineWireChecks
             var meter = sent.Skip(from).Where(packet => IsManaOf(packet.Bytes, west.Unit!.NetId))
                 .Select(packet => (packet.At, Mana: BinaryPrimitives.ReadSingleLittleEndian(packet.Bytes.AsSpan(19)))).ToList();
             var rising = meter.TakeWhile(update => update.Mana > 40000f).ToList();
-            TestAssert.True(rising.Count >= 200, $"the meter reaches the client at every step of the 8 s capture ({rising.Count} updates)");
+            TestAssert.True(rising.Count >= 200, $"the meter reaches the client at every step of the 8.8 s capture ({rising.Count} updates)");
             var widest = rising.Zip(rising.Skip(1), (a, b) => b.At - a.At).Max();
             TestAssert.True(widest < 0.05, $"no gap longer than a server step between two meter updates ({widest:0.000} s)");
             TestAssert.True(rising.Zip(rising.Skip(1), (a, b) => b.Mana > a.Mana).All(up => up), "an Order capture only fills the meter");
             TestAssert.Near(60000.0, rising[^1].Mana, 1e-3, "the meter ends full");
-            TestAssert.Near(40000.0, meter[^1].Mana, 1e-3, "then rests again");
+            TestAssert.True(meter[^1].Mana > 59000f, "and stays there at the lock, to creep back over its 90 s");
 
         }
         finally

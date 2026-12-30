@@ -18,6 +18,7 @@
     <Compile Include="..\Amberline.AirCompanion\AirOverlay.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AirSourceLayout.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AirLobbyBots.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AddedChampionPack.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\SwfAbc.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\CompanionLine.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\HudChatRestore.cs" LinkBase="companion" />

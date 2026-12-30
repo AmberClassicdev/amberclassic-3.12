@@ -82,8 +82,8 @@ public static class AirLine
 
     /// <summary>
     /// 1.0.0.150 line: how long after the game's start AIR starts a spectator (<c>GameDTO.spectatorDelay</c>, <c>reconnectDelay</c>). The
-    /// 1.0.0.150 client needs two chunks of the match when it joins (<see cref="SpectatorGrid"/>), the first of 4 s, the second of 30 s;
-    /// earlier, the picture stands still for want of the next one. A spectator who comes later does not wait.
+    /// 3.12 client asks until the first half minute of the match is there (<see cref="SpectatorGrid"/>); started then, it does not wait for it on
+    /// its loading screen. A spectator who comes later does not wait.
     /// </summary>
     public static readonly TimeSpan SpectatorStart = SpectatorDelay + TimeSpan.FromSeconds(36);
 

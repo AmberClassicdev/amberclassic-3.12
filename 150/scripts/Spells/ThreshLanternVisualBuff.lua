@@ -1,7 +1,8 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Dark Passage's lantern. An ally who clicks it (LanternWAlly, the lantern's
 -- HeroUseSpell) is pulled to Thresh at 2200, who must be within 2200 (Riot, 6 pulls); Thresh can take it back the same way. It goes back to
 -- him when he is more than 1500 from it (wiki). His enemies also see Thresh_Lantern_cas_red on it as long as it stands (Riot, 11 of 11 in
--- the 3.11 game recorded by an enemy of Thresh); what his own team sees there is in no recording, so it is left out. No unit can target it
+-- the 3.11 game recorded by an enemy of Thresh); his own team sees Thresh_Lantern_cas_green (17 of 17 in two games recorded by his
+-- side). No unit can target it
 -- while it stands (Riot, 3.12: 42 of 42 lanterns replicate mIsTargetable 0 and flags 0x1800000, then 1 as they go); taking it is a use,
 -- which that does not stop.
 OnBuffActivateBuildingBlocks = {
@@ -26,6 +27,11 @@ OnBuffActivateBuildingBlocks = {
       SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
       FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false,
       SpecificTeamOnlyOverrideVar = "Foe" } },
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Thresh_Lantern_cas_green.troy", BindObjectVar = "Owner", BoneName = "L_HAND",
+      TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Fx5", EffectIDVarTable = "InstanceVars", SpecificUnitOnlyVar = "Nothing",
+      SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+      FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false,
+      SpecificTeamOnlyOverrideVar = "TeamID" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },
 }
@@ -122,6 +128,7 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars" } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx3", EffectIDVarTable = "InstanceVars" } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx4", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx5", EffectIDVarTable = "InstanceVars" } },
   { Function = BBPlayAnimation, Params = { AnimationName = "Lantern_Null", ScaleTime = 0.01, TargetVar = "Attacker", Loop = false,
       Blend = true, Lock = false, Riot150Standup = true } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetTargetable } },

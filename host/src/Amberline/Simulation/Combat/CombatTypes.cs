@@ -93,7 +93,7 @@ public interface ICombatHooks
     /// The factor the script buffs of <paramref name="unit"/> put on every heal it receives (<c>BuffOnHeal</c>: the ghouls and the revenant return
     /// <c>Health * 0</c>, Spirit Visage's script <c>Health * 1.15</c>), 1 for a unit with none.
     /// </summary>
-    double ScriptHealingScale(Entity unit, bool lifeSteal = false) => 1.0;
+    double ScriptHealingScale(Entity unit, bool lifeSteal = false, Entity? healer = null, double amount = 1.0) => 1.0;
     PreDamageResult PreDamage(Entity? source, Entity target, double amount,
         DamageType damageType, DamageSourceKind? sourceKind);
     double ModifyDamageBeforeMitigation(Entity? source, Entity target, double amount,

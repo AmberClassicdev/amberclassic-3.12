@@ -13,13 +13,14 @@ public static class EveryChampionCasts312Checks
     {
         var failures = new List<string>();
         var report = Environment.GetEnvironmentVariable("AMBERLINE_CAST_REPORT");
-        foreach (var champion in ChampionCatalog.PlayableNames.Order(StringComparer.Ordinal))
+        foreach (var champion in ChampionCatalog.PlayableNames.Where(name => AddedChampions.Served(GameData.Default.Paths, name)).Order(StringComparer.Ordinal))
         {
             try
             {
                 using var match = new Match(champion);
                 match.Hero.Level = 16;
                 match.Learn(3);
+                for (var slot = 0; slot < 4; slot++) match.Hero.SpellRanks[slot] = Math.Min(3, GameData.Default.SpellMaxLevel(champion, slot));
                 match.Foe.Position = new Position2(7150, 7000);
                 match.Foe.PermanentStatMods["FlatHPPoolMod"] = 100_000;
                 for (var round = 0; round < 2; round++)

@@ -23,10 +23,10 @@ internal sealed partial class BbHookRouter
 
     public void OnForceDead(Entity unit) => Guard("sink", "OnForceDead", () => Buffs.RemoveNonPersistent(unit));
 
-    public double OnHeal(Entity unit, double amount, bool lifeSteal = false)
+    public double OnHeal(Entity unit, double amount, bool lifeSteal = false, Entity? healer = null)
     {
         var result = amount;
-        Guard("sink", "OnHeal", () => result = RunHeal(unit, amount, lifeSteal));
+        Guard("sink", "OnHeal", () => result = RunHeal(unit, amount, lifeSteal, healer ?? unit));
         return result;
     }
 
@@ -65,12 +65,12 @@ internal sealed partial class BbHookRouter
         }
     }
 
-    private double RunHeal(Entity unit, double amount, bool lifeSteal)
+    private double RunHeal(Entity unit, double amount, bool lifeSteal, Entity healer)
     {
         foreach (var instance in Buffs.WithHook(unit, "BuffOnHeal"))
         {
             var caster = _host.Spells.World.Get(instance.CasterNetId);
-            var scope = NewScope(instance.Owner, caster, instance.Owner, caster, instance.SpellRank >= 1 ? instance.SpellRank : null, instance.InstanceVars);
+            var scope = NewScope(instance.Owner, caster, healer, caster, instance.SpellRank >= 1 ? instance.SpellRank : null, instance.InstanceVars);
             scope.Vars["Health"] = amount;
             // Life steal and spell vamp: a script that already raises those stats itself (3.12 Vicious Strikes) leaves such a heal alone.
             scope.Vars["IsLifeSteal"] = lifeSteal;

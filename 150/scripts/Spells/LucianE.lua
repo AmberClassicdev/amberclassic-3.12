@@ -1,5 +1,5 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Relentless Pursuit (E) is played by CharScriptLucian in the frame of the cast
--- (Riot). The buff of the same name is the dash.
+-- (Riot). The buff of the same name is the dash. He keeps his facing during it (replays of 3.11 to 3.13: every dash sent so).
 SelfExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Done", SrcValue = 1 } },
 }

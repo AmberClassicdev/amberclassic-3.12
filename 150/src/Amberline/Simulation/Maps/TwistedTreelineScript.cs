@@ -47,26 +47,39 @@ public sealed partial class TwistedTreelineScript
     /// <summary>"[client text]" (fontconfig, game_treeline_tip_text_altars3; the capture announcements).</summary>
     public const double AltarLockSeconds = 90.0;
 
-    /// <summary>"Standing on top of it for roughly 8 seconds" (LoL wiki, page Altar, 12 November 2012).</summary>
-    public const double CaptureSeconds = 8.0;
-
     /// <summary>
-    /// Reconstruction: a champion is on an altar within this reach of its middle. The structure_shrine_base_02 platform is about 850 units
-    /// across with its fences and trenches (half-width about 427). Owner decision, 19 December 2026: the whole platform counts (430); before, the
-    /// reach was the platform's inner disc (350), and in the owner's own matches a champion standing 406 to 460 from the middle captured nothing.
-    /// The 1.0.0.150 client data gives no capture reach: the TT_Buffplat_L and
-    /// TT_Buffplat_R inibins (the altars' lanterns) have SelectionRadius 1, GameplayCollisionRadius 0, PathfindingCollisionRadius 0 and
-    /// PerceptionBubbleRadius 0, AcquisitionRange 0; the Encounters files AltarLeft.json and AltarRight.json name the skin only (SquadAI
-    /// Guard, BonusValue 12); the TreelineLantern* scripts that ran the capture (TreelineLanternChargeScript, TreelineLanternCap, ...) ship
-    /// as particle and spell preloads only; the altar particles are drawn around the lantern, not the capture area (TT_altar_owned_blue
-    /// ring at 125 from it, the TT_Lock_* / TT_Unlock_* chains 250 above it, flash 700 and distort 500 particle sizes).
+    /// 3.12: one champion alone moves the meter 600 of its 20000 per tick of the altar's script, a tick every 0.2585 s: 34 ticks (twelve 3.10
+    /// Twisted Treeline replays, over 60 captures by one champion, 8.78 s from the first beam to the lock; no later note touches it).
+    /// Was 8 s ("roughly 8 seconds", LoL wiki, page Altar, 12 November 2012).
     /// </summary>
-    public const double CaptureRadius = 430.0;
+    public const double CaptureSeconds = 34 * AltarTickSeconds;
+
+    /// <summary>The altar script's tick as the 3.10 replays show it (its meter, its buffs' renewals).</summary>
+    public const double AltarTickSeconds = 0.2585;
+
+    /// <summary>Each further champion of the capturing team adds a fifth (3.10 replays: 600, 720 and 840 per tick for one, two and three).</summary>
+    public const double CaptureSharePerAlly = 0.2;
+
+    /// <summary>With nobody capturing the meter goes back to its rest at half a capture's speed (3.10 replays: 300 per tick).</summary>
+    public const double CaptureDecayShare = 0.5;
 
     /// <summary>
-    /// The sight over an altar, as Riot's server sent it in the three 1.0.0.151 Twisted Treeline replays (AddPerceptionBubble, 25000 s, at the
-    /// altar's point): from the start each team has a bubble of this radius over each altar; a capture removes both teams' and gives a new one
-    /// to the capturing team alone, so a held altar's area is seen by its holder only. Besides, each team keeps a bubble of
+    /// A champion is on an altar within this reach of its middle. 3.10 replays: of 111 champions seen walking onto an altar, 101 got its buff
+    /// between the last tick outside 300 and the first one inside, none that stood farther did; patch notes V1.0.0.152 name the same 300 for
+    /// Evelynn. The 1.0.0.150 server has 430, a reconstruction from the platform's size.
+    /// </summary>
+    public const double CaptureRadius = 300.0;
+
+    /// <summary>
+    /// Patch notes V1.0.0.153: "Taking damage while capturing an altar will now cancel the capture and prevent capturing for 2 seconds."
+    /// 3.10 replays: TreelineLanternCapDamage, 2 s, on the champion that was hit alone (59 of them).
+    /// </summary>
+    public const double CaptureDamageLockout = 2.0;
+
+    /// <summary>
+    /// The sight over an altar (AddPerceptionBubble, 25000 s, at the altar's point): a capture gives a bubble of this radius to the capturing
+    /// team alone. A neutral altar gives none since V1.0.0.152 ("Neutral altars will no longer grant vision", and none in twelve 3.10 replays;
+    /// the 1.0.0.151 ones had one per team from the start). Besides, each team keeps a bubble of
     /// <see cref="AltarSelfVisionRadius"/> over each altar for the whole match ("Altars also give vision of themselves to both teams", wiki,
     /// page Altar, 10 November 2012). Before 20 December 2026 both teams had 350 over both altars all match, renewed for 1 s at every step,
     /// which went to the client once with a 1 s life: the client lost the altars' sight a second after it saw them.
@@ -181,16 +194,14 @@ public sealed partial class TwistedTreelineScript
         }
     }
 
-    /// <summary>The altar's sight at the start (Riot's order: each team's area bubble, then each team's bubble over the altar itself).</summary>
+    /// <summary>The altar's sight at the start: each team's bubble over the altar itself, no area (V1.0.0.152, <see cref="AltarVisionRadius"/>).</summary>
     private void OpenAltarSight(AltarState altar)
     {
-        foreach (var team in new[] { Team.Order, Team.Chaos })
-            altar.AreaSight[team] = _world.AddTimedVisionBubble(team, altar.Position, AltarVisionRadius, Permanent, revealStealth: true);
         foreach (var team in new[] { Team.Order, Team.Chaos })
             _world.AddTimedVisionBubble(team, altar.Position, AltarSelfVisionRadius, Permanent, revealStealth: true);
     }
 
-    /// <summary>A capture: the area bubbles go, the capturing team gets a new one (Riot sends both removals, then the add, at the capture).</summary>
+    /// <summary>A capture: the last holder's area bubble goes, the capturing team gets a new one.</summary>
     private void CaptureAltarSight(AltarState altar)
     {
         foreach (var bubble in altar.AreaSight.Values) _world.TryRemoveTimedVisionBubble(bubble, out _);
@@ -202,52 +213,88 @@ public sealed partial class TwistedTreelineScript
     private void Step(AltarState altar, double now, double dt)
     {
         PresentTimers(altar, now);
+        Reveal(altar, now);
         if (now < AltarUnlockSeconds || now < altar.LockedUntil)
         {
+            // The meter runs back to its rest over the lock (3.10 replays: 60000 to 40000 in the 90 s).
             altar.Capturing = Team.Neutral;
+            altar.Meter = now < altar.LockedUntil && altar.Owner is Team.Order or Team.Chaos
+                ? (altar.Owner == Team.Order ? 1.0 : -1.0) * Math.Clamp((altar.LockedUntil - now) / AltarLockSeconds, 0.0, 1.0) : 0.0;
             altar.Progress = 0.0;
+            altar.Capturers.Clear();
             PresentCapture(altar, []);
             return;
         }
+        if (altar.WasLocked)
+        {
+            altar.WasLocked = false;
+            altar.Meter = 0.0;
+        }
         StepCapture(altar, now, dt);
-        // The champions whose stand is building the capture carry its beam.
-        var building = altar.Capturing != Team.Neutral && OnAltar(altar, altar.Capturing) > 0 &&
-                       OnAltar(altar, altar.Capturing == Team.Order ? Team.Chaos : Team.Order) == 0;
-        PresentCapture(altar, building ? Standing(altar, altar.Capturing) : []);
+        PresentCapture(altar, altar.Capturers);
     }
 
+    /// <summary>
+    /// One step of an open altar, as the twelve 3.10 replays show it. The meter goes from -1 (Chaos has it) over 0 (rest) to 1 (Order has it).
+    /// A team that does not hold the altar and has a champion able to capture on it, alone, moves it to its side; both teams on it hold it still
+    /// (the altar's TreelineLanternCapInterrupt); else it goes back to its rest. The champion hit while capturing is not on it for two seconds.
+    /// </summary>
     private void StepCapture(AltarState altar, double now, double dt)
     {
-        var order = OnAltar(altar, Team.Order);
-        var chaos = OnAltar(altar, Team.Chaos);
-        if (altar.Capturing == Team.Neutral)
+        foreach (var hero in altar.Capturers)
         {
-            // A team takes an altar it does not hold, alone on it.
-            if (order > 0 && chaos == 0 && altar.Owner != Team.Order) altar.Capturing = Team.Order;
-            else if (chaos > 0 && order == 0 && altar.Owner != Team.Chaos) altar.Capturing = Team.Chaos;
-            else return;
+            if (!hero.Alive || hero.LastDamageAt < altar.CapturedAt) continue;
+            altar.HitUntil[hero.NetId] = hero.LastDamageAt + CaptureDamageLockout;
+            AddAltarBuff(hero, CaptureDamageBuff, CaptureDamageLockout, type: BuffType.CombatDehancer);
         }
-        var capturers = altar.Capturing == Team.Order ? order : chaos;
-        var opposed = altar.Capturing == Team.Order ? chaos : order;
-        if (capturers > 0 && opposed == 0) altar.Progress += dt / CaptureSeconds;
-        else if (capturers == 0) altar.Progress -= dt / CaptureSeconds;
-        // Both teams on it: the capture pauses.
-        if (altar.Progress <= 0.0)
+        altar.CapturedAt = now;
+        altar.Capturers.Clear();
+        var order = Able(altar, Team.Order, now);
+        var chaos = Able(altar, Team.Chaos, now);
+        if (order.Count > 0 && chaos.Count > 0)
         {
-            altar.Progress = 0.0;
-            altar.Capturing = Team.Neutral;
+            if (now >= altar.InterruptDue && altar.Unit is { } unit)
+            {
+                altar.InterruptDue = now + AltarTickSeconds;
+                AddAltarBuff(unit, InterruptBuff, 1.0, renew: true);
+            }
             return;
         }
-        if (altar.Progress < 1.0) return;
+        altar.InterruptDue = 0.0;
+        var team = order.Count > 0 ? Team.Order : chaos.Count > 0 ? Team.Chaos : Team.Neutral;
+        if (team != Team.Neutral && team != altar.Owner)
+        {
+            var on = team == Team.Order ? order : chaos;
+            var side = team == Team.Order ? 1.0 : -1.0;
+            altar.Capturers.AddRange(on);
+            altar.Meter += side * (1.0 + CaptureSharePerAlly * (on.Count - 1)) * dt / CaptureSeconds;
+            if (altar.Meter * side >= 1.0)
+            {
+                Captured(altar, team, on[0], now);
+                return;
+            }
+        }
+        else
+        {
+            var back = CaptureDecayShare * dt / CaptureSeconds;
+            altar.Meter = Math.Abs(altar.Meter) <= back ? 0.0 : altar.Meter - Math.Sign(altar.Meter) * back;
+        }
+        altar.Capturing = altar.Meter > 0.0 ? Team.Order : altar.Meter < 0.0 ? Team.Chaos : Team.Neutral;
+        altar.Progress = Math.Abs(altar.Meter);
+    }
+
+    private void Captured(AltarState altar, Team team, Entity capturer, double now)
+    {
         // OnCaptureAltar to both teams, the capturing champion as its source (TreelineAnnouncements.AltarCaptured).
-        var capturer = _world.Heroes().FirstOrDefault(hero => hero.Alive && hero.Team == altar.Capturing &&
-            Math.Pow(hero.Position.X - altar.Position.X, 2) + Math.Pow(hero.Position.Z - altar.Position.Z, 2) <= CaptureRadius * CaptureRadius);
         var before = altar.Owner;
-        altar.Owner = altar.Capturing;
+        altar.Owner = team;
         altar.LockedUntil = now + AltarLockSeconds;
+        altar.WasLocked = true;
         altar.Captures++;
         altar.Capturing = Team.Neutral;
         altar.Progress = 0.0;
+        altar.Meter = team == Team.Order ? 1.0 : -1.0;
+        altar.Capturers.Clear();
         _log?.Write("GAMEPLAY", "INFO", "treeline.altar.captured", new Dictionary<string, object?>
         {
             ["altar"] = altar.Name, ["team"] = altar.Owner.ToString(), ["at"] = now, ["locked_until"] = altar.LockedUntil,
@@ -257,13 +304,49 @@ public sealed partial class TwistedTreelineScript
         if (Send is { } send && TreelineAnnouncements.AltarCaptured(altar, ReferenceEquals(altar, Altars[0]) ? 0 : 1, capturer) is { } announcement) send(announcement);
     }
 
-    private List<Entity> Standing(AltarState altar, Team team) => _world.Heroes().Where(hero => hero.Alive && hero.Team == team &&
-        Math.Sqrt((hero.Position.X - altar.Position.X) * (hero.Position.X - altar.Position.X) +
-                  (hero.Position.Z - altar.Position.Z) * (hero.Position.Z - altar.Position.Z)) <= CaptureRadius).ToList();
+    private static bool On(AltarState altar, Entity hero) => hero.Alive && Math.Sqrt(
+        (hero.Position.X - altar.Position.X) * (hero.Position.X - altar.Position.X) +
+        (hero.Position.Z - altar.Position.Z) * (hero.Position.Z - altar.Position.Z)) <= CaptureRadius;
 
-    private int OnAltar(AltarState altar, Team team) => _world.Heroes().Count(hero => hero.Alive && hero.Team == team &&
-        Math.Sqrt((hero.Position.X - altar.Position.X) * (hero.Position.X - altar.Position.X) +
-                  (hero.Position.Z - altar.Position.Z) * (hero.Position.Z - altar.Position.Z)) <= CaptureRadius);
+    /// <summary>
+    /// The team's champions on the altar that count: not one hit in the last two seconds, nor a stealthed one (V1.0.0.152: "Stealthed champions
+    /// can no longer capture altars") unless the altar reveals it, as an enemy altar does (<see cref="Reveal"/>).
+    /// </summary>
+    private List<Entity> Able(AltarState altar, Team team, double now) => _world.Heroes().Where(hero => hero.Team == team && On(altar, hero) &&
+        !(altar.HitUntil.TryGetValue(hero.NetId, out var until) && now < until) &&
+        (altar.Revealed.ContainsKey(hero.NetId) || !Amberline.Network.Replication.VisibilityRules.IsStealthed(hero))).ToList();
+
+    /// <summary>
+    /// A champion on an altar the enemy holds, locked or not, is shown to the holders: TreelineLanternReveal (0.5 s, renewed at every tick) with
+    /// two bubbles of theirs that follow it, 400 for its surroundings and 50 that sees through stealth (3.10 replays, 333 of them; none on a
+    /// neutral altar). V1.0.0.152: "Evelynn will be revealed if within 300 distance of a capturable altar (this is to allow her to capture
+    /// altars without expending spell cooldowns to forcibly remove herself from stealth)."
+    /// </summary>
+    private void Reveal(AltarState altar, double now)
+    {
+        foreach (var hero in _world.Heroes())
+        {
+            var shown = altar.Revealed.TryGetValue(hero.NetId, out var reveal);
+            if (altar.Unit is { } unit && altar.Owner is Team.Order or Team.Chaos && hero.Team is Team.Order or Team.Chaos &&
+                hero.Team != altar.Owner && On(altar, hero))
+            {
+                if (shown && now < reveal.Renew) continue;
+                AddAltarBuff(hero, RevealBuff, RevealSeconds, caster: altar.Unit, renew: true);
+                altar.Revealed[hero.NetId] = new(now + AltarTickSeconds, now + RevealSeconds,
+                    shown ? reveal.Area : _world.AddTimedVisionBubble(altar.Owner, hero.Position, 400.0, 20.0, anchorNetId: hero.NetId),
+                    shown ? reveal.Self : _world.AddTimedVisionBubble(altar.Owner, hero.Position, 50.0, 20.0, revealStealth: true, anchorNetId: hero.NetId));
+            }
+            else if (shown && (now >= reveal.Until || !hero.Alive || hero.Team == altar.Owner))
+            {
+                altar.Revealed.Remove(hero.NetId);
+                _unitScripts.Buffs?.Remove(hero, RevealBuff, null);
+                _world.TryRemoveTimedVisionBubble(reveal.Area, out _);
+                _world.TryRemoveTimedVisionBubble(reveal.Self, out _);
+            }
+        }
+    }
+
+    internal readonly record struct RevealState(double Renew, double Until, uint Area, uint Self);
 
     private static bool Has(Entity unit, string buff) => unit.Buffs.Any(state => string.Equals(state.Name, buff, StringComparison.OrdinalIgnoreCase));
 
@@ -297,6 +380,19 @@ public sealed partial class TwistedTreelineScript
         public double LockedUntil { get; internal set; }
         public Team Capturing { get; internal set; } = Team.Neutral;
 
+        /// <summary>The meter: 1 at Order's end, 0 at rest, -1 at Chaos's end.</summary>
+        internal double Meter;
+
+        /// <summary>The champions whose stand moves the meter now, and the time of the step that found them.</summary>
+        internal readonly List<Entity> Capturers = [];
+        internal double CapturedAt = double.PositiveInfinity;
+
+        /// <summary>Until when a champion hit while capturing does not count (<see cref="CaptureDamageLockout"/>).</summary>
+        internal readonly Dictionary<uint, double> HitUntil = [];
+        internal readonly Dictionary<uint, RevealState> Revealed = [];
+        internal double InterruptDue;
+        internal bool WasLocked;
+
         /// <summary>The capture's share done, 0 to 1.</summary>
         public double Progress { get; internal set; }
 
@@ -317,7 +413,7 @@ public sealed partial class TwistedTreelineScript
         internal bool Opened;
         internal readonly Dictionary<uint, uint> Beams = [];
 
-        /// <summary>The live area bubble of each team that sees the altar's platform (<see cref="AltarVisionRadius"/>).</summary>
+        /// <summary>The live area bubble of the team that sees the altar's platform (<see cref="AltarVisionRadius"/>).</summary>
         internal readonly Dictionary<Team, uint> AreaSight = [];
     }
 }

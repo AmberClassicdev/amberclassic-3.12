@@ -105,6 +105,9 @@ public static class MapDefinitions
     /// </summary>
     public static Position2 TeamSpawn(Team team) => Layout.TeamSpawn(team);
 
+    /// <summary>The height of the team's spawn object (<see cref="MapLayout.TeamSpawnHeight"/>).</summary>
+    public static double TeamSpawnHeight(Team team) => Layout.TeamSpawnHeight(team);
+
     /// <summary>
     /// The team's shop object (<c>orderShop01</c>, <c>chaosShop01</c>; the position the shop reveal sends): the central point of the map's
     /// <c>Scene/orderShop01.SCB</c> / <c>chaosShop01.SCB</c> (<see cref="MapLayout"/>). Batch 460: The Crystal Scar's

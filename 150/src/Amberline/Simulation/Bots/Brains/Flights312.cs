@@ -22,6 +22,14 @@ internal static class Flights312
         ["OlafAxeThrowCast"] = ("OlafAxeThrow", 0.0),
         ["SejuaniGlacialPrisonStart"] = ("SejuaniGlacialPrison", 0.0),
         ["ShyvanaFireball"] = ("ShyvanaFireballMissile", 0.0),
+        // The champions of 1.0.0.150 whose missile stops at the first unit it meets (Light Binding: the second), as seen in simulated
+        // matches with the 116 champions.
+        ["AhriSeduce"] = ("AhriSeduceMissile", 0.0), ["BandageToss"] = ("SadMummyBandageToss", 0.0), ["BrandBlaze"] = ("BrandBlazeMissile", 0.0),
+        ["CaitlynEntrapment"] = ("CaitlynEntrapmentMissile", 0.0), ["EzrealMysticShot"] = ("EzrealMysticShotMissile", 0.0),
+        ["InfectedCleaverMissileCast"] = ("InfectedCleaverMissile", 0.0), ["JayceShockBlast"] = ("JayceShockBlastMis", 0.0),
+        ["KhazixW"] = ("KhazixWMissile", 0.0), ["LuxLightBinding"] = ("LuxLightBindingMis", 0.0), ["MissileBarrage"] = ("MissileBarrageMissile", 0.0),
+        ["NautilusAnchorDrag"] = ("NautilusAnchorDragMissile", 0.0), ["RocketGrab"] = ("RocketGrabMissile", 0.0),
+        ["RumbleGrenade"] = ("RumbleGrenadeMissile", 0.0), ["UrgotHeatseekingMissile"] = ("UrgotHeatseekingLineMissile", 0.0),
         // They fall: the bubble 0.7 s after its cast (NamiQ.lua), Aatrox 0.6 s after the press (AatroxQ.lua, AatroxQDescent.lua).
         ["NamiQ"] = (null, 0.95), ["AatroxQ"] = (null, 0.6),
     };

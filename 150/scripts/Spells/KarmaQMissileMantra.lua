@@ -23,7 +23,7 @@ SpellOnMissileEndBuildingBlocks = {
     { Function = BBSetVarInTable, Params = { DestVar = "SoulflareHit", DestVarTable = "CharVars", SrcValue = 0 } },
     { Function = BBSetVarInTable, Params = { DestVar = "Middle", SrcVar = "FlamePoint", SrcVarTable = "CharVars" } },
   } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_MQexplosion_nova.troy", BindObjectVar = "Nothing",
+  { Function = BBSpellEffectCreate, Params = { EffectName = "tempkarma_MQexplosion_nova.troy", EffectNameForOtherTeam = "tempkarma_MQexplosion_nova_red.troy", BindObjectVar = "Nothing",
       PosVar = "Middle", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
       UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
       SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, SendsCaster = true } },

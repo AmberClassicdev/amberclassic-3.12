@@ -340,6 +340,7 @@ namespace RtmpSharp.Net
                 }
 
                 client.InvokeResult(e.InvokeId, acknowledgement);
+                e.Acknowledged?.Invoke();
                 return;
             }
 

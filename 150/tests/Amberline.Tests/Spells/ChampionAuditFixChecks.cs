@@ -928,7 +928,10 @@ public static partial class ChampionLiveRegressionChecks
             match.Clear(); runtime.Delivery.Flush();
             TestAssert.True(!match.Captures[1].Packets.Any(packet => Opcode(packet) == 0xA0), "stable view does not push twice");
             var view = runtime.Session.Participants[1].View; view.Reset(); runtime.Delivery.Flush();
-            TestAssert.Equal(1, match.Captures[1].Packets.Count(packet => Opcode(packet) == 0xA0), "fresh connection restores model");
+            var reveal = match.Captures[1].Packets.Last(packet => Opcode(packet) == VisionPackets.EnterVisibilityOpcode &&
+                BinaryPrimitives.ReadUInt32LittleEndian(packet.Plaintext.Span[1..]) == hero.NetId).Plaintext.ToArray();
+            TestAssert.Equal(1, VisionPackets.TakeCharacterStack(ref reveal).Count, "fresh connection restores model, in the reveal");
+            TestAssert.False(match.Captures[1].Packets.Any(packet => Opcode(packet) == 0xA0), "and only there");
             enemy.Position = new(11000, 11000); runtime.Delivery.Flush(); match.Clear();
             hero.SpellCooldowns[champion == "Nidalee" ? 3 : 2] = 0; hero.Mana = hero.MaxMana;
             match.Cast(0, champion == "Nidalee" ? 3 : 2, hero); Advance(match, 1);

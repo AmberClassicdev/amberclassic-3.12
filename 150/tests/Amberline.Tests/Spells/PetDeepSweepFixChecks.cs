@@ -314,6 +314,7 @@ public static partial class ChampionLiveRegressionChecks
             // The offense test page holds Havoc (531) at 3, x1.02.
             annie.Masteries = Amberline.Tests.Core.MasteryTestPages.Offense(new MasteryCatalog());
             runtime.HeroStats.Refresh(annie);
+            runtime.Tick(.3); // The page's own buffs count from her next update.
             TestAssert.Near(1.02, annie.LoadoutMasteries.Combat.NonTrueDamageDealtMultiplier,
                 1e-9, "rank-three Havoc is active on Annie");
             havocMatch.CastGround(0, annie.Position, 3);

@@ -24,6 +24,8 @@ internal sealed class BbScriptMove
     /// (the one the same hook added after the <c>BBMove</c>) get the <c>BuffOnMove*</c> hooks. Null when a buff started the move.
     /// </summary>
     public HashSet<BbBuffInstance>? HeldBefore { get; init; }
+    /// <summary>The server time the move began.</summary>
+    public double BeganAt { get; init; }
     /// <summary><c>POSTPONE_CURRENT_ORDER</c>: the hero order to hand back after the move.</summary>
     public VayneTumbleOrderIntent? Postponed { get; init; }
     /// <summary>The units this move has already reported as hit (<c>BuffOnCollision</c> runs once per unit and move).</summary>
@@ -90,7 +92,7 @@ internal sealed class BbScriptMoves
     /// </summary>
     public ForcedMoveState? Start(Entity unit, Position2 requested, double speed, double gravity, BbQueryMode type, bool postpone,
         bool faceMovement, bool fitBody = false, double sizedTravel = 0.0, double pathLead = 0.0, bool ownDash = false, bool landingGiven = false,
-        bool freeEndCrosses = false)
+        bool freeEndCrosses = false, bool pastOrigin = false)
     {
         var firstCollision = type is BbQueryMode.FIRST_COLLISION_HIT or BbQueryMode.FIRST_WALL_HIT;
         if (!firstCollision && type != BbQueryMode.FURTHEST_WITHIN_RANGE)
@@ -104,9 +106,10 @@ internal sealed class BbScriptMoves
         // 3.12: Valor and Tumble reach a free end across the terrain between, and stop at the wall only when the end itself is blocked.
         if (freeEndCrosses && firstCollision && movement.IsLandingFloor(requested, unit)) (firstCollision, landingGiven) = (false, true);
         // 3.12: a champion's own dash follows the landing measured in the replays (MovementSystem.DashLanding); a knocked unit, and a move shorter
-        // than one step of that search, keep the older one.
+        // than one step of that search, keep the older one, unless its script asks for the step past its origin (Dark Flight).
         Position2? own = firstCollision ? null : landingGiven ? movement.ClientAnchor(requested) :
-            ownDash && BbSpellHost.Distance(origin, requested) >= MovementSystem.DashLandingStep ? movement.DashLanding(origin, requested, unit) : null;
+            ownDash && (pastOrigin && requested != origin || BbSpellHost.Distance(origin, requested) >= MovementSystem.DashLandingStep) ?
+                movement.DashLanding(origin, requested, unit, pastOrigin) : null;
         var destination = firstCollision ? requested : own ?? movement.FurthestWalkableLanding(origin, requested, unit, dash: true);
         // Owner decision B3 #3 (26 September 2026, "a pulled body never lands in a wall"), kept from the hand-written Rocket Grab: a move to a
         // given point (no IdealDistance cap: a pull onto the puller's centre) whose ray has no body-clear floor, the shared landing falls back
@@ -131,7 +134,8 @@ internal sealed class BbScriptMoves
         // Batch 916: the client draws no dash along (or too close to) a lattice row or column (MovementSystem.OffClientAxis); its end goes across
         // the axis far enough for the client to draw it. A first-collision move is stepped only when its whole ray is clear: one a wall cuts short
         // keeps its ray (a stepped request would turn the wall stop into an arrival), so its landing can still lie on an axis.
-        var stepped = movement.OffClientAxis(origin, destination, speed);
+        var lead = PathLead(unit, pathLead);
+        var stepped = movement.OffClientAxis(origin, destination, speed, lead * speed);
         if (stepped != destination && (!firstCollision || movement.FirstCollisionDashLanding(origin, destination, speed,
                 BbSpellHost.Distance(origin, destination) / speed + FollowSafetyStop, unit) == destination))
             destination = stepped;
@@ -157,7 +161,8 @@ internal sealed class BbScriptMoves
         movement.StartForcedMove(unit.NetId, move, cancelOrder: true);
         if (spells.Effects.IsReferenceReady(unit))
             spells.Effects.SendDash(unit, origin, announced, speed, gravity, spells.World.Clock.SyncId(), keepFacing: !faceMovement,
-                pathLead: pathLead * speed);
+                pathLead: lead * speed);
+        if (lead > 0.0 && unit.UnitType == UnitType.Hero) Lead(movement, unit);
         return Track(unit, move, RunningBuffOf(unit), postponed, trip);
     }
 
@@ -201,7 +206,8 @@ internal sealed class BbScriptMoves
         if (spells.Effects.IsReferenceReady(unit))
             spells.Effects.SendDash(unit, origin, move.Destination, speed, gravity, spells.World.Clock.SyncId(), followNetId: target.NetId,
                 followDistance: double.IsFinite(track) ? track : 0.0, followBackDistance: arrival, keepFacing: !faceMovement,
-                followTravelTime: move.DashFollowTravelTime);
+                followTravelTime: move.DashFollowTravelTime, pathLead: PathLead(unit, 0.0) * speed);
+        if (unit.UnitType == UnitType.Hero) Lead(movement, unit);
         return Track(unit, move, RunningBuffOf(unit), postponed);
     }
 
@@ -223,6 +229,17 @@ internal sealed class BbScriptMoves
         var spells = _host.Spells;
         spells.Combat.InterruptBasicAttack(unit);
         if (unit.ClientSwingDropped && spells.Effects.IsReferenceReady(unit)) spells.Effects.SendStopAttack(unit);
+    }
+
+    // 3.11 to 3.13 replays: the path of every champion's dash or knock starts one champion tick (0.05 s) into the move, the follow dashes included,
+    // and the champion lands that much sooner (MovementSystem.LeadForcedMove). Other units: 0 to 0.11 s, their own tick, not reproduced.
+    private static double PathLead(Entity unit, double asked) =>
+        unit.UnitType == UnitType.Hero ? MovementSystem.HeroTickSeconds : asked;
+
+    private void Lead(MovementSystem movement, Entity unit)
+    {
+        movement.LeadRun ??= unit => TestContacts(unit);
+        movement.LeadForcedMove(unit);
     }
 
     private (uint Source, string Effect) Origin(Entity unit)
@@ -262,6 +279,7 @@ internal sealed class BbScriptMoves
         _moves.Add(new BbScriptMove
         {
             Unit = unit, Move = move, Buff = buff, Postponed = postponed, Origin = unit.Position,
+            BeganAt = _host.Spells.CurrentTime,
             // The buffs the unit held before the running hook: a buff the same hook added before its BBMove (Riven's Broken Wings adds RivenTriCleaveDamage, then moves)
             // is as fresh as one added after it (LifeTime 0, no update has run), so it is not "held" and hears the move too.
             // Not conditioned on the move having a length: a request the landing search brings back to the origin (Broken Wings
@@ -282,6 +300,11 @@ internal sealed class BbScriptMoves
             _moves.Remove(old);
             old.Move.Completed = true;
             old.Move.Succeeded = false;
+            // A buff the running hook has just added belongs to the move that starts now, not to the one it replaces: Broken Wings cast during
+            // Valor adds RivenTriCleaveDamage before its BBMove, and Valor's end took it for its own and removed it, so that strike had no landing.
+            // In the 3.11 to 3.13 replays a Broken Wings cast inside Valor lands as any other. Two moves begun in the same step keep the shared rule.
+            if (old.HeldBefore is { } held && old.BeganAt < _host.Spells.CurrentTime)
+                held.UnionWith(_host.Buffs.OfUnit(unit).Where(item => item.LifeTime <= 0.0));
             Finish(old, attached: false);
         }
     }
@@ -378,10 +401,7 @@ internal sealed class BbScriptMoves
     {
         if (_moves.Count > 0)
         {
-            foreach (var entry in _moves.ToArray())
-                if (entry.Buff is { } buff && entry.Unit.Alive && _tracking.Contains(entry.Unit) &&
-                    buff.Script.Event("BuffOnCollision") is not null && ReferenceEquals(entry.Unit.ForcedMove, entry.Move))
-                    ReportCollisions(entry, buff);
+            TestContacts(null);
             foreach (var entry in _moves.ToArray())
             {
                 var attached = ReferenceEquals(entry.Unit.ForcedMove, entry.Move);
@@ -391,6 +411,15 @@ internal sealed class BbScriptMoves
             }
         }
         if (_resumes.Count > 0) ResumeOrders();
+    }
+
+    // The contact tests of the running moves (of one unit's after the lead of its move, MovementSystem.LeadRun).
+    private void TestContacts(Entity? only)
+    {
+        foreach (var entry in _moves.ToArray())
+            if ((only is null || ReferenceEquals(entry.Unit, only)) && entry.Buff is { } buff && entry.Unit.Alive && _tracking.Contains(entry.Unit) &&
+                buff.Script.Event("BuffOnCollision") is not null && ReferenceEquals(entry.Unit.ForcedMove, entry.Move))
+                ReportCollisions(entry, buff);
     }
 
     /// <summary>
@@ -465,10 +494,9 @@ internal sealed class BbScriptMoves
                           item.Script.Event("BuffOnMoveEnd") is not null)))
                 _host.Router.RunMoveHooks(added, success, terrain, endHook: !death);
         }
-        // A hero's action word keeps the move and attack bits cleared while a displacement runs (HeroStatsService.Snapshot), and the lock
-        // buff of a knock-up ends before the move does (PowerFistSlow: 0.5 s against about 0.9 s). The landing publishes it at once, after
-        // the end hooks (the pull's buff leaves in them), instead of leaving the hero stuck until the periodic refresh (playtest #5,
-        // 25 September 2026: the hand-written Power Fist did the same). Heroes only: a minion's stat template would reset its health.
+        // A dash's or a pull's buff leaves in the end hooks and can give action bits back. The landing publishes the hero's action word at once,
+        // after them, instead of leaving the hero stuck until the periodic refresh (playtest #5, 25 September 2026: the hand-written Power
+        // Fist did the same). Heroes only: a minion's stat template would reset its health.
         if (attached && unit.Alive && unit.UnitType == UnitType.Hero && spells.Effects.IsReferenceReady(unit)) spells.Effects.SendStats(unit);
         // The hero walks on with the order the move postponed, unless it ended by a wall the script reacts to or the player ordered anew.
         if (attached && unit.Alive && !terrain && entry.Postponed is { } order && !PounceReachedTheMove(entry, order))

@@ -219,19 +219,16 @@ public static class BaronBuffLiveChecks
         TestAssert.Near(beforeLee.EnergyRegen, afterLee.EnergyRegen, 1e-9,
             $"{winningTeam} Lee Sin authoritative energy regen is unchanged");
 
-        manaHero.Health = manaHero.MaxHealth * 0.5;
-        var healthBeforePeriod = manaHero.Health;
-        // Batch 174 part 2: the heal is the script's BBExecutePeriodically in its stats hook, which reads the spell clock
-        // (BBGetGameTime), so each step advances that clock with the buff update. A TickBuffs-only step never reached the 5 s line.
-        runtime.Spells.Tick(4.9);
-        runtime.Buffs.TickBuffs(manaHero, 4.9);
-        TestAssert.Near(healthBeforePeriod, manaHero.Health, 1e-9,
-            $"{winningTeam} Baron health update waits for five seconds");
-        runtime.Spells.Tick(0.1);
-        runtime.Buffs.TickBuffs(manaHero, 0.1);
-        // The heal amount is a float32 product (51.48 is held as 51.4799995 in float32), so the expectation holds to float32 precision.
-        TestAssert.Near(healthBeforePeriod + manaHero.MaxHealth * 0.03, manaHero.Health, 1e-4,
-            $"{winningTeam} Baron health update heals three percent max health at five seconds");
+        // 3.11 to 3.13 replays: the health is regeneration in the hero's statistics, 0.6 % of the maximum health a second, not a heal every
+        // five seconds. The amount is a float32 product, so the expectation holds to float32 precision.
+        TestAssert.Near(manaHero.MaxHealth * 0.006, afterMana.HpRegen - beforeMana.HpRegen, 1e-4,
+            $"{winningTeam} mana hero regenerates 0.6 percent of the maximum health a second");
+        TestAssert.Near(lee.MaxHealth * 0.006, afterLee.HpRegen - beforeLee.HpRegen, 1e-4,
+            $"{winningTeam} Lee Sin regenerates 0.6 percent of the maximum health a second");
+
+        // Some of the buff's time passes before the second kill.
+        runtime.Spells.Tick(5.0);
+        runtime.Buffs.TickBuffs(manaHero, 5.0);
 
         // A second production neutral death hook exercises the shipped grant's
         // renewal path: one authoritative buff, reset duration, no duplicate

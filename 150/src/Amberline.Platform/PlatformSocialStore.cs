@@ -122,6 +122,33 @@ public sealed class PlatformSocialStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// The group AIR 3.12 keeps friends in when the player chose none (BuddyListPresentationModel.defaultGroupName); it shows it under its
+    /// own localized name. Rows written before this carry "General", the English name: <see cref="PublishedGroup"/> reads both as one group.
+    /// </summary>
+    public const string DefaultGroup = "**Default";
+
+    public static string PublishedGroup(string group) => group == "General" ? DefaultGroup : group;
+
+    /// <summary>
+    /// Moves every contact of one group to another (AIR 3.12's Roster.moveGroupMembers, sent when the player deletes a folder). False, and
+    /// nothing written, when the names are not usable or no contact is in the old group.
+    /// </summary>
+    public bool MoveGroup(long ownerId, string from, string to)
+    {
+        if (to.Length is < 1 or > 64 || to.Any(char.IsControl)) return false;
+        from = PublishedGroup(from);
+        to = PublishedGroup(to);
+        if (from == to) return false;
+        lock (_gate)
+        {
+            bool Moves(Contact x) => x.OwnerId == ownerId && PublishedGroup(x.Group) == from;
+            if (!_state.Contacts.Any(Moves)) return false;
+            Save(_state with { Contacts = [.. _state.Contacts.Select(x => Moves(x) ? x with { Group = to } : x)] });
+            return true;
+        }
+    }
+
     public void RemoveContact(long ownerId, long contactId)
     {
         lock (_gate) Save(_state with

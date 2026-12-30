@@ -260,6 +260,28 @@ public static class Items312Checks
         TestAssert.Equal(0, wrong.Count, string.Join("; ", wrong));
     }
 
+    /// <summary>
+    /// Wit's End in Riot's 3.11 replays (the item is the same in 3.12): 112 adds of MaladyCounter, type 27, 5 s, and no WitsEnd__tar_itm.troy. That
+    /// particle of the client's stub lights the whole screen violet.
+    /// </summary>
+    [Check("items312.wits-end-draws-nothing-and-shreds")]
+    public static void WitsEndDrawsNothing()
+    {
+        using var arena = new Arena();
+        arena.Give(3091);
+        var target = arena.Dummy(new Position2(7100, 7060), health: 1000);
+        arena.Advance(0.1);
+        var seen = new List<string>();
+        Amberline.Simulation.Spells.Bb.BbNativeHandlers.EffectCreateTap = create => seen.Add(create.EffectName);
+        try { arena.Swing(arena.Holder, target); }
+        finally { Amberline.Simulation.Spells.Bb.BbNativeHandlers.EffectCreateTap = null; }
+        TestAssert.False(seen.Any(name => name.StartsWith("WitsEnd", StringComparison.OrdinalIgnoreCase)), "the hit draws no particle of the item");
+        var shred = target.Buffs.FirstOrDefault(buff => string.Equals(buff.Name, "MaladyCounter", StringComparison.OrdinalIgnoreCase));
+        TestAssert.True(shred is not null, "the target holds MaladyCounter");
+        TestAssert.Equal(BuffType.Shred, shred!.Type, "the type of Riot's packet");
+        TestAssert.True(Arena.Has(arena.Holder, "WitsEndCounter"), "the holder has WitsEndCounter");
+    }
+
     [Check("items312.unique-passives-count-once")]
     public static void UniquePassivesCountOnce()
     {
@@ -380,6 +402,60 @@ public static class Items312Checks
         }
     }
 
+    /// <summary>
+    /// The use of Tiamat and Ravenous Hydra winds up like the holder's attack (the record's UseAutoattackCastTime; 749 uses in the 3.11 to 3.13 replays): the
+    /// blow and the cooldown come at the end of the windup, the holder stands until then and walks on after it.
+    /// </summary>
+    [Check("items312.tiamat-winds-up-like-the-holders-attack")]
+    public static void TiamatWindup()
+    {
+        var windups = new List<double>();
+        foreach (var (item, speed) in new[] { (3077, 0), (3074, 0), (3077, 1043) })
+            using (var arena = new Arena())
+            {
+                if (speed == 0) arena.Give(item);
+                else arena.Give(item, speed, speed, speed);
+                var windup = Amberline.Simulation.Stats.HeroAttackTimings.For(arena.Holder, GameData.Default).Windup;
+                windups.Add(windup);
+                arena.Runtime.Spells.HeroOrders!.StartMove(arena.Holder, new Position2(7000, 8000));
+                arena.Advance(0.2);
+                var health = arena.Enemy.Health;
+                TestAssert.True(arena.Use(0), $"{item}");
+                var from = arena.Holder.Position;
+                var waited = 0.0;
+                while (arena.Enemy.Health >= health - 1e-9 && waited < 2.0)
+                {
+                    TestAssert.True(arena.Holder.ItemCooldowns[0] <= windup + 1e-9, "the cooldown waits for the blow");
+                    arena.Advance(Step);
+                    waited += Step;
+                    if (arena.Enemy.Health >= health - 1e-9) TestAssert.Equal(from, arena.Holder.Position, $"{item}: he stands during the windup");
+                }
+                TestAssert.True(waited >= windup - 1e-6 && waited <= windup + 2.5 * Step, $"{item}: the blow after {waited:0.000} s, a windup of {windup:0.000}");
+                TestAssert.True(arena.Holder.ItemCooldowns[0] is > 9.8 and <= 10.0, $"{item}: ten seconds from the blow ({arena.Holder.ItemCooldowns[0]:0.00})");
+                arena.Advance(0.3);
+                TestAssert.True(arena.Holder.Position.Z > from.Z + 10.0, $"{item}: he walks on");
+            }
+        TestAssert.True(windups[2] < windups[0] * 0.75, "attack speed shortens it");
+    }
+
+    /// <summary>
+    /// Tenacity shortens a stun and leaves a knock-up and a knock-back whole (52 replays of 3.11 to 3.13: Dragon Strike 369 of 370 at 1 s, Rupture 315 of 315).
+    /// </summary>
+    [Check("items312.tenacity-leaves-knock-ups-whole")]
+    public static void TenacityAndKnockUps()
+    {
+        using var arena = new Arena();
+        arena.Give(3111);
+        double Lasts(BuffType type)
+        {
+            TestAssert.True(arena.Runtime.SpellBuffs.Add(arena.Holder, "Probe" + type, type, 1.0, arena.Enemy.NetId, new BuffPayload(), canMitigateDuration: true) is not null, $"{type}");
+            return arena.Holder.Buffs.Single(buff => buff.Name == "Probe" + type).ExpiresAt;
+        }
+        TestAssert.Near(0.65, Lasts(BuffType.Stun), 1e-6, "Mercury's Treads on a stun");
+        TestAssert.Near(1.0, Lasts(BuffType.Knockup), 1e-6, "a knock-up");
+        TestAssert.Near(1.0, Lasts(BuffType.Knockback), 1e-6, "a knock-back");
+    }
+
     /// <summary>Riot's 3.11 and 3.12 replays: the unit and the bone each effect is bound to, and what it is aimed at.</summary>
     [Check("items312.effects-sit-where-riot-put-them")]
     public static void EffectPlaces()
@@ -432,13 +508,13 @@ public static class Items312Checks
                 TestAssert.Equal(slowed, Seen(arena, "Summoner_Boost.troy").Length > 0, $"Summoner_Boost, slowed {slowed}");
                 TestAssert.True(Seen(arena, "Summoner_Cast.troy").Length > 0, "Summoner_Cast");
             }
-        foreach (var item in new[] { 3128, 3188 })
+        foreach (var (item, effect) in new[] { (3128, "obj_DeathfireGrasp_debuff.troy"), (3188, "TT_BlackfireTorch.troy") })
             using (var arena = new Arena(holder: "Annie"))
             {
                 arena.Give(item);
                 TestAssert.True(arena.Use(0, arena.Enemy), $"{item}");
                 arena.Advance(1.5);
-                TestAssert.Equal("enemy>-", Seen(arena, "obj_DeathfireGrasp_debuff.troy"));
+                TestAssert.Equal("enemy>-", Seen(arena, effect));
             }
         using (var arena = new Arena(holder: "Annie"))
         {
@@ -513,6 +589,7 @@ public static class Items312Checks
             arena.Give(1058);
             var rod = arena.Holder.AbilityPower;
             arena.Give(3089);
+            arena.Advance(0.3);
             TestAssert.Near((rod - 80 + 120) * 1.3, arena.Holder.AbilityPower, 0.01, "Rabadon's Deathcap: 30% of the whole");
         }
         using (var arena = new Arena())
@@ -528,10 +605,10 @@ public static class Items312Checks
             arena.GiveTo(2, 3144);
             var speed = arena.Holder.Speed;
             TestAssert.True(arena.Use(0, arena.Holder, seat: 2), "the enemy's Cutlass");
-            arena.Advance(0.1);
+            arena.Advance(0.3);
             TestAssert.True(arena.Holder.Speed < speed - 1, "slowed");
             TestAssert.True(arena.Use(0), "Quicksilver Sash");
-            arena.Advance(0.1);
+            arena.Advance(0.3);
             TestAssert.Near(speed, arena.Holder.Speed, 0.01, "the slow is gone");
         }
         using (var arena = new Arena())

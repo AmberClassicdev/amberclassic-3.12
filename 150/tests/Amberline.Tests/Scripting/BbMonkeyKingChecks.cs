@@ -114,7 +114,7 @@ public static class BbMonkeyKingChecks
         match.Advance(1.2);
         var oneAtThirteen = Armour(match);
         match.FarFoe.Position = new Position2(7600, 7000);
-        match.Advance(1.2);
+        match.Advance(1.5);
         TestAssert.Near(8.0, Armour(match) - oneAtThirteen, 0.05, "level 13: eight per enemy (one enemy comes back: plus eight)");
     }
 

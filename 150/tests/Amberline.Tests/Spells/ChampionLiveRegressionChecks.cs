@@ -247,8 +247,8 @@ public static partial class ChampionLiveRegressionChecks
             match.Clear(); lee.Mana = 200;
             match.Cast(0, slot, target);
             TestAssert.True(lee.ForcedMove is { Completed: false }, "Q2/W begin immediately");
-            TestAssert.Equal(0, runtime.HeroStats.Snapshot(lee).ActionState & 5,
-                "dash replication disables movement and attacks");
+            TestAssert.Equal(4, runtime.HeroStats.Snapshot(lee).ActionState & 5,
+                "the dash takes the attack bit alone (3.12 replays: 509 of 577 Resonating Strike, 372 of 398 Safeguard)");
             var move = lee.ForcedMove;
             var before = lee.Position;
             match.Clear();
@@ -360,9 +360,8 @@ public static partial class ChampionLiveRegressionChecks
             // Batch 340: the cast packet is the fire (checked above); R's cooldown starts at its cast frame.
             TestAssert.True(lee.PendingCast is null, "the queued R fires within one tick of the landing");
         }
-        // Summoners share the dash queue (B3 #10). SummonerFlash's CanCast
-        // needs CanMove, which the dash clears, so it is refused outright;
-        // ungated Ignite requested from 700 units waits for the landing.
+        // 3.12: a summoner spell goes at once during a dash, its clip locked or not (Riot's 3.11 to 3.13 replays, FlashDuringDash312Checks):
+        // Ignite burns mid-dash, and Flash carries Lee Sin from where he is and ends Resonating Strike.
         using (var match = new Match("LeeSin", Team.Order))
         {
             var runtime = match.Runtime; var lee = match.Hero(0); var enemy = match.Hero(1);
@@ -370,19 +369,14 @@ public static partial class ChampionLiveRegressionChecks
             match.Cast(0, 0, enemy); runtime.Tick(1.0);
             lee.Mana = 200;
             match.Cast(0, 0, enemy);
-            var dashPoint = lee.Position;
-            TestAssert.False(match.TryCast(0, 0, enemy, summoner: true), "Flash is refused during Q2");
-            TestAssert.True(lee.PendingCast is null && lee.SummonerCooldowns[0] == 0.0 &&
-                lee.Position == dashPoint && lee.ForcedMove is { Completed: false },
-                "refused Flash neither queues, spends cooldown nor moves Lee");
+            for (var tick = 0; Distance(lee.Position, enemy.Position) > 500.0 && tick < 60; tick++) runtime.Tick(1.0 / 30.0);
+            TestAssert.Equal(6u, (uint)(runtime.HeroStats.Snapshot(lee).ActionState & 7), "Resonating Strike takes the attack bit alone (509 of 577)");
             match.Cast(0, 1, enemy, summoner: true);
-            TestAssert.True(lee.PendingCast is { Request.IsSummoner: true } &&
-                lee.SummonerCooldowns[1] == 0.0 && !enemy.Buffs.Any(buff => buff.Name == "SummonerDot"),
-                "Ignite queues behind Q2");
-            for (var tick = 0; lee.ForcedMove is not null && tick < 60; tick++) runtime.Tick(1.0 / 30.0);
+            TestAssert.True(lee.PendingCast is null && lee.SummonerCooldowns[1] > 0.0 && lee.ForcedMove is { Completed: false } &&
+                enemy.Buffs.Any(buff => buff.Name == "SummonerDot"), "Ignite goes at once, mid-Q2");
+            TestAssert.True(match.TryCast(0, 0, enemy, summoner: true), "Flash is accepted during Q2");
             runtime.Tick(1.0 / 30.0);
-            TestAssert.True(lee.PendingCast is null && lee.SummonerCooldowns[1] > 0.0 &&
-                enemy.Buffs.Any(buff => buff.Name == "SummonerDot"), "queued Ignite fires after the landing");
+            TestAssert.True(lee.PendingCast is null && lee.SummonerCooldowns[0] > 0.0 && lee.ForcedMove is null, "Flash ends Q2");
         }
         // Batch 929 (restated): a move click during the dash no longer drops the R queued behind it (playtest B3 #10 had the newer click replace
         // the queued cast and itself be dropped). Batch 663 has the original game cast a spell pressed during a dash at once, and the queue only

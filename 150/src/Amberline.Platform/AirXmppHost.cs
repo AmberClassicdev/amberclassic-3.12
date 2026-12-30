@@ -342,7 +342,10 @@ public sealed class AirXmppHost : IAsyncDisposable
             // 1.0.0.150 line: the friend's note, where AIR 1.70 reads it (RosterItem.note: the item's <note> child).
             items.Append('>');
             if (contact.Note is { } note) items.Append("<note>").Append(XmlEscape(note)).Append("</note>");
-            items.Append("<group>").Append(XmlEscape(contact.Group)).Append("</group></item>");
+            // 3.12 line: the default group goes by the client's own name for it. Sent as "General", AIR 3.12 moves everyone out of it at
+            // each login (ChatController.renameGeneralToDefault: it drops the group and waits for the roster push), and the presences
+            // that arrive meanwhile are lost: friends online before the login, in game above all, stayed under Offline.
+            items.Append("<group>").Append(XmlEscape(PlatformSocialStore.PublishedGroup(contact.Group))).Append("</group></item>");
         }
         var id = responseId ?? $"air-roster-{Guid.NewGuid():N}";
         var type = responseId is null ? "set" : "result";
@@ -491,6 +494,10 @@ public sealed class AirXmppHost : IAsyncDisposable
                     noteElement.Value.Length <= PlatformSocialStore.MaxNoteLength && !noteElement.Value.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
                     _store.SetNote(ownerId, contactId, noteElement.Value);
             }
+            // 3.12 line: deleting a folder names the groups only (Roster.moveGroupMembers: <group old='…' new='…'/>, no item).
+            foreach (var move in query.Elements().Where(x => x.Name.LocalName == "group"))
+                if (move.Attribute("old")?.Value is { } from && move.Attribute("new")?.Value is { } to)
+                    _store.MoveGroup(ownerId, from, to);
             await SendIqResultAsync(connection, iq).ConfigureAwait(false);
             await PushRosterTo(ownerId).ConfigureAwait(false);
             return;

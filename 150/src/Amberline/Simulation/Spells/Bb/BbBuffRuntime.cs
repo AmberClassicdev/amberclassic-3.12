@@ -134,10 +134,14 @@ internal sealed class BbBuffRuntime
         "ShenVorpalStarHeal", "ToxicShotParticle", "WillRevive", "AhriTumble", "Stun", "Slow", "Recall", "AkaliSBStealth", "CrestoftheAncientGolem",
         "EliseSpiderEIndicator", "EliseSpiderlingFadeOut", "EvelynnRShield", "LuluQSlow", "NautilusGrandLineTarget", "RengarQBuffBonus", "SyndraEBump",
         "SyndraEMarker", "TT_SpeedShrine_Buff", "VarusPassiveBuffDisplay", "VarusPassiveBuffDisplayMinion", "ZyraGraspingPlant", "ZyraThorn",
+        // 3.11 to 3.13 replays (146 recordings), these two lists: over 20 000 renewals of the largest, one packet only for each name (Shatter's aura 20 781 to 3).
+        "ItemPhageMiniSpeed", "ItemPhageSpeed", "ItemLizardDoT", "VarusESlow", "CannonBarrageSlow", "MissFortuneScattershotSlow",
+        "ViktorGravitonFieldDebuffSlow", "NamiPassiveDebuff", "NamiESlow", "QuinnPassiveAmmo", "DoubleStrike", "AlphaStrikeTeleport",
     };
     private static readonly HashSet<string> ReplaceRenewals150 = new(StringComparer.OrdinalIgnoreCase)
     {
         "Backstab", "EliseHumanEHeal", "FioraDuelistHot", "FioraRiposteBuff", "ShadowWalkRevealedWarning",
+        "AkaliSBDebuff", "ShatterAura", "SejuaniPassiveStacks", "BootsHomeguardSpeed", "UdyrBearStance", "UdyrTurtleStance",
     };
 
     /// <summary>The renewal packet of a script's add (<see cref="Core.Buffs.BuffPayload.RenewsByCount150"/>).</summary>
@@ -175,6 +179,7 @@ internal sealed class BbBuffRuntime
         _host = host;
         _scripts = scripts;
         _router = router;
+        host.Spells.StatsHooksOfPass += OnStatsPass;
     }
 
     public IReadOnlyCollection<BbBuffInstance> Instances => _instances.Values;
@@ -459,7 +464,7 @@ internal sealed class BbBuffRuntime
     /// marker, which its own trigger adds on both paths).
     /// </summary>
     private static bool IsProcHook(string hook) => hook is "ItemOnHitUnit" or "ItemOnBeingHit" or
-        "ItemOnPreDamage" or "ItemOnPreDealDamage" or "ItemOnDealDamage";
+        "ItemOnPreDamage" or "ItemOnPreMitigationDamage" or "ItemOnPreDealDamage" or "ItemOnDealDamage";
 
     /// <summary>
     /// Whether the run of <paramref name="frame"/> holds its adds and its effects until it is over: a proc hook that can
@@ -993,7 +998,10 @@ internal sealed class BbBuffRuntime
         // WormRecouperateOn with BUFF_REPLACE_EXISTING on each run (its add, 0026-0037). A replace that builds a new instance each tick
         // never reaches the buff's own BuffOnUpdateActions line (0.25 s after the add), so the recuperation never started. A poll re-add of
         // a live buff of the same name and caster keeps the live instance, as a poll renewal does; the wire rule below is unchanged.
-        if (((BbBuffAddType)request.AddType is BbBuffAddType.BUFF_RENEW_EXISTING or BbBuffAddType.BUFF_REPLACE_EXISTING) && fromPoll &&
+        // Recorded matches (52 of 3.11 to 3.13): a short buff the poll renews is sent at every renewal (Nidalee's Prowl, 2 s, every 0.26 s: 2 969;
+        // Sona's auras, 2 s, every 0.52 s: 20 713). The passives these scripts re-add for 9 999 s or more were not renewed there: they stay held.
+        if (((BbBuffAddType)request.AddType == BbBuffAddType.BUFF_REPLACE_EXISTING ||
+             (BbBuffAddType)request.AddType == BbBuffAddType.BUFF_RENEW_EXISTING && request.Duration >= 9999.0) && fromPoll &&
             request.Target.Buffs.FirstOrDefault(buff => string.Equals(buff.Name, request.Name, StringComparison.Ordinal) &&
                                                        buff.CasterNetId == request.Caster.NetId) is { } live &&
             _instances.TryGetValue(live, out var renewed) &&
@@ -1031,17 +1039,13 @@ internal sealed class BbBuffRuntime
                 or BuffType.Fear or BuffType.Taunt or BuffType.Sleep or BuffType.Charm or BuffType.Polymorph or BuffType.Suppression or BuffType.Blind
                 or BuffType.Knockup or BuffType.Knockback)
             return null;
-        // Reconstruction: a dead hero is given no new script buff that does not persist through death. Death runs the non-persistent removal
-        // (RemoveNonPersistent below), so after it the buff table of a corpse holds only what the scripts mark PersistsThroughDeath; a buff added
-        // later by someone else's hook would outlive the respawn (the shipped scripts guard their own adds with IS_NOT_DEAD, but Kassadin's Force Pulse
-        // names him, not the caster, as the target of its charge: six casts in the five seconds after his death sealed nothing and respawned him
-        // with E ready). No retail source says the add is refused; a zombie life (Entity.IsZombie) is a live unit and is not touched.
-        // Reconstruction (batch 317): the hero's own character script may add a buff to its corpse from its UpdateSelfBuffActions poll. CharScriptCassiopeia
-        // adds her death particle (CassiopeiaDeathParticle, not persistent) on the corpse, every poll while dead, and that particle turns her to
-        // stone (BBPushCharacterData); the shipped script names her as both Owner and Attacker. Any other add to a corpse is still refused
-        // (Kassadin's charge, a spell's hook, another unit's add).
-        var ownPoll = _host.HasFrame && _host.Frame.Hook == "UpdateSelfBuffActions" && ReferenceEquals(_host.Frame.Caster, request.Target) &&
-            ReferenceEquals(request.Caster, request.Target);
+        // A dead hero may still give himself a buff that does not persist through death: Riot's 3.11 to 3.13 servers do so from every kind of hook
+        // (146 replays, more than 0.3 s after the death and 1 s before the respawn). Kassadin's Force Pulse charges on the casts of the five
+        // seconds after his death (110 charges in 11 games, and in 5 of them E is ready there, ForcePulseCanCast), Ashe's Focus counts, Thresh's,
+        // Kha'Zix's and Lissandra's passives come back, Statikk Shiv charges under Kog'Maw's Icathian Surprise, CharScriptCassiopeia's poll adds her
+        // death particle. Reconstruction: another unit's new buff is still refused on a dead hero; the replays show some, all short, whose
+        // rule is not known.
+        var ownAdd = ReferenceEquals(request.Caster, request.Target);
         // Reconstruction (batch 683, the owner's game a26761c7 of 4 November 2026): neither is any other corpse given another unit's new
         // non-persistent script buff. OdinCaptureChannelBomb's channel outlives the capture (batch 665) and its ChannelingUpdateStats adds
         // OdinBombSuppression to its Target whenever the Target holds none; the capture kills the relic and the death clears it, so the next
@@ -1053,8 +1057,8 @@ internal sealed class BbBuffRuntime
         // adds its slow after the damage that may kill, unguarded (batch 348 recorded that slow on the corpse).
         var periodicAdd = _host.HasFrame && _host.Frame.Hook is "BuffOnUpdateActions" or "BuffOnUpdateStats" or "ChannelingUpdateActions"
             or "ChannelingUpdateStats" or "UpdateSelfBuffActions" or "UpdateSelfBuffStats";
-        if (!request.Target.Alive && !request.Target.IsZombie && !ownPoll &&
-            (request.Target.UnitType == UnitType.Hero || periodicAdd && !ReferenceEquals(request.Caster, request.Target)) &&
+        if (!request.Target.Alive && !request.Target.IsZombie && !ownAdd &&
+            (request.Target.UnitType == UnitType.Hero || periodicAdd) &&
             (script is null || !PersistsThroughDeath(script)))
             return null;
         // BuffOnAllowAdd of the target's script buffs (a spell shield refuses what a hit spell adds after it popped) is asked by BuffLifecycle for
@@ -1283,8 +1287,13 @@ internal sealed class BbBuffRuntime
                 case BbBuffAddType.BUFF_STACKS_AND_OVERLAPS when periodicReapply && present is not null:
                     // Batch 407 (Reconstruction): the live instance of this caster keeps its slot, start and visuals; its duration and variables are
                     // refreshed and no stack is added, so the count stays and the wire sends the renewal of the copy the client holds (no 0x1F).
-                    state = services.AddStacking(request.Target, request.Name, type, request.Duration, request.Caster.NetId,
-                        Math.Max(1, present.Stacks), payload, replaceExistingPayload: true, canMitigateDuration: request.CanMitigateDuration);
+                    // A shorter one leaves the longer running: Glacial Storm's 1 s pass over its 2 s chill (1 634 renewals with the 1.74 s left, 3.11
+                    // and 3.12 replays), sent with the replace packet.
+                    var kept = present.ExpiresAt > request.Duration ? present.ExpiresAt : (double?)null;
+                    if (kept is not null) payload.RenewsByCount150 = false;
+                    state = services.AddStacking(request.Target, request.Name, type, kept ?? request.Duration, request.Caster.NetId,
+                        Math.Max(1, present.Stacks), payload, replaceExistingPayload: true,
+                        canMitigateDuration: kept is null && request.CanMitigateDuration);
                     break;
                 case BbBuffAddType.BUFF_STACKS_AND_OVERLAPS:
                     state = services.AddOverlapping(request.Target, request.Name, type, request.Duration, request.Caster.NetId, payload,
@@ -1556,7 +1565,7 @@ internal sealed class BbBuffRuntime
         while (frame.DeferredResamples is { Count: > 0 } pending)
         {
             frame.DeferredResamples = null;
-            foreach (var instance in pending.Distinct()) Resample(instance);
+            foreach (var instance in pending.Distinct()) SampleAdd(instance);
         }
         _host.Spells.Buffs.FlushRenewalRemovals(frame);
     }
@@ -1580,7 +1589,7 @@ internal sealed class BbBuffRuntime
     {
         if (frame is null || instance.Script.Event("BuffOnUpdateStats") is null || sampled.Collector is not { } collector)
         {
-            Resample(instance);
+            SampleAdd(instance);
             return;
         }
         var merged = new BbStatCollector();
@@ -1599,6 +1608,32 @@ internal sealed class BbBuffRuntime
             _host.Spells.Buffs.ReplaceScriptPayload(instance.Owner, instance.State, payload);
         }
         (frame.DeferredResamples ??= []).Add(instance);
+    }
+
+    private readonly Dictionary<BbScript, bool> _countsUpdates = new();
+
+    /// <summary>
+    /// The sample of an add (<see cref="ResampleAfterAdd"/>). Riot's server has none: a hero's first stats hook is the one of his next pass. So a hook that
+    /// only computes (no buff, effect, damage or heal in it) runs on a copy of the variables here, and its countdown and its clock start on the pass. In
+    /// the 3.11 to 3.13 replays a Dominion speed shrine gives its double speed on three passes (MassiveBoostOverseer 1 to 3), Wall of Pain is
+    /// at its full slow on the first pass and one twentieth lower on each later one, and Wither's steps count from the first pass.
+    /// </summary>
+    private void SampleAdd(BbBuffInstance instance)
+    {
+        if (!_countsUpdates.TryGetValue(instance.Script, out var counts))
+            _countsUpdates[instance.Script] = counts = instance.Script.Walk().Where(entry => entry.Hook == "BuffOnUpdateStats").All(entry =>
+                entry.Block.Function is "BBIncStat" or "BBMath" or "BBSetVarInTable" or "BBExecutePeriodically" or "BBSetStatus" or "BBRequireVar" or
+                    "BBIncScaleSkinCoef" || entry.Block.Function.StartsWith("BBIf", StringComparison.Ordinal) ||
+                entry.Block.Function.StartsWith("BBElse", StringComparison.Ordinal) || entry.Block.Function.StartsWith("BBGet", StringComparison.Ordinal));
+        if (!counts || instance.Owner.SettledBuffs is null)
+        {
+            Resample(instance);
+            return;
+        }
+        var own = instance.InstanceVars;
+        instance.InstanceVars = Copy(own);
+        try { Resample(instance); }
+        finally { instance.InstanceVars = own; }
     }
 
     private void RemoveBuff(Entity target, BuffState buff)
@@ -2315,11 +2350,19 @@ internal sealed class BbBuffRuntime
         // time. Janna's ReapTheWhirlwind (TimeBetweenExecutions 0.5, seeded at the add sample) then fired its heal one
         // grid interval late — 0.25 / 0.99 / 1.49 where the script's own timing is 0.25 / 0.75 / 1.25, two pulses by
         // 1.4 s where the check counts three. On this clock the sample that reaches a due line is the one that runs it.
-        if (_host.Spells.CurrentTime + 1e-9 >= instance.StatsNextAt)
+        // A hero's buffs are sampled at the start of his pass instead (OnStatsPass).
+        if (unit.SettledBuffs is null && _host.Spells.CurrentTime + 1e-9 >= instance.StatsNextAt)
         {
             instance.StatsNextAt += StatsUpdateInterval;
             Resample(instance);
         }
+    }
+
+    /// <summary>The stats hooks of a hero's live buffs, at the start of his pass, before its other hooks (HeroStatsService.SettleStats takes the result).</summary>
+    private void OnStatsPass(Entity hero)
+    {
+        foreach (var buff in hero.Buffs.ToArray())
+            if (hero.Buffs.Contains(buff) && _instances.TryGetValue(buff, out var instance)) Resample(instance);
     }
 
     /// <summary>

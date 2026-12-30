@@ -56,6 +56,10 @@ ItemOnHitUnitBuildingBlocks = {
             } },
           } },
         } },
+        -- An attack on a ward does not use the charges (patch notes, V3.03).
+        { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Nothing", BuffName = "SharedWardBuff" }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Full", SrcValue = false } },
+        } },
         { Function = BBIf, Params = { Src1Var = "Full", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
           { Function = BBSpellBuffClear, Params = { TargetVar = "Owner", BuffName = "ItemStatikShankCharge" } },
           { Function = BBSetVarInTable, Params = { DestVar = "Shock", SrcValue = 100 } },

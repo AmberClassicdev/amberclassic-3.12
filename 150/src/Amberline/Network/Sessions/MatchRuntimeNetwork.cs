@@ -144,6 +144,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         units.LoadingCard = playerId => cards.GetValueOrDefault(playerId);
         units.AltarsFirst312 = runtime.Treeline is not null;
         units.GoldTotal312 = netId => runtime.World.Get(netId) is { UnitType: Amberline.Core.UnitType.Hero } hero ? (float)hero.MatchStatistics.GoldEarned : null;
+        units.Tenacity312 = netId => runtime.World.Get(netId) is { UnitType: Amberline.Core.UnitType.Hero } hero ? (float)hero.Hardness : null;
         // The 150 CreateHero carries a dead or zombie hero's state (Patch150Wire.CreateHero).
         units.HeroDeath = netId =>
         {
@@ -1027,7 +1028,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             // turret-death global effect), and the late CreateTurret reset them, so every tower and fountain turret exploded at the start
             // (the owner's Twisted Treeline games of 20 December 2026, r3dlog: CreateTurret handled after PKT_StartGame).
             if (packet.Channel == LeagueProtocolConstants.CombatChannel ||
-                _batches.TryGetValue(peer.ConnectionId, out var before) && Patch150Batch.HeldBeforeRoute(packet, before.Packets))
+                _batches.TryGetValue(peer.ConnectionId, out var before) && Patch150Batch.HeldBefore(packet, before.Packets))
                 SendBatch(peer.ConnectionId);
             wire = packet.ToWireBytes(_runtime.Session.CipherOfConnection(peer.ConnectionId), _units150);
         }
@@ -1149,6 +1150,42 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         foreach (var scoredHero in runtime.World.Heroes().Where(unit => unit.NeutralMinionsKilled > 0))
             packets.Add(CombatPackets.HeroNeutralKills(scoredHero.NetId, scoredHero.NeutralMinionsKilled,
                 runtime.SyncIds.Next(scoredHero.NetId)));
+        AddHeroBook(packets, runtime, hero, participant.View);
+
+        // Batch 329: every other hero's renamed slots. This client rebuilt their books from each character's defaults (CreateHero), while a
+        // client that stayed holds every rename a script made since, in sight or not (0x35 is PolicyBroadcast, batch 325): a champion slot
+        // whose name is not the character's, and every extra slot a script named. Reconstruction: retail's reconnect is server-side; this
+        // replays the state its broadcast left on every other client.
+        foreach (var other in runtime.World.Heroes().Where(unit => unit.NetId != hero.NetId))
+        {
+            var defaults = runtime.GameData.Champion(other.ChampionName).SpellNames;
+            for (var slot = 0; slot < other.ActiveSpellNames.Count && slot < Amberline.Core.SpellSlotSeals.SlotCount; slot++)
+            {
+                var name = other.ActiveSpellNames[slot];
+                if (name.Length != 0 && (slot >= Amberline.Simulation.Spells.SpellSystem.ChampionSlotCount ||
+                                         slot >= defaults.Count || name != defaults[slot]))
+                    packets.Add(SpellPackets.ChangeSlotSpellName(other.NetId, checked((byte)slot), name, isSummoner: false));
+            }
+        }
+
+        AddHeroCooldowns(packets, runtime, hero);
+        if (!hero.Alive)
+        {
+            var duration = Math.Max(0.0, hero.RespawnAt - runtime.Combat.CurrentTime);
+            packets.Add(CombatPackets.NpcDie(hero.NetId, hero.NetId,
+                ToFloat(duration), opcode: 0x62));
+        }
+        // Batch 472: map 8's live state, which its clients get only when it changes (BehaviorTreeQuestHost.ReconnectState).
+        if ((runtime.Dependencies.Simulation as ProductionSimulationDriver)?.Quests is { } dominion)
+            packets.AddRange(dominion.ReconnectState(hero.NetId, participant.Team, participant.View.Known));
+        if (runtime.Abyss is { } abyss) packets.AddRange(abyss.ReconnectState());
+        packets.AddRange(runtime.Session.BuildReconnectMatchState(participant.ConnectionId!.Value));
+        return packets;
+    }
+
+    // A hero's inventory, layers, spell book and ranks as a client that holds only the fresh hero needs them.
+    private static void AddHeroBook(List<PlaintextPacket> packets, MatchRuntime runtime, Entity hero, ReplicationView view)
+    {
         foreach (var (slot, index) in hero.Inventory.Select((item, index) => (item, index)))
         {
             if (slot is null)
@@ -1167,7 +1204,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         // the ledger does not) never takes back what this burst gave. They go first: a layer that carries spells (OverrideSpells) re-initialises
         // the client's book, and the names, ranks and cooldowns below are then what the hero holds now.
         foreach (var model in runtime.Delivery.CharacterDataOf(hero.NetId))
-            if (participant.View.CharacterData.Add((hero.NetId, model.Change)))
+            if (view.CharacterData.Add((hero.NetId, model.Change)))
                 packets.Add(model.Packet);
 
         // The staged baseline intentionally leaves the detached hero's
@@ -1210,10 +1247,10 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             packets.Add(SpellPackets.ChangeSlotSpellType(hero.NetId, checked((byte)slot), checked((byte)type)));
         // BBSetSpellOffsetTarget (0x37): the unit the slot's offset targeter is centred on, when the client already knows it (itself, or a unit it saw).
         foreach (var (slot, offsetTarget) in hero.SpellOffsetTargets.OrderBy(pair => pair.Key))
-            if (offsetTarget == hero.NetId || participant.View.Known.Contains(offsetTarget))
+            if (offsetTarget == hero.NetId || view.Known.Contains(offsetTarget))
                 packets.Add(SpellPackets.SpellOffsetTarget(hero.NetId, checked((byte)slot), offsetTarget));
         foreach (var (slot, units) in hero.SpellOffsetUnits312.OrderBy(pair => pair.Key))
-            if (units.Where(participant.View.Known.Contains).ToList() is { Count: > 0 } known)
+            if (units.Where(view.Known.Contains).ToList() is { Count: > 0 } known)
                 packets.Add(SpellPackets.SpellOffsetTargets312(hero.NetId, checked((byte)slot), known));
         // BBSetSlotSpellIcon (0x36, 1.0.0.132): the icons the scripts chose, as they were sent.
         foreach (var (slotByte, icon) in hero.SpellSlotIcons.OrderBy(pair => pair.Key))
@@ -1229,23 +1266,11 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             packets.Add(SpellPackets.ChangeSlotSpellName(hero.NetId,
                 checked((byte)slot), spellName, isSummoner: true));
         }
+    }
 
-        // Batch 329: every other hero's renamed slots. This client rebuilt their books from each character's defaults (CreateHero), while a
-        // client that stayed holds every rename a script made since, in sight or not (0x35 is PolicyBroadcast, batch 325): a champion slot
-        // whose name is not the character's, and every extra slot a script named. Reconstruction: retail's reconnect is server-side; this
-        // replays the state its broadcast left on every other client.
-        foreach (var other in runtime.World.Heroes().Where(unit => unit.NetId != hero.NetId))
-        {
-            var defaults = runtime.GameData.Champion(other.ChampionName).SpellNames;
-            for (var slot = 0; slot < other.ActiveSpellNames.Count && slot < Amberline.Core.SpellSlotSeals.SlotCount; slot++)
-            {
-                var name = other.ActiveSpellNames[slot];
-                if (name.Length != 0 && (slot >= Amberline.Simulation.Spells.SpellSystem.ChampionSlotCount ||
-                                         slot >= defaults.Count || name != defaults[slot]))
-                    packets.Add(SpellPackets.ChangeSlotSpellName(other.NetId, checked((byte)slot), name, isSummoner: false));
-            }
-        }
-
+    // What follows the names: the cooldowns and the item tooltips.
+    private static void AddHeroCooldowns(List<PlaintextPacket> packets, MatchRuntime runtime, Entity hero)
+    {
         for (var slot = 0; slot < hero.SpellCooldowns.Count; slot++)
             packets.Add(SpellPackets.SetCooldown(hero.NetId, checked((byte)slot),
                 ToFloat(hero.SpellCooldowns[slot])));
@@ -1276,17 +1301,27 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
                     ToFloat(entry.Second), ToFloat(entry.Third), ToFloat(entry.Fourth), ToFloat(entry.Fifth))).ToArray(),
                 hero.NetId));
         }
-        if (!hero.Alive)
+    }
+
+    /// <summary>
+    /// 3.12: what a spectator's keyframe carries after the flush that showed <paramref name="view"/> the world: every hero as its own player would
+    /// get it on a reconnect (Riot's 3.12.0.258 keyframes: inventory, HeroStats, ranks, slots and cooldowns of all ten), then the map's state.
+    /// As in those, a dead hero is a unit in view without health, and no death is told: its return is in the chunks.
+    /// </summary>
+    internal static IReadOnlyList<PlaintextPacket> BuildSpectatorState(MatchRuntime runtime, ReplicationView view)
+    {
+        var packets = new List<PlaintextPacket>();
+        foreach (var hero in runtime.World.Heroes())
         {
-            var duration = Math.Max(0.0, hero.RespawnAt - runtime.Combat.CurrentTime);
-            packets.Add(CombatPackets.NpcDie(hero.NetId, hero.NetId,
-                ToFloat(duration), opcode: 0x62));
+            if (hero.NeutralMinionsKilled > 0)
+                packets.Add(CombatPackets.HeroNeutralKills(hero.NetId, hero.NeutralMinionsKilled, runtime.SyncIds.Next(hero.NetId)));
+            AddHeroBook(packets, runtime, hero, view);
+            AddHeroCooldowns(packets, runtime, hero);
         }
-        // Batch 472: map 8's live state, which its clients get only when it changes (BehaviorTreeQuestHost.ReconnectState).
         if ((runtime.Dependencies.Simulation as ProductionSimulationDriver)?.Quests is { } dominion)
-            packets.AddRange(dominion.ReconnectState(hero.NetId, participant.Team, participant.View.Known));
+            packets.AddRange(dominion.ReconnectState(0, ReplicationObserver.SpectatorTeam, view.Known));
         if (runtime.Abyss is { } abyss) packets.AddRange(abyss.ReconnectState());
-        packets.AddRange(runtime.Session.BuildReconnectMatchState(participant.ConnectionId!.Value));
+        packets.AddRange(runtime.Session.BuildSpectatorMatchState());
         return packets;
     }
 

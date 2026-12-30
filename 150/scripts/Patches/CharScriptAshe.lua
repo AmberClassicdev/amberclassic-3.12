@@ -3,7 +3,8 @@
 -- time with her critical strike chance (in percent) on top; at 100 the stacks turn into AsheCritChanceReady and her next attack is a critical strike.
 -- Patch notes V3.02: an attack on a ward does not use it. 3.12 replays: AsheCritChance (type 1, 25000 s) counts 4, 8, 12...; an attack only pauses the
 -- count; the ready buff goes with the attack that used it (147 of 147), and an attack on a turret, an inhibitor or the nexus stops the count without using
--- it (0 of 42). BowMasterFocusDisplay is no longer added. The attack counts from its launch here.
+-- it (0 of 42). Death empties the count, which starts again while she is dead: 85 of 85 deaths in the 3.11 to 3.13 replays, ready as she
+-- respawns when the wait is long enough. BowMasterFocusDisplay is no longer added. The attack counts from its launch here.
 Patches = {
   -- ArchersMark is hidden from the buff bar (3.12 replays, 1 of 1).
   { Global = "UpdateSelfBuffActionsBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "ArchersMark" }, Count = 1, Set = { IsHiddenOnClient = true } },
@@ -18,7 +19,6 @@ Patches = {
     } },
   { Global = "UpdateSelfBuffActionsBuildingBlocks", Function = "BBExecutePeriodically", Where = { TrackTimeVar = "LastCrit" }, Count = 1, Blocks = {
     { Function = BBExecutePeriodically, Params = { TimeBetweenExecutions = 1, TrackTimeVar = "LastFocusTime", TrackTimeVarTable = "InstanceVars", ExecuteImmediately = false }, SubBlocks = {
-      { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {
       { Function = BBGetTime, Params = { DestVar = "Now" } },
       { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "LastAttackTime", Src2Value = 0, Src2VarTable = "CharVars", DestVar = "SinceAttack", MathOp = MO_SUBTRACT } },
       { Function = BBIf, Params = { Src1Var = "SinceAttack", Value2 = 3, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
@@ -38,7 +38,6 @@ Patches = {
     } },
       { Function = BBElse, Params = {  }, SubBlocks = {
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "AsheCritChance", BuffAddType = BUFF_STACKS_AND_RENEWS, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 100, NumberOfStacks = 0, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false, NumberOfStacksVar = "Gain" } },
-    } },
     } },
     } },
     } },

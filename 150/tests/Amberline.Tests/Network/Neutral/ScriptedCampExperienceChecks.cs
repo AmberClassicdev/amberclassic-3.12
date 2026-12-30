@@ -90,6 +90,34 @@ public static partial class ScriptedCampExperienceChecks
     }
 
     /// <summary>
+    /// 3.12: the lesser wraith gives its record's 15 experience. The 1.0.0.132 character script took 11 off, the bug of the V3.10a notes ("4
+    /// instead of 15"); 3.12 replays pay 15.06 for one of the first camp (125 s, with GlobalMonsterBuff's growth).
+    /// </summary>
+    [Check("neutral.camp-experience.line312-lesser-wraith")]
+    public static void TheLesserWraithGivesItsRecordsExperience()
+    {
+        var wraiths = Spawned(StartCampMatch(), "Wraith", 3).Where(member => member.Name == "LesserWraith").ToArray();
+        TestAssert.Equal(3, wraiths.Length, "three lesser wraiths in the camp");
+        foreach (var wraith in wraiths) TestAssert.Near(15.0, wraith.ExperienceReward, 0.1, "LesserWraith experience reward");
+    }
+
+    /// <summary>
+    /// 3.12: a big camp monster left alive pays no more than at its spawn. The 1.0.0.132 "bank" (RegenerationRune, MonsterBankSmall: up to
+    /// 37.5 experience and 5.7 gold more) was removed in V1.0.0.152.
+    /// </summary>
+    [Check("neutral.camp-experience.line312-no-bank")]
+    public static void ABigMonsterLeftAlivePaysNoMore()
+    {
+        var runtime = StartCampMatch();
+        var wolf = Spawned(runtime, "Wolves", 2).First(member => member.Name == "GiantWolf");
+        var (experience, gold) = (wolf.ExperienceReward, wolf.GoldReward);
+        for (var waited = 0; waited < 300; waited++) runtime.Tick(1.0); // the bank opened at 210 s
+        TestAssert.True(wolf.Alive, "nobody killed the wolf");
+        TestAssert.Near(experience, wolf.ExperienceReward, 1e-6, "GiantWolf experience reward after 300 s");
+        TestAssert.Near(gold, wolf.GoldReward, 1e-6, "GiantWolf gold reward after 300 s");
+    }
+
+    /// <summary>
     /// Batch 771: the experience range is 400 (V1.0.0.130): a champion of the killer's team at 450 units shares nothing, and the killer at
     /// 350 takes the whole reward (solo factor 1.0).
     /// </summary>

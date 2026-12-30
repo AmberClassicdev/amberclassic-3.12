@@ -174,7 +174,7 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.Equal(1, KassadinCounter(kassadin), "and a cast out of range charges nothing");
     }
 
-    [Check("scripting.bb-kassadin-a-dead-kassadin-takes-no-charge")]
+    [Check("scripting.bb-kassadin-a-dead-kassadin-still-charges")]
     public static void KassadinCorpseDoesNotCollectCharges()
     {
         using var match = new Match("Kassadin", Team.Order, ally: true, enemyChampion: "Annie", allyChampion: "Annie");
@@ -193,8 +193,8 @@ public static partial class ChampionLiveRegressionChecks
             match.TryCast(1, 0, ally);
             match.Runtime.Tick(0.4);
         }
-        TestAssert.False(kassadin.Buffs.Any(buff => buff.Name is "ForcePulseCounter" or "ForcePulseCanCast"), "the corpse holds no charge (a dead hero takes no new buff that does not persist through death)");
-        TestAssert.True(kassadin.SpellSeals.IsSealed(false, 2), "and E stays sealed for the respawn");
+        // 3.11 to 3.13 replays: the casts just after his death still charge Force Pulse.
+        TestAssert.True(kassadin.Buffs.Any(buff => buff.Name is "ForcePulseCounter" or "ForcePulseCanCast"), "the casts beside his corpse charge Force Pulse");
     }
 
     [Check("scripting.bb-kassadin-riftwalk-blinks-700-and-stacks-cost-and-damage")]
@@ -275,7 +275,7 @@ public static partial class ChampionLiveRegressionChecks
     /// later magic hit: the first hit gives 0, the second 0.15 percent of the damage after the cut. The setup frees an instance-table
     /// entry older than Void Stone's, which the boost then takes: before the fix the walk ran the boost first and it read the hit before the cut.
     /// </summary>
-    [Check("scripting.bb-kassadin-void-stone-boost-starts-at-zero-and-counts-the-cut-damage")]
+    [Check("scripting.bb-kassadin-void-stone-boost-starts-with-the-first-hit-and-counts-the-cut-damage")]
     public static void KassadinVoidStoneBoostReadsTheCutDamage()
     {
         using var match = new Match("Kassadin", Team.Order, enemyChampion: "Annie");
@@ -300,16 +300,17 @@ public static partial class ChampionLiveRegressionChecks
             return health - kassadin.Health;
         }
         double Boost() => (double)match.ScriptBuff(kassadin, "VoidStoneAttackSpeedBoost").InstanceVars["AttackSpeedBoost"]!;
-        Taken(100.0);
+        var first = Taken(100.0);
         var order = buffs.Instances.Where(item => ReferenceEquals(item.Owner, kassadin)).Select(item => item.Name).ToList();
         TestAssert.True(order.IndexOf("VoidStoneAttackSpeedBoost") < order.IndexOf("VoidStone"),
             "the boost took the freed entry ahead of Void Stone's: " + string.Join(",", order));
-        TestAssert.Near(0.0, Boost(), 1e-12, "the hit that adds the boost does not count (its OnBuffActivate starts it at 0)");
+        // 3.11 and 3.12 replays: the hit that adds the boost counts too (102.0 damage gives 0.153).
+        TestAssert.Near(0.0015 * first, Boost(), 1e-6, "the boost starts with the hit that adds it");
         var second = Taken(100.0);
         TestAssert.Near(0.85 * 100.0 * 100.0 / (100.0 + kassadin.SpellBlock), second, 0.5, "the second hit is cut by resistance and Void Stone");
-        TestAssert.Near(0.0015 * second, Boost(), 1e-6, "the boost grows by 0.15 percent of the damage after the cut (Void Stone runs first)");
+        TestAssert.Near(0.0015 * (first + second), Boost(), 1e-6, "the boost grows by 0.15 percent of the damage after the cut (Void Stone runs first)");
         Taken(100.0);
-        TestAssert.Near(0.0015 * 2.0 * second, Boost(), 1e-6, "and stacks with the third");
+        TestAssert.Near(0.0015 * (first + 2.0 * second), Boost(), 1e-6, "and stacks with the third");
     }
 
     [Check("scripting.bb-kassadin-null-sphere-damages-and-silences-by-rank")]

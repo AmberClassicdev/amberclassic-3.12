@@ -2,6 +2,10 @@
 -- basic attack is SejuaniBasicAttackW, at once if she was attacking, and hits the target and the units within 300 of it (the record's
 -- CastRadius; the replays agree with 300 but do not prove it). By that hit, by casting the spell again (free, after 0.75 s) or by time, the
 -- swings start and with them the cooldown (Riot).
+-- 3.11 and 3.12 replays: 50 more attack range while the attack is armed, 25 during the flail that follows.
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 50 } },
+}
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "sejuani_w_buf.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner",

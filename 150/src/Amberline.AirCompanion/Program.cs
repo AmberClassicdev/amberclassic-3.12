@@ -36,7 +36,10 @@ public static class Program
         // NOT RETAIL (1.0.0.150 line, owner's choice of 20 December 2026): the starts a person opens (the player's shortcut and Play.cmd, the host's own
         // Play) ask the language in a window each time (GameLanguage.Apply); the checks and the other modes never open one.
         if (OperatingSystem.IsWindows() && Environment.UserInteractive && new[] { "--play", "--shortcut", "--desktop" }.Any(mode => args.Contains(mode, StringComparer.OrdinalIgnoreCase)))
+        {
             (GameLanguage.Ask, GameLanguage.Fetch) = (PlayerInstallWindow.AskLanguage, PlayerInstallWindow.FetchLanguage); // 3.12 line: no autumn and winter maps (1.0.0.150 files).
+            AddedChampionPack.Fetch = PlayerInstallWindow.FetchAddedChampion;
+        }
         // NOT RETAIL: the player's bring-your-own-clients mode (PlayerMode.cs), started by the Play.cmd beside the tool (player/Play.cmd).
         if (args.Contains("--play", StringComparer.OrdinalIgnoreCase))
             return await PlayerMode.RunAsync(args);
@@ -142,6 +145,10 @@ public static class Program
         // Before the language pack is deployed (PrepareGameFolder reads the game's locale) and before AIR opens.
         ApplyLanguage(stage);
         PrepareGameFolder(stage.StockExecutable);
+        // NOT RETAIL: the added champion's files, after the languages (their voices come with a sound event file of their own) and before AIR opens. The
+        // platform is told what this PC has, so that nobody is put into a game it cannot load. The operator's stage keeps its files.
+        AirRemoteProxy.AddedChampions = (stage.RemoteInvitation is not null || stage.AirSource is not null) &&
+            AddedChampionPack.Prepare(Path.GetDirectoryName(Path.GetFullPath(stage.StockExecutable))!, stage.AirRoot) ? AddedChampionPack.Version : null;
         // Loopback-only font server for the AIR pages; lives until the companion ends and never blocks the launch.
         await using var fonts = await FrizFontServer.StartAsync(stage.AirRoot, Console.WriteLine);
         using var stop = new CancellationTokenSource();

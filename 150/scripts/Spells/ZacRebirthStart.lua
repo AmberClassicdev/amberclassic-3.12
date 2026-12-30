@@ -1,4 +1,4 @@
--- NOT RETAIL: written for Amberline (150/scripts/README.md). Zac falls apart (Riot: 0.56 to 0.68 s until the bloblets).
+-- NOT RETAIL: written for Amberline (150/scripts/README.md). Zac falls apart (35 of 35 recorded: 0.5 s).
 OnBuffActivateBuildingBlocks = {
   { Function = BBStopMove, Params = { TargetVar = "Owner" } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetTargetable } },

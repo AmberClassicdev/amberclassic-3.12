@@ -181,7 +181,9 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         if (!(castFrame > 0.0)) return;
         _spellNamesByHash ??= SpellNamesByHash();
         if (!_spellNamesByHash.TryGetValue(info.SpellHash, out var name)) return;
-        if (_data.SpellHasUncancellableWindup(name)) SpellWindup.Begin(caster, castFrame);
+        // A swing (bit 0, isAutoAttack) has the attack's windup, whatever the Instacast bit of its spell says.
+        if ((info.Flags & 0x01) != 0 ? _data.AttackSpellHasUncancellableWindup(name) : _data.SpellHasUncancellableWindup(name))
+            SpellWindup.Begin(caster, castFrame);
         // The channel opens at the cast frame and closes at the packet's mTimeSpellEnd, ExtraCastTime + DesignerTotalTime (batch 246).
         // - The cast frame opens it only when the cast routine returned 1, the spell's
         //   ChannelDuration (the channel duration) is above zero and the caster's auto-attack byte is 0. That byte is the cast info's isAutoAttack (copied
@@ -225,6 +227,8 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         SpellData spell;
         try { spell = _data.Spell(name); }
         catch (InibinException) { return info; }
+        // Patch 3.12: a cast timed as an attack keeps the times its sender wrote (ItemService.CastAfterWindup).
+        if (info.DesignerCastTime != 0f && spell.RawFlag(Items.ItemService.AttackCastTime)) return info;
         double Number(string key) => spell.Raw.TryGetValue(InibinReader.KeyHash(key), out var value) && value.IsNumeric ? value.AsDouble() : 0.0;
         var overrideCast = Number("SpellData*OverrideCastTime");
         // The shipped script's CastTime global comes first (Jarvan IV: GameData.SpellScriptCastTime).
@@ -325,7 +329,9 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         info = WithDesignerTimes150(info);
         var speed = Math.Sqrt(velocity.X * velocity.X + velocity.Y * velocity.Y + velocity.Z * velocity.Z);
         var wireSpeed = WireSpeed(info, Float(speed));
-        var wireCasterPosition = casterPosition ?? position;
+        // 3.12: the caster position is the cast info's launch point, not the missile's (3.11 and 3.12 replays: Mystic Shot's missile 100 above
+        // the ground, its caster position on it; the two are the same point for every missile but the orbiting ones).
+        var wireCasterPosition = casterPosition ?? info.LaunchPosition;
         if (_queue is IReplicationIntentQueue typed)
         {
             typed.EnqueueMissile(new MissileReplicationMessage(
@@ -474,10 +480,21 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         Enqueue(SpellPackets.SetCooldown(unit.NetId, checked((byte)slot), Float(seconds), summoner));
 
     public void SendScriptCooldown(Entity unit, int slot, double seconds) =>
-        Enqueue(SpellPackets.SetCooldown(unit.NetId, checked((byte)slot), Float(seconds), readyVoice: slot == 3));
+        Enqueue(SpellPackets.SetCooldown(unit.NetId, checked((byte)slot), Float(seconds), readyVoice: slot == 3 && ReadyVoice312(unit)));
 
     public void SendScriptCooldown(Entity unit, int slot, double seconds, bool readyVoice) =>
-        Enqueue(SpellPackets.SetCooldown(unit.NetId, checked((byte)slot), Float(seconds), readyVoice: readyVoice && slot == 3));
+        Enqueue(SpellPackets.SetCooldown(unit.NetId, checked((byte)slot), Float(seconds), readyVoice: readyVoice && slot == 3 && ReadyVoice312(unit)));
+
+    // The ultimates whose script cooldowns never carry the ready-voice bit in the 3.11 to 3.13 replays (form swaps, Mimic, Mantra, the ball...: 8 984
+    // slot-3 cooldowns), where Ahri's, Ezreal's, Irelia's, Katarina's, Riven's, Ryze's, Talon's, Twisted Fate's and the like do.
+    private static readonly HashSet<string> SilentUltimates312 = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Anivia", "Annie", "Caitlyn", "Darius", "Elise", "Jayce", "Karma", "Khazix", "Leblanc", "Nidalee", "Orianna", "Shaco", "Udyr", "Zyra",
+    };
+
+    // The Karma of before V3.5 (OldKarma): Riot's 1.0.0.151 replays never set the bit for her Mantra either.
+    private static bool ReadyVoice312(Entity unit) =>
+        !SilentUltimates312.Contains(unit.ChampionName) && !AddedChampions.IsAdded(unit.ChampionName ?? "");
 
     // Temporary life can expire in the same step as ordinary respawn. Both
     // must retain lifecycle order (both are lifecycle packets; Flush keeps their queue order).
@@ -873,6 +890,19 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
     public double EffectHeightAboveGround { get; set; }
 
     /// <inheritdoc/>
+    public (Position2 At, double Height)? EffectPointHeight { get; set; }
+
+    private Func<double, double, double> EffectHeights()
+    {
+        var height = _height;
+        if (EffectHeightAboveGround is var lift && lift != 0.0 && double.IsFinite(lift)) return (x, z) => height(x, z) + lift;
+        return EffectPointHeight is { } point ? (x, z) => x == point.At.X && z == point.At.Z ? point.Height : height(x, z) : height;
+    }
+
+    /// <inheritdoc/>
+    public double? EffectTargetHeightAboveGround { get; set; }
+
+    /// <inheritdoc/>
     public bool EffectTargetAtOrigin { get; set; }
 
     /// <inheritdoc/>
@@ -889,7 +919,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         ushort flags = 0, string? targetBoneName = null, UnboundEffectFallback? unbound = null, Team? fowTeam = null, double fowRadius = 0.0) =>
         CreateEffectAt(effectName, position, target, targetNetId, bindNetId, direction, ownerPosition, alliedTeam, enemyEffectName, boneName,
             persistent, ownerHeroNetId, livePositions, flags, targetBoneName, unbound, fowTeam,
-            EffectHeightAboveGround is var lift && lift != 0.0 && double.IsFinite(lift) ? (x, z) => _height(x, z) + lift : _height, fowRadius);
+            EffectHeights(), fowRadius);
 
     /// <summary>
     /// Batch 582: the default hit pass's effect as the stock client draws a hit effect itself (the cast routine, for an
@@ -937,12 +967,14 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         if (EffectFourthNetId != 0) _fourths[effect] = EffectFourthNetId;
         if (bindNetId != 0) _binds[effect] = bindNetId;
         // A spell's hit effect (BbHookRouter.DrawDefaultEffect) goes out at the origin with height 0, as Riot's 150 server sent it.
-        var atOrigin = EffectFourthNetId != 0 && position.Equals(default(Position2));
+        // 3.12: so does an effect whose script gives it no point (AtOrigin312 of BBSpellEffectCreate).
+        var atOrigin = position.Equals(default(Position2));
         // Native 0x8C uses its third position to refresh targetNetId. Keep an
         // explicit ownerPosition, and leave unbound effects' legacy field alone.
         var targetObjectPosition = ownerPosition ??
             (targetNetId != 0 ? target : null) ?? position;
         var targetAtOrigin = EffectTargetAtOrigin;
+        Func<double, double, double>? targetHeight = EffectTargetHeightAboveGround is { } targetLift ? (x, z) => _height(x, z) + targetLift : null;
         var missile = EffectMissileNetId;
         var packet = CreatePacket(effectName, position, target, targetObjectPosition);
         if (_queue is IReplicationIntentQueue typed)
@@ -999,7 +1031,7 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
             var packet = FxPackets.CreateGroup(SpellPackets.BuffNameHash(hashName), effect,
                 position: source, bounds: _bounds, heightProvider: atOrigin ? static (_, _) => 0f
                     : targetAtOrigin ? (x, z) => x == 0.0 && z == 0.0 ? 0.0 : height(x, z) : height,
-                targetPosition: targetAtOrigin ? default(Position2) : targetPoint, ownerPosition: targetAnchor,
+                targetPosition: targetAtOrigin ? default(Position2) : targetPoint, ownerPosition: targetAnchor, targetHeight: targetHeight,
                 targetNetId: missile != 0 && !targetAtOrigin ? missile : targetNetId, bindNetId: missile != 0 ? missile : bindNetId, flags: flags,
                 direction: direction,
                 boneHash: boneName is null ? 0 : SpellPackets.BuffNameHash(boneName),

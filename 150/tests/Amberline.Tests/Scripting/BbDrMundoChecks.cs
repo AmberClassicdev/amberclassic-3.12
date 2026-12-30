@@ -155,7 +155,8 @@ public static class BbDrMundoChecks
         var slowed = Span(match, () =>
         {
             var slow = match.Foe.Buffs.FirstOrDefault(buff => buff.Type == BuffType.Slow);
-            if (slow is not null && double.IsNaN(speedWhileSlowed))
+            // His speed follows on his next update.
+            if (slow is not null && double.IsNaN(speedWhileSlowed) && match.Foe.Speed < speed)
             {
                 speedWhileSlowed = match.Foe.Speed;
                 slowName = slow.Name;

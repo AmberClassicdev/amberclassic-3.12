@@ -604,10 +604,14 @@ public static class Patch312Wire
         return output;
     }
 
-    // Body after the nested packets: [items u8, n x 7][shield u8 0][character entries u32 0][look-at: net id u32, type u8, vec3][movement].
+    // Body after the nested packets: [items u8, n x 7][shield u8 0][character entries u32 n][look-at: net id u32, type u8, vec3][movement].
+    // An entry: [length u32][name][skin i32][flags u8][stack id u32], the fields of ChangeCharacterData. Riot's server names every character pushed on
+    // the unit in each reveal (3.11 and 3.12 replays: Shyvana's dragon, Udyr's stances, Rammus's balls, Zed's shadows): the client's stack
+    // becomes the reveal's.
     // 150: [items][look-at u8, vec3 when not 0][character entries u32][movement]. A building keeps its single byte.
     private static byte[]? EnterVisibility(byte[] p, Patch150Units units)
     {
+        var pushes = VisionPackets.TakeCharacterStack(ref p);
         if (p.Length < 7) return (byte[])p.Clone();
         var header = BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(5));
         var end = 7 + (header & 0x7FF);
@@ -640,7 +644,20 @@ public static class Patch312Wire
         var entries = lookAt + (p[lookAt] != 0 ? 13 : 1);
         if (entries + 4 > p.Length || U32(p, entries) != 0) return null;
         output.AddRange(p.AsSpan(end, lookAt - end));
-        output.AddRange(new byte[1 + 4 + 4 + 1]);
+        output.Add(0);
+        var stack = pushes.Select(push => ToClient(LeagueProtocolConstants.CombatChannel, push, units)).OfType<byte[]>().ToArray();
+        output.AddRange(BitConverter.GetBytes(stack.Length));
+        foreach (var push in stack)
+        {
+            // [0x97][net id][stack id u32 @5][flags u8 @9][skin i32 @0xA][name, NUL @0xE]
+            var name = push.AsSpan(14, push.Length - 15);
+            output.AddRange(BitConverter.GetBytes(name.Length));
+            output.AddRange(name);
+            output.AddRange(push.AsSpan(10, 4));
+            output.Add(push[9]);
+            output.AddRange(push.AsSpan(5, 4));
+        }
+        output.AddRange(new byte[4 + 1]);
         if (p[lookAt] != 0) output.AddRange(p.AsSpan(lookAt + 1, 12));
         else
         {
@@ -750,6 +767,9 @@ public static class Patch312Wire
             if (kind == Patch150Wire.UnitKind.Other) continue;
             if (kind == Patch150Wire.UnitKind.Hero && sets[0].TryGetValue(0, out _) && units.GoldTotal312?.Invoke(netId) is { } total)
                 sets[0][1] = BitConverter.SingleToUInt32Bits(total);
+            // mPercentCCReduction, new in 3.12, is 29 of set 1, after mPercentSpellVampMod.
+            if (kind == Patch150Wire.UnitKind.Hero && sets[1].ContainsKey(28) && units.Tenacity312?.Invoke(netId) is { } tenacity)
+                sets[1][29] = BitConverter.SingleToUInt32Bits(tenacity);
             if (sets[1].TryGetValue(ActionStateBit(kind, altarTable), out var state)) sets[1][ActionStateBit(kind, altarTable)] = state | Selectable;
             if (WriteUnit(output, netId, kind, sets, altarTable)) written++;
         }

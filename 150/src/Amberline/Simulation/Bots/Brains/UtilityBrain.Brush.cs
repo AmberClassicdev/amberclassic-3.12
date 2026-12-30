@@ -254,7 +254,8 @@ public sealed partial class UtilityBrain
             var gap = Distance(me.Position, at);
             if (gap > range + (s.Targeting is Area or Location ? 0.5 * s.Radius : 0.0)) continue;
             if (gap > range) at = Toward(me.Position, at, range);
-            if (s.Targeting is Cone or Direction && s.LineWidth > 0.0 && !Pierces.Contains(s.Name) && Blocked(o, me.Position, at, s.LineWidth)) continue;
+            if (s.Targeting is Cone or Direction or Location && s.LineWidth > 0.0 && (s.Targeting != Location || Leads(s)) && !Pierces.Contains(s.Name) &&
+                Blocked(o, s, me.Position, at)) continue;
             acts.Add(BrainAction.Cast(s.Slot, at));
             _slotTried[s.Slot] = o.Time;
             _attacking = 0;

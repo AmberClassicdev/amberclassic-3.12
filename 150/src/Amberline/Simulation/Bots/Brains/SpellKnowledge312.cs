@@ -20,6 +20,13 @@ public static class SpellKnowledge312
         ["KarmaQ"] = new(0, 0, 0, 0.25, 1.5, 260, 0.6, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Karma Q
         ["KarmaSpiritBind"] = new(2, 0, 0, 0, 0, 260, 0.6, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Karma W
         ["KarmaSolKimShield"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 240, 0, 0.6, 0.6, false, SpellMove.None, false, false), // Karma E
+        // The added champion (AddedChampions): Karma before V3.5.
+        ["KarmaHeavenlyWave"] = new(0, 0, 0, 0, 0, 230, 0.6, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Q
+        ["KarmaHeavenlyWaveC"] = new(0, 0, 0, 0, 0, 230, 0.6, 0, 145, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Q, Mantra
+        ["KarmaSpiritBond"] = new(0, 0, 0, 0.18, 5, 260, 0.7, 0, 0, 0, 0, 0, 0.18, 0.18, false, SpellMove.None, false, false), // W
+        ["KarmaSpiritBondC"] = new(0, 0, 0, 0.36, 5, 260, 0.7, 0, 0, 0, 0, 0, 0.36, 0.36, false, SpellMove.None, false, false), // W, Mantra
+        ["KarmaSoulShield"] = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 0, 0, 0, false, SpellMove.None, false, false), // E
+        ["KarmaSoulShieldC"] = new(0, 0, 0, 0, 0, 240, 0.8, 0, 0, 0, 240, 0, 0, 0, false, SpellMove.None, false, false), // E, Mantra
         ["SejuaniArcticAssault"] = new(0.5, 0, 0, 0, 0, 160, 0.4, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.Dash | SpellMove.Displaces, false, false), // Sejuani Q
         ["SejuaniNorthernWinds"] = new(0, 0, 0, 0, 0, 360, 0.9, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Sejuani W
         ["SejuaniWintersClaw"] = new(0, 0, 0, 0.7, 2.5, 260, 0.5, 0, 0, 0, 0, 0, 0, 0, false, SpellMove.None, false, false), // Sejuani E

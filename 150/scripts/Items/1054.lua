@@ -1,5 +1,6 @@
 -- NOT RETAIL. Doran's Shield (3.12). Client text of 3.12: "[client text]"
-ItemOnPreDamageBuildingBlocks = {
+-- The 8 come off before armor (3.12 replays: 39.5 where a block after armor gives 37.5).
+ItemOnPreMitigationDamageBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Attacker", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
     { Function = BBIf, Params = { CompareOp = CO_DAMAGE_SOURCETYPE_IS, Value1 = DAMAGESOURCE_ATTACK }, SubBlocks = {
       { Function = BBIsCountedCopy312, Params = { OwnerVar = "Owner", SlotNumber = 0, SlotNumberVar = "Slot", ItemIDs = {1054},

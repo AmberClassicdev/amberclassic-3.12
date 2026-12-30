@@ -202,8 +202,13 @@ internal static partial class ClientBundleDownload
             last = done;
             if (progress is null || (done != total && clock.Elapsed - reported < TimeSpan.FromMilliseconds(100))) return;
             reported = clock.Elapsed;
-            progress.Report(new($"Downloading {name} from {host}: {FolderMove.Gigabytes(done)} of {FolderMove.Gigabytes(total)} GB",
+            progress.Report(new($"Downloading {name} from {host}: {Amount(done, total)}",
                 total <= 0 ? 100 : (int)Math.Clamp(done * 100 / total, 0, 100), CanCancel: true));
         }
+
+        /// <summary>In whole megabytes under one gigabyte: the added champion's 47 MB read "0.0 of 0.0 GB".</summary>
+        internal static string Amount(long done, long total) => total < 1_000_000_000
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{done / 1_000_000} of {total / 1_000_000} MB")
+            : $"{FolderMove.Gigabytes(done)} of {FolderMove.Gigabytes(total)} GB";
     }
 }

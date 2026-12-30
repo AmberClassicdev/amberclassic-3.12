@@ -1,8 +1,7 @@
 -- NOT RETAIL. Void Assault, 1.0.0.150 (Kha'Zix released in 1.0.0.148). The globals are the 150 file's. Each cast stealths Kha'Zix for
 -- KhazixR Effect1 seconds with Effect3 percent movement speed (KhazixRStealth) and grants Unseen Threat (KhazixPDamage). The first cast opens
--- a window of Effect2 seconds (this script's buff, KhazixR) for one more cast, free of mana (150 tooltip: "[client text]"). Between the two casts the slot waits Effect1 + 2 s, the RiotZed public source's lockout from 4.17 traffic. When the
--- window ends (second cast or time out) the slot gets its full cooldown with cooldown reduction, as the 1.0.0.132 AhriTumble does for its
--- recasts. Evolved Active Camouflage: three casts in the window instead of two, and Effect4 percent less damage taken while stealthed
+-- a window of Effect2 seconds (this script's buff, KhazixR) for one more cast, free of mana (150 tooltip: "[client text]"). Between the two casts the slot waits 2.5 s, and when the window ends (last cast or time out) it gets the full cooldown
+-- with cooldown reduction, less the time since the first cast (3.11 to 3.13 replays, 70 windows: 79.0 becomes 76.34 after 2.67 s). Evolved Active Camouflage: three casts in the window instead of two, and Effect4 percent less damage taken while stealthed
 -- (150 tooltip; KhazixRStealth.lua). CharVars.KhazixRCasts counts the casts of the open window. The evolution points are in
 -- CharScriptKhazix.lua.
 -- Effects: khazix_r_invis_cas.troy at each cast, khazix_r_evo_invis_cas.troy once Active Camouflage is evolved (both preloaded by the 150
@@ -22,7 +21,8 @@ SelfExecuteBuildingBlocks = {
       StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 3, NumberOfStacks = 0, NumberOfStacksVar = "Charges", Duration = 0, DurationVar = "Window",
       BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false}},
     {Function = BBSetVarInTable, Params = {DestVar = "KhazixRCasts", DestVarTable = "CharVars", SrcValue = 1}},
-    {Function = BBMath, Params = {Src1Var = "StealthTime", Src1Value = 0, Src2Value = 2, DestVar = "Lockout", MathOp = MO_ADD}},
+    {Function = BBGetGameTime, Params = {SecondsVar = "KhazixRStart", SecondsVarTable = "CharVars"}},
+    {Function = BBSetVarInTable, Params = {DestVar = "Lockout", SrcValue = 2.5}},
     {Function = BBSetSlotSpellCooldownTimeVer2, Params = {Src = 0, SrcVar = "Lockout", SlotNumber = 3, SlotType = SpellSlots,
       SpellbookType = SPELLBOOK_CHAMPION, OwnerVar = "Owner", BroadcastEvent = true}},
     {Function = BBGetSpellEffect, Params = {DestVar = "Cost", DataField = "ManaCost", DataFieldByLevel = true}},
@@ -42,7 +42,7 @@ SelfExecuteBuildingBlocks = {
       {Function = BBSpellBuffClear, Params = {TargetVar = "Owner", BuffName = "KhazixR"}},
     }},
     {Function = BBElse, Params = {}, SubBlocks = {
-      {Function = BBMath, Params = {Src1Var = "StealthTime", Src1Value = 0, Src2Value = 2, DestVar = "Lockout", MathOp = MO_ADD}},
+      {Function = BBSetVarInTable, Params = {DestVar = "Lockout", SrcValue = 2.5}},
       {Function = BBSetSlotSpellCooldownTimeVer2, Params = {Src = 0, SrcVar = "Lockout", SlotNumber = 3, SlotType = SpellSlots,
         SpellbookType = SPELLBOOK_CHAMPION, OwnerVar = "Owner", BroadcastEvent = true}},
     }},
@@ -76,6 +76,10 @@ OnBuffDeactivateBuildingBlocks = {
   {Function = BBGetStat, Params = {Stat = GetPercentCooldownMod, TargetVar = "Owner", DestVar = "CooldownStat"}},
   {Function = BBMath, Params = {Src2Var = "CooldownStat", Src1Value = 1, Src2Value = 0, DestVar = "Multiplier", MathOp = MO_ADD}},
   {Function = BBMath, Params = {Src1Var = "Multiplier", Src2Var = "FullCooldown", Src1Value = 0, Src2Value = 0, DestVar = "NewCooldown", MathOp = MO_MULTIPLY}},
+  {Function = BBGetGameTime, Params = {SecondsVar = "Now"}},
+  {Function = BBMath, Params = {Src1Var = "Now", Src2Var = "KhazixRStart", Src2VarTable = "CharVars", Src1Value = 0, Src2Value = 0, DestVar = "Elapsed", MathOp = MO_SUBTRACT}},
+  {Function = BBMath, Params = {Src1Var = "NewCooldown", Src2Var = "Elapsed", Src1Value = 0, Src2Value = 0, DestVar = "NewCooldown", MathOp = MO_SUBTRACT}},
+  {Function = BBMath, Params = {Src1Var = "NewCooldown", Src1Value = 0, Src2Value = 0, DestVar = "NewCooldown", MathOp = MO_MAX}},
   {Function = BBSetSlotSpellCooldownTimeVer2, Params = {Src = 0, SrcVar = "NewCooldown", SlotNumber = 3, SlotType = SpellSlots,
     SpellbookType = SPELLBOOK_CHAMPION, OwnerVar = "Owner", BroadcastEvent = true}},
 }

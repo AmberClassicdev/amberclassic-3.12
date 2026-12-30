@@ -292,7 +292,9 @@ public sealed partial class BehaviorTreeQuestHost : IDominionControl
     public IReadOnlyList<PlaintextPacket> ReconnectState(uint heroNetId, Team team, IReadOnlySet<uint> known)
     {
         var packets = _propClips.Where(clip => known.Contains(clip.Key)).Select(clip => clip.Value).ToList();
-        var owed = _owedPoints[heroNetId] = [];
+        // Hero 0 is a spectator's keyframe: nothing is owed to it later, and the music is each player's own.
+        HashSet<int> owed = [];
+        if (heroNetId != 0) _owedPoints[heroNetId] = owed;
         for (var point = 1; point <= CapturePointNames.Length; point++)
         {
             if (Context.PointGuardian(point + 1) is not { } guardian) continue;
@@ -303,7 +305,7 @@ public sealed partial class BehaviorTreeQuestHost : IDominionControl
         {
             foreach (var (meterTeam, health) in score.SentScores) packets.Add(DominionPackets.SetGameScore(meterTeam, health));
             // Batch 747: the music phase, after the restarted client's StartGame began its own phase 1 theme (DominionScore.PlayMusicPhase).
-            packets.AddRange(score.MusicPhaseCue(heroNetId));
+            if (heroNetId != 0) packets.AddRange(score.MusicPhaseCue(heroNetId));
         }
         if (_questSet is { } open)
             foreach (var side in open.Where(side => side.Team == team)) packets.AddRange(QuestAdds(side));

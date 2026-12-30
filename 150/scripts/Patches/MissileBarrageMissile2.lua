@@ -3,5 +3,5 @@
 -- 150/151 replays), as it did for the small missile's burst (MissileBarrageMissile.lua).
 Patches = {
   { Global = "TargetExecuteBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "corki_MissleBarrage_DD_tar.troy" },
-    Set = { BindObjectVar = "Nothing", TargetObjectVar = "Nothing" }, Remove = { "BoneName" }, Count = 3 },
+    Set = { PosVar = "MissilePosition", BindObjectVar = "Nothing", TargetObjectVar = "Nothing" }, Remove = { "BoneName" }, Count = 3 },
 }

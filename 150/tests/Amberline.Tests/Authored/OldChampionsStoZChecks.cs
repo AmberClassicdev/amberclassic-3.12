@@ -481,14 +481,14 @@ public static class OldChampionsStoZChecks
         match.Advance(0.3);
         var range = match.Hero.AttackRange;
         TestAssert.True(match.Cast(0, match.Hero), "Crushing Blow");
-        match.Advance(0.2);
+        match.Advance(0.3);
         TestAssert.Near(range + 125.0, match.Hero.AttackRange, 1e-6, "125 more attack range while armed");
         match.Foe.Position = new Position2(match.Hero.Position.X + range + 100.0, match.Hero.Position.Z);
         var queued = false;
         for (var step = 0; step < 40 && !queued; step++) { queued = match.Runtime.Combat.QueueBasicAttack(match.Hero, match.Foe); if (!queued) match.Advance(0.05); }
         TestAssert.True(queued, "the armed attack starts");
         for (var step = 0; step < 60 && match.Hero.Buffs.Any(buff => buff.Name == "MonkeyKingDoubleAttack"); step++) match.Advance(0.05);
-        match.Advance(0.1);
+        match.Advance(0.3);
         TestAssert.False(match.Hero.Buffs.Any(buff => buff.Name == "MonkeyKingDoubleAttack"), "the attack is spent");
         TestAssert.Near(range, match.Hero.AttackRange, 1e-6, "the range is back");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
@@ -496,6 +496,7 @@ public static class OldChampionsStoZChecks
     /// <summary>
     /// Impale does not finish when the target escapes during the cast time (1.0.0.150 notes): a foe moved to 700 during the windup is neither
     /// suppressed nor hurt; a foe that stays, or that walks past the 350 of the cast range, is (Riot's 1.0.0.151 replays: 14 of 14, 357 to 466).
+    /// The failed cast is given back: Riot's 3.10 replay pays the mana at the cast frame, returns it and sets the cooldown to 0.25 at 0.53 s.
     /// </summary>
     [Check("authored150.skarner-impale-does-not-finish-on-an-escaped-target")]
     public static void ImpaleNeedsTheTargetInRange()
@@ -509,6 +510,7 @@ public static class OldChampionsStoZChecks
             match.Foe.Position = new Position2(match.Hero.Position.X + 300.0, match.Hero.Position.Z);
             match.Advance(0.2);
             var hits = HitsOn(match, "Foe").Count;
+            var mana = match.Hero.Mana;
             TestAssert.True(match.Cast(3, match.Foe), "Impale is cast at 300");
             match.Advance(0.05);
             match.Foe.Position = new Position2(match.Hero.Position.X + end, match.Hero.Position.Z);
@@ -517,6 +519,9 @@ public static class OldChampionsStoZChecks
             var hurt = HitsOn(match, "Foe").Skip(hits).Any(hit => hit.Kind == "Spell");
             TestAssert.Equal(!escapes, suppressed, escapes ? "the escaped foe is not suppressed" : $"the foe at {end} is suppressed");
             TestAssert.Equal(!escapes, hurt, escapes ? "nor hurt" : "and hurt");
+            match.Advance(0.4);
+            TestAssert.Equal(escapes, match.Hero.SpellCooldowns[3] <= 0.0, escapes ? "the failed cast is ready again" : "the cast is on cooldown");
+            TestAssert.Equal(escapes, match.Hero.Mana >= mana - 1.0, escapes ? "and its mana is back" : "and its mana is spent");
             TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
         }
     }

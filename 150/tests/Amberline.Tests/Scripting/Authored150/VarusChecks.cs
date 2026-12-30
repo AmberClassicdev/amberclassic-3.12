@@ -227,6 +227,34 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.True(second.Health < second.MaxHealth - 50.0, "and hurts it");
     }
 
+    /// <summary>Riot's 3.11 to 3.13 replays: the tendrils leave with the root (104 of 104) and break past 600 between the bodies.</summary>
+    [Check("scripting.replay-312-varus-r-looks-once-and-its-tendril-breaks")]
+    public static void VarusRTendrils()
+    {
+        foreach (var (late, leaves) in new[] { (true, false), (false, true) })
+        {
+            using var match = new Match("Varus", Team.Order, enemyChampion: "Annie", extraEnemy: true);
+            var varus = match.Hero(0);
+            var first = match.Hero(1);
+            var second = match.Hero(2);
+            var near = new Position2(varus.Position.X + 600.0, varus.Position.Z + 400.0);
+            var far = new Position2(varus.Position.X + 600.0, varus.Position.Z + 800.0);
+            first.Position = new Position2(varus.Position.X + 600.0, varus.Position.Z);
+            second.Position = late ? far : near;
+            RealHealth150(match, first);
+            RealHealth150(match, second);
+            TestAssert.True(Cast150(match, varus, 3, first.Position), "Chain of Corruption");
+            for (var i = 0; i < 60 && !HasBuff150(first, "VarusRRoot"); i++) match.Runtime.Tick(1.0 / 30.0);
+            TestAssert.Equal(!late, HasBuff150(second, "VarusRSecondary"), "the tendril leaves with the root for a champion in reach only");
+            match.Runtime.Tick(0.1);
+            if (late) second.Position = near;
+            if (leaves) second.Position = far;
+            for (var i = 0; i < 12; i++) match.Runtime.Tick(1.0 / 30.0);
+            TestAssert.False(HasBuff150(second, "VarusRSecondary"), late ? "no second look during the root" : "out of reach, the tendril breaks at once");
+            for (var i = 0; i < 80; i++) { match.Runtime.Tick(1.0 / 30.0); TestAssert.False(HasBuff150(second, "VarusRRoot"), "the second is never rooted"); }
+        }
+    }
+
     [Check("scripting.authored150-varus-passive-a-champion-kill-gives-attack-speed")]
     public static void VarusPassive()
     {
@@ -479,9 +507,11 @@ public static partial class ChampionLiveRegressionChecks
     {
         if (hero.Buffs.FirstOrDefault(b => b.Name == "ProbeHaste") is { } old) match.Runtime.Buffs.RemoveBuff(hero, old.Slot);
         match.Runtime.Tick(0.1);
+        match.Runtime.HeroStats.SettleStats(hero); // His next update.
         var raw = speed > 415.0 ? 415.0 + (speed - 415.0) / 0.8 : speed; // the game keeps 80 % of what passes 415
         if (raw > hero.Speed)
             match.Runtime.Buffs.AddBuff(hero, "ProbeHaste", BuffType.Haste, 60.0, hero.NetId, new BuffPayload { MoveSpeedPercent = raw / hero.Speed - 1.0 });
+        match.Runtime.HeroStats.SettleStats(hero);
         match.Runtime.Tick(0.6);
         if (speed > 0.0) TestAssert.Near(speed, hero.Speed, 0.1, "the haste");
     }

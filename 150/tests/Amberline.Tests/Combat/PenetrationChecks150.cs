@@ -46,8 +46,8 @@ public static class PenetrationChecks150
         foreach (var (type, kind) in new[] { (UnitType.Hero, EntityKind.Hero), (UnitType.Minion, EntityKind.Minion), (UnitType.Monster, EntityKind.Monster) })
         {
             var unit = Add(world, type, kind, Team.Chaos, 120, 120);
-            TestAssert.Near(241.6 * 100 / (100 + (120 - 28.5) * 0.9), Taken(unit, DamageType.Magic), 1e-8, $"{kind}: flat, then percent");
-            TestAssert.Near(241.6 * 100 / (100 + (120 - 25) * 0.54), Taken(unit, DamageType.Physical), 1e-8, $"{kind}: flat, then percent");
+            TestAssert.Near(241.6 * 100 / (100 + 120 * 0.9 - 28.5), Taken(unit, DamageType.Magic), 1e-8, $"{kind}: percent, then flat");
+            TestAssert.Near(241.6 * 100 / (100 + 120 * 0.54 - 25), Taken(unit, DamageType.Physical), 1e-8, $"{kind}: percent, then flat");
             unit.Armor = 20;
             TestAssert.Near(241.6, Taken(unit, DamageType.Physical), 1e-8, $"{kind}: penetration stops at 0 armor");
         }

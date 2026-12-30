@@ -165,7 +165,7 @@ OnBuffDeactivateBuildingBlocks = {
         TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
         FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
         FollowsGroundTilt = false, FacesTarget = false } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Quinn_R_finale_cas_02.troy", BindObjectVar = "Nothing", PosVar = "Middle",
+    { Function = BBSpellEffectCreate, Params = { EffectName = "Quinn_R_finale_cas_02.troy", BindObjectVar = "Nothing", AtOrigin312 = true, PosVar = "Middle",
         BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing",
         SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
         FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },

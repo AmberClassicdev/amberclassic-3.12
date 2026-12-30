@@ -26,6 +26,12 @@ public static partial class ChampionLiveRegressionChecks
             match.Cast(0, slot, hero);
             TestAssert.True(ReferenceEquals(pounce, hero.ForcedMove) && !pounce.Completed,
                 "cougar cast preserves the active Pounce");
+            // 3.12: Takedown is an instacast and goes at once (12 times inside Pounce in Riot's 3.11 to 3.13 replays); Swipe is none and waits.
+            if (slot == 0)
+            {
+                TestAssert.True(hero.PendingCast is null && (hero.SpellCooldowns[0] > 0.0 || hero.Buffs.Any(buff => buff.Name == "Takedown")), "Takedown goes at once");
+                continue;
+            }
             // Playtest B3 #10 (26 Sept 2026): the cast waits for the landing.
             TestAssert.True(hero.PendingCast is not null, "cougar cast queues behind Pounce");
             TestAssert.False(match.Captures[0].Packets.Any(packet => Opcode(packet) == VisionPackets.WaypointListOpcode),
@@ -46,8 +52,8 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.True(hero.ForcedMove is null, "the landing retires Pounce");
             TestAssert.True(hero.PendingCast is null, "the queued cougar cast fires in the landing tick, after Pounce");
             match.Runtime.Tick(1.0 / 30.0);
-            // A cast queued during the displacement is the newer order (PostponedHeroOrders.HasNewerOrder, playtest B3 #10), whichever spell it is: the
-            // postponed attack is not handed back. The hand-written Nidalee resumed it for Takedown, which keeps orders; the generic rule has no such case.
+            // A cast queued during the displacement is the newer order (PostponedHeroOrders.HasNewerOrder, playtest B3 #10): the postponed attack is
+            // not handed back.
             TestAssert.Equal<uint?>(null, hero.AttackTarget, "a queued cast supersedes the postponed attack");
         }
 

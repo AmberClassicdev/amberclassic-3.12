@@ -67,8 +67,11 @@ shipped script has none (Jax's stack on a missed attack goes in a `CharOnMiss` t
 
 Seven camp monsters (`CharScriptAncientGolem`, `GiantWolf`, `Golem`, `LizardElder`, `SmallGolem`, `Wolf`, `Wraith`) have a patch for another reason:
 their 1.0.0.150 records already hold the health, attack damage, gold and experience changes that the 132 character script makes on spawn
-(`BBIncPermanent*`), so those deltas are set to 0 instead of being added twice. The LesserWraith record does not hold its -11 experience and keeps
-its script as is.
+(`BBIncPermanent*`), so those deltas are set to 0 instead of being added twice. The LesserWraith record does not hold its -11 experience: the
+V3.10a notes call the 4 it left a bug (15 meant, the record's value), so `CharScriptLesserWraith` sets that delta to 0 too.
+
+The siege and super minions (`CharScriptBlue_Minion_MechCannon`, `_MechMelee` and the Red ones) take 70% of a turret's hit (132: 50%), and a siege
+minion has no bonus against turrets (132: double), as the 3.12 replays show.
 
 ## Items
 

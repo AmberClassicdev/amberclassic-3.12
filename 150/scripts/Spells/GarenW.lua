@@ -1,8 +1,7 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Courage (W), 3.12.0.258: for Effect4 s Effect2 percent less physical and magic
--- damage, and an enemy's crowd control is 30 percent shorter (tooltip; the types are those of the shipped tenacity buff). Riot also sends
--- the crowd control reduction as a stat of 0.3; the server has no such stat to send. The effects are those of the 3.12 stub, bones and
+-- damage, and 30 percent tenacity (tooltip; mPercentCCReduction 0.3 in the replays, 0.405 with the 0.15 of the mastery), a stat that the shared
+-- rule of Patches/APBonusDamageToTowers.lua reads. The effects are those of the 3.12 stub, bones and
 -- order from the 4.17 traffic (RiotZed notes); the shoulder bones are the R_Shoulde_Pad and L_Shoulde_Pad of his 3.12 skeleton.
--- Buff type 22 is the charm (AhriSeduce in the 3.12 replays), written as a number: its script constant has had two names.
 SelfExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -45,39 +44,9 @@ OnBuffActivateBuildingBlocks = {
 BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBIncStat, Params = { Stat = IncPercentPhysicalReduction, TargetVar = "Owner", Delta = 0, DeltaVar = "Less",
       DeltaVarTable = "InstanceVars" } },
+  { Function = BBIncStat, Params = { Stat = IncPercentHardnessMod, TargetVar = "Owner", Delta = 0.3 } },
   { Function = BBIncStat, Params = { Stat = IncPercentMagicReduction, TargetVar = "Owner", Delta = 0, DeltaVar = "Less",
       DeltaVarTable = "InstanceVars" } },
-}
-BuffOnAllowAddBuildingBlocks = {
-  { Function = BBIf, Params = { Src1Var = "Attacker", Src2Var = "Owner", CompareOp = CO_DIFFERENT_TEAM }, SubBlocks = {
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Snare, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Slow, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Fear, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = 22, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Sleep, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Stun, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Taunt, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Silence, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-    { Function = BBIf, Params = { Src1Var = "Type", Value2 = BUFF_Blind, CompareOp = CO_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Duration", Src1Value = 0, Src2Value = 0.7, DestVar = "Duration", MathOp = MO_MULTIPLY } },
-    } },
-  } },
 }
 OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Shield", EffectIDVarTable = "InstanceVars" } },

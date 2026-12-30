@@ -516,6 +516,10 @@ internal sealed partial class ProductionGameplayDispatcher
                 if (request.Value.Slot >= SpellSystem.ChampionSlotCount &&
                     request.Value.Slot != SpellSystem.RecallSlot)
                 {
+                    // 3.12: Zhonya's Hourglass and Tiamat pressed under a control effect go when it ends (ControlHold150).
+                    if (HoldItemBehindControl(context, request.Value)) return false;
+                    var itemSlot = request.Value.Slot - SpellSystem.ChampionSlotCount;
+                    var pressedItem = itemSlot < context.Hero.Inventory.Count ? context.Hero.Inventory[itemSlot]?.ItemId : null;
                     // 1.0.0.150: an item pressed before the cast frame of a spell that cannot be cancelled waits for it like an instant spell (below).
                     // Riot's 1.0.0.150/151 replays, 301 items used around such a spell: 8 were answered more than 60 ms before its cast frame (7
                     // potions in 1.0.0.151 and one Zhonya's Hourglass at 63 ms), where presses answered at once would give about 70. Unlike
@@ -528,9 +532,13 @@ internal sealed partial class ProductionGameplayDispatcher
                     var used = _items.Use(context.Hero, new ItemUseRequest(
                         checked((byte)request.Value.Slot), request.Value.Position,
                         request.Value.EndPosition, request.Value.TargetNetId,
-                        request.Value.IsSummoner)).Accepted;
-                    if (used) ForgetEmote(context.Hero.NetId);
-                    return used;
+                        request.Value.IsSummoner));
+                    // 3.12: out of range only, the hero walks into range and uses it there.
+                    var taken = used.Accepted || used.Reason == ItemService.OutOfRange &&
+                        _spells.ApproachForItem(context.Hero, request.Value, _spells.CurrentTime);
+                    if (taken) ForgetEmote(context.Hero.NetId);
+                    if (used.Accepted && pressedItem is { } usedItem) DropItemBehindControl(context.Hero, usedItem);
+                    return taken;
                 }
                 // Reconstruction (owner decision, 18 October 2026): a second spell pressed while the hero's client winds up another
                 // uncancellable spell (SpellWindup) is held, the way a click is, and cast right after the first spell's cast frame
@@ -579,7 +587,7 @@ internal sealed partial class ProductionGameplayDispatcher
                 if (cast)
                 {
                     ForgetEmote(context.Hero.NetId);
-                    if (!request.Value.IsSummoner) DropCastsBehindControl(context.Hero, request.Value.Slot, queues);
+                    DropCastsBehindControl(context.Hero, request.Value, queues);
                     // The newest command wins: an accepted cast supersedes the order held through a windup (a cast refused leaves it).
                     // A held cast survives an instacast, which is not an order of the same queue.
                     // A held instacast going off now is older than the click held after it, which stays (HoldInstant dropped an older one).

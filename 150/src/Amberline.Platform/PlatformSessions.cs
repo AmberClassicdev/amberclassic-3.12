@@ -56,6 +56,9 @@ public sealed class PlatformSessions(PlatformAccounts accounts, TimeProvider? cl
     // NOT RETAIL: the game address each tunnel connection's player tool reported (AirRemoteTunnel.GameAddressHeader; retail's platform
     // always sent its own game server address). Memory only, never logged; a closed connection forgets it (Suspend).
     private readonly Dictionary<string, IPAddress> _gameAddresses = [];
+    // NOT RETAIL: which connections' PCs have the added champion's files, set at a connection's first use, and what each account's last login had.
+    private readonly HashSet<string> _addedConnections = [];
+    private readonly HashSet<long> _addedAccounts = [];
     private readonly Dictionary<string, StoreGrant> _storeTickets = [];
     private readonly Dictionary<string, StoreAccess> _storeSessions = [];
 
@@ -117,6 +120,7 @@ public sealed class PlatformSessions(PlatformAccounts accounts, TimeProvider? cl
             session = new Session(account.Id, account.Username, Token(), _clock.GetUtcNow().AddMinutes(30), false, Token(),
                 _clock.GetUtcNow(), _peers.GetValueOrDefault(connection));
             _sessions[connection] = session;
+            RememberAdded(connection, session.AccountId);
             // NOT RETAIL: the host page's activity feed names a login.
             activity?.Add($"{account.Username} logged in");
         }
@@ -151,6 +155,7 @@ public sealed class PlatformSessions(PlatformAccounts accounts, TimeProvider? cl
             _peers.Remove(connection);
             _throughTunnel.Remove(connection);
             _gameAddresses.Remove(connection);
+            _addedConnections.Remove(connection);
             if (!_sessions.Remove(connection, out var session)) return;
             // A login whose channel never authenticated is not parked: it ends here.
             if (!session.ChannelAuthenticated)
@@ -197,6 +202,7 @@ public sealed class PlatformSessions(PlatformAccounts accounts, TimeProvider? cl
                 }
                 _sessions[connection] = session with { ChannelAuthenticated = true, Expires = now.AddMinutes(30),
                     Peer = _peers.GetValueOrDefault(connection) ?? session.Peer };
+                RememberAdded(connection, session.AccountId);
                 return true;
             }
             return false;
@@ -315,6 +321,26 @@ public sealed class PlatformSessions(PlatformAccounts accounts, TimeProvider? cl
             else _gameAddresses[connection] = address;
         }
     }
+
+    /// <summary>NOT RETAIL: records whether a connection's PC has the added champion's files (AirRemoteTunnel.AddedChampionsHeader), at its first use.</summary>
+    public void ObserveAddedChampions(string connection, bool has)
+    {
+        lock (_gate)
+            if (has) _addedConnections.Add(connection);
+            else _addedConnections.Remove(connection);
+    }
+
+    private void RememberAdded(string connection, long account)
+    {
+        if (_addedConnections.Contains(connection)) _addedAccounts.Add(account);
+        else _addedAccounts.Remove(account);
+    }
+
+    /// <summary>
+    /// NOT RETAIL: whether the PC of the account's last login has the added champion's files. It is kept while the connection is down, so a player who
+    /// drops during champion selection does not stop the game from starting.
+    /// </summary>
+    public bool HasAddedChampions(long accountId) { lock (_gate) return _addedAccounts.Contains(accountId); }
 
     /// <summary>
     /// NOT RETAIL: the game address the account's logged-in connection reported (spec §7, the friend's view), or null: local sessions and

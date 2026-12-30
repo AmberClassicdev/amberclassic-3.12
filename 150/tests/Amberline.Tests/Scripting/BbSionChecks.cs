@@ -82,8 +82,8 @@ public static class BbSionChecks
         var attack = foe.AttackDamage;
         var blocked = 0;
         var whole = 0;
-        // 100 swings (about 100 seconds of match time) end before the first wave reaches the middle of the map.
-        const int swings = 100;
+        // 90 swings end before the first wave reaches the middle of the map (its first hit came at swing 96).
+        const int swings = 90;
         // The match seeds its Lua C-runtime stream from the wall clock (LevelScript's math.randomseed(os.time())); pin it so the share is the
         // same every run (one unpinned run read 0.24). The per-draw rule is pinned by -rolls-the-script-stream-once-per-attack.
         match.Runtime.World.LuaRandom.HoldRand = 2801u;

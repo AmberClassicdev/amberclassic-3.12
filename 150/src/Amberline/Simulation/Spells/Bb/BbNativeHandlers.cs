@@ -175,7 +175,8 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             case "BBClearOverrideAnimation": OverrideAnimation(call, set: false); return;
             case "BBStopCurrentOverrideAnimation": StopCurrentOverrideAnimation(call); return;
             case "BBIncreaseShield" or "BBModifyShield": ChangeShield(call, 1.0); return;
-            case "BBReduceShield" or "BBRemoveShield": ChangeShield(call, -1.0); return;
+            case "BBReduceShield": ChangeShield(call, -1.0); return;
+            case "BBRemoveShield": ChangeShield(call, -1.0, noFade: true); return;
             case "BBSetSpell": SetSpell(call); return;
             case "BBSetTargetingType": SetTargetingType(call); return;
             case "BBSealSpellSlot": SealSpellSlot(call); return;
@@ -299,6 +300,10 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         // execute hook (Seismic Shard, Feast, Consume, Infected Cleaver, the item actives' spells: SpellFrame) deals its DEFAULT hit as a spell.
         // Reconstruction: whether the server runs a buff or character hook with a cast is not in the client (its DEFAULT would be PERIODIC with
         // none); those calls (Ignite's SummonerDot, the shrine and relic buffs, 3077's cleave) keep the uncategorised hit.
+        // IgnoreDamageIncreaseMods does not keep the attacker's masteries (Havoc, Executioner) off a hit with a damage source of its own. Replays of
+        // 3.11 to 3.13, champions with Havoc 3: its 2% is in the hits of Crescent Slash, Cull the Meek, Cataclysm and Spectral Ghoul, whose scripts
+        // pass the flag with such a source. Not measured: a DAMAGESOURCE_DEFAULT hit with the flag, which still goes without them.
+        var ignoresIncreaseMods = sourceNumber == (int)BbDamageSource.DAMAGESOURCE_DEFAULT && Flag(call, "IgnoreDamageIncreaseMods", false);
         if (sourceNumber == (int)BbDamageSource.DAMAGESOURCE_DEFAULT && _host.HasFrame && _host.Frame.IsAttackOverride)
             sourceNumber = (int)BbDamageSource.DAMAGESOURCE_ATTACK;
         else if (sourceNumber == (int)BbDamageSource.DAMAGESOURCE_DEFAULT && _host.HasFrame && _host.Frame.CastRunning)
@@ -317,7 +322,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
                 primaryProbe.Amount = (Sum(call, "Damage") + (type == BbDamageType.PHYSICAL_DAMAGE
                     ? Sum(call, "PhysicalDamageRatio") * _host.BonusAttackDamage(attacker) : 0.0)) * percent;
                 primaryProbe.IgnoreCrit = Flag(call, "IgnoreDamageCrit", false);
-                primaryProbe.IgnoreIncreaseMods = Flag(call, "IgnoreDamageIncreaseMods", false);
+                primaryProbe.IgnoreIncreaseMods = ignoresIncreaseMods;
                 // Where the live run stopped, for the run that finishes the script after the engine's swing (the path as CurrentBlockString reports it).
                 primaryProbe.Path = call.Interpreter.CurrentBlockString.Split('.', StringSplitOptions.RemoveEmptyEntries)
                     .Select(part => int.Parse(part, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -385,7 +390,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             }, kind, 1.0, false, periodic, null, DeathRecapSources312.Of(attacker, _host.Frame.ScriptName,
                     SelfBuffOrigin(attacker) ?? _host.Frame.RecapOrigin ?? DeathRecapOrigin.PetSpell(attacker, _host.Frame.ScriptName) ??
                     WorldScriptOrigin(attacker)),
-                ignoreDamageIncreaseMods: Flag(call, "IgnoreDamageIncreaseMods", false),
+                ignoreDamageIncreaseMods: ignoresIncreaseMods,
                 ignoreDamageCrit: ignoreCrit,
                 // CallForHelpAttackerVar: the unit idle camps wake on (ShacoBoxSpell credits Shaco and names the box); absent, the attacker.
                 callForHelpSource: Unit(call, "CallForHelpAttackerVar"),
@@ -794,15 +799,16 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
     /// minus the amount for BBReduceShield and BBRemoveShield (their bodies are identical), to the unit's physical, magic or combined shield value
     /// and sends the 0x69 packet; the scripts do the absorbing themselves in BuffOnPreDamage (Black Shield, Hexdrinker, Mana Barrier
     /// subtract their hit points from DamageAmount), so the native only keeps the displayed shield in step. The engine has no shield value of its
-    /// own for these (its payload shields are the hand-written ones): the packet is all there is.
+    /// own for these (its payload shields are the hand-written ones): the packet is all there is. A shield that ends (BBRemoveShield) leaves at once,
+    /// with NoFade set: 2 930 removals in the 3.11 to 3.13 replays (Riven, Vi, Lee Sin, Malphite); a hit (BBReduceShield) never sets it.
     /// </summary>
-    private void ChangeShield(BbCall call, double sign)
+    private void ChangeShield(BbCall call, double sign, bool noFade = false)
     {
         if (Unit(call, "UnitVar") is not { } unit) return;
         var amount = sign * Sum(call, "Amount");
         if (amount == 0.0 || !Spells.Effects.IsReferenceReady(unit)) return;
         Spells.Effects.SendShieldDelta(unit, amount, physical: Flag(call, "PhysicalShield", false), magic: Flag(call, "MagicShield", false),
-            noFade: Flag(call, "NoFade", false));
+            noFade: noFade || Flag(call, "NoFade", false));
     }
 
     /// <summary>
@@ -1018,7 +1024,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         // with its holder as caster, under Vayne04 in the replays).
         if (frame.Buff is { } running && BuffPackages150.TryGetValue(running, out var added)) return added.Value;
         if (SummonerItemSpells150.TryGetValue(frame.ScriptName, out var package)) return Patch150Wire.PackageHash(package);
-        if (frame.ScriptName.StartsWith("Summoner", StringComparison.OrdinalIgnoreCase)) return Patch150Wire.PackageHash("[Shared]");
+        // 3.12: a summoner spell record's own hit effect goes out under the caster's champion (Smite's Summoner_Burn 564 of 564 and Heal's Meditate_eff in
+        // the 3.11 and 3.12 replays), not under the shared package of the script's effects.
+        if (scriptLoadOrder && frame.ScriptName.StartsWith("Summoner", StringComparison.OrdinalIgnoreCase)) return Patch150Wire.PackageHash("[Shared]");
         var caster = frame.Caster ?? (frame.Buff is { CasterNetId: not 0 } buff ? world.Get(buff.CasterNetId) : null) ?? frame.Owner;
         if (caster is null) return 0;
         caster = CubeChampion150(caster, world);
@@ -1078,6 +1086,8 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         ["AramBlessedBarrier"] = "[Item]2006",
         ["RecallImproved"] = "[Mastery]714",
         ["OdinRecallImproved"] = "[Mastery]714",
+        // The Healing Sigil of the small camps, cast on the killer: 1 647 of 1 647 under the golem in the 3.11 to 3.13 replays.
+        ["MonsterRegenSpell"] = "[Character]Golem00",
     };
 
     /// <summary>
@@ -1157,7 +1167,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         // the target point is the target object's position (the 0x8C target field, e.g. Galio's travel path).
         var sourceOperand = PositionOperand(call, "PosVar");
         var targetOperand = PositionOperand(call, "TargetPosVar");
-        var position = PositionOf(sourceOperand) ?? (bound ?? targetObject ?? _host.Frame.Owner)?.Position
+        // AtOrigin312 is this project's parameter: Riot's server gave some effects no point at all, the map's origin at height 0 (Jayce_Jump_Reticle
+        // 25 of 25, Trundle_R_Voice0 14 of 14, Quinn_R_finale_cas_02 15 of 15 in the 3.11 and 3.12 replays).
+        var position = Flag(call, "AtOrigin312", false) ? default(Position2) : PositionOf(sourceOperand) ?? (bound ?? targetObject ?? _host.Frame.Owner)?.Position
             ?? throw new BbRuntimeException("BBSpellEffectCreate has no position");
         var targetPoint = PositionOf(targetOperand) ?? targetObject?.Position;
         // OrientTowardsVar names the point or unit the create turns to: Cassiopeia's CassDeathDust, Galio's wind tunnel rune and Nocturne's frost path name
@@ -1287,8 +1299,20 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             // Sent on the ground, the 150 client drew no lying Satchel Charge (Discord report of 20 December 2026, « Ziggs W bomb becomes
             // invisible once it hits the ground »). A bound effect follows its unit and is left as it was. Only a raise: a cast point the client
             // sent with y 0 (and a marker spawned at it) reads as below the ground, where Riot's effects at a cast point stood on it.
-            Spells.Effects.EffectHeightAboveGround = Math.Max(0.0, placemarker is not null ? placemarker.Height
-                : bound is null && sourceOperand is BbTable ? _host.HeightAbove(sourceOperand) : 0.0);
+            // 3.12: an effect at a unit has that unit's height, bound or not (galio_windTunnel_rune 220 of 229 and CassMiasma_tar_green 91 of 91 stand 100
+            // above the ground with their cubes in the 3.11 and 3.12 replays), and a missile's end under the ground stays there
+            // (galio_concussiveBlast_mis_tar 50 below, 11 of 11: SpellData*LineMissileTargetHeightAugment). PosHeight312 is this project's parameter:
+            // the height the replays show for an effect whose point the script takes from a unit.
+            // AtSpawnHeight312, this project's too: the height of the team's spawn object on this map, whatever the ground there (teleportarrive).
+            Spells.Effects.EffectHeightAboveGround = Flag(call, "AtSpawnHeight312", false) && _host.Frame.Owner is { Team: Team.Order or Team.Chaos } landed
+                ? MapDefinitions.TeamSpawnHeight(landed.Team) - Spells.Movement.Navigation.HeightAt(position)
+                : call.Value("PosHeight312") is double written ? written
+                : placemarker is not null ? Math.Max(0.0, placemarker.Height)
+                : bound is not null ? Math.Max(0.0, bound.Height)
+                : sourceOperand is Entity stand ? Math.Max(0.0, stand.Height)
+                : sourceOperand is BbTable ? RaisedPoint(call, _host.HeightAbove(sourceOperand)) : 0.0;
+            // The target object's own points keep that object's height (Quinn_aoe_unit_tar 100 above the ground, its target on it; LuxMaliceCannon_beam 190 and 0).
+            Spells.Effects.EffectTargetHeightAboveGround = targetObject is not null && !ReferenceEquals(targetObject, bound) ? Math.Max(0.0, targetObject.Height) : null;
             Spells.Effects.EffectTargetAtOrigin = postTarget is null && (placemarker is null ? targetObject is null : beam is null) &&
                 Fx150TargetPoint.IsOrigin(effect);
             var id = sent ? Spells.Effects.CreateEffect(effect, placemarker?.Position ?? position, target: beam is not null || postTarget is not null ? targetPoint : placemarker?.Position ?? targetPoint,
@@ -1310,6 +1334,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             Spells.Effects.EffectPackage = 0;
             Spells.Effects.EffectFourthNetId = 0;
             Spells.Effects.EffectHeightAboveGround = 0.0;
+            Spells.Effects.EffectTargetHeightAboveGround = null;
             Spells.Effects.EffectTargetAtOrigin = false;
             // Batch 398 (Reconstruction): an unbound placemarker effect the script never removes ends with its cube. The client's bound emitter ends with its
             // unit, and this effect is sent unbound, so BbBuffRuntime.OnUnitDeath kills it when the cube's corpse goes (batch 404).
@@ -1363,6 +1388,10 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
 
         bool RemovedLater(string key) => call.Value(key) is string name && _host.Router.RemovesEffectVar(_host.Frame.ScriptName, name);
     }
+
+    /// <summary>3.12: a point's height for an effect; only a missile's own point may stand below the ground (see SpellEffectCreate).</summary>
+    private static double RaisedPoint(BbCall call, double height) =>
+        call.Value("PosVar") is string name && name.StartsWith("Missile", StringComparison.Ordinal) ? height : Math.Max(0.0, height);
 
     /// <summary>The effect ids each hook run created (BBSpellEffectCreate), while the run lives.</summary>
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BbHookFrame, HashSet<uint>> _createdByRun = new();
@@ -1425,6 +1454,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         }
         target.Mana = Math.Clamp(target.Mana + delta, 0.0, target.MaxMana);
         Spells.SendChampionStats(target);
+        if (delta < 0.0 && target.UnitType == UnitType.Hero && parType == (double)BbParType.PAR_MANA
+            && _host.HasFrame && ReferenceEquals(_host.Frame.Owner, target))
+            Spells.ItemScripts?.OnManaSpent(target);
     }
 
     private void IncHealth(BbCall call)
@@ -1449,7 +1481,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         }
         var before = target.Health;
         // The incoming-heal multiplier (Grievous-style reductions) applies to every heal, as for the hand-written heals.
-        Healing.Apply(target, delta * Math.Max(0.0, Spells.Combat.HealingMultiplier(target)), healer);
+        Healing.Apply(target, delta * Math.Max(0.0, Spells.Combat.HealingMultiplier(target, healer, delta)), healer);
         if (target.Health <= before) return;
         if (target.UnitType == UnitType.Hero) Spells.SendChampionStats(target);
         else if (Spells.Effects.IsReferenceReady(target)) Spells.Effects.SendHealth(target, target.Health);
@@ -1522,7 +1554,9 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         Position2? castFrom = overridePosition ? PointOf("OverrideCastPosVar") : null;
         // Batch 713: the shared DoCast_ClientAndServer launches an overriding cast at CasterPos as a 3D point, so the point's height above the
         // terrain is the missile's (Talon's returning blades leave from their raised markers).
-        var castHeight = overridePosition ? _host.HeightAbove(PositionOperand(call, "OverrideCastPosVar")) : 0.0;
+        // CastHeight312, this project's parameter: the height the replays show for a point the script takes from a unit (Thresh's souls).
+        var castHeight = !overridePosition ? 0.0 : HasNumber(call, "CastHeight312") ? Sum(call, "CastHeight312")
+            : _host.HeightAbove(PositionOperand(call, "OverrideCastPosVar"));
         // NOT RETAIL: crash containment (batch 280). A child with no cast time lands inside this call, so a child whose own hook casts it again
         // nests without end: DeathsCaress's BBElse (the second cast without its shield) casts extra slot 0, which is DeathsCaress itself. Retail's
         // handling is server-only and unknown; here, past MaxSpellCastNesting, the cast is a script failure, because a stack overflow ends the
@@ -1600,6 +1634,13 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
             StoreOut(call, "Position", BbTable.Point(point.X, height, point.Z));
             return;
         }
+        // 3.12: a marker turned to a missile's end (FaceDirection). Collateral Damage's cone starts 150 short of the shell's end on the line from Graves's
+        // feet to it: 15 below the shell after 950 units, 60 after 270 (72 cone missiles of the 3.11 and 3.12 replays).
+        if (_host.FacingRises.TryGetValue(unit.NetId, out var rise))
+        {
+            StoreOut(call, "Position", _host.Point(point, unit.Height + rise * distance * cos));
+            return;
+        }
         // The client's output writer: nothing is stored when the script names no PositionVar (1.0.0.132 AhriSeduceMissile's TargetExecute calls it
         // with no output at all, block 9).
         StoreOut(call, "Position", _host.Point(point));
@@ -1625,6 +1666,12 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         Position2 facing;
         if (BbSpellHost.Distance(origin, target) <= 1e-6) unit.Facing = facing = new Position2(0.0, 1.0);
         else unit.Facing = facing = Geometry.FaceTowards(origin, target, unit.Facing);
+        // 3.12: a marker that faces a missile's end faces it in three dimensions, from its own feet to the missile's height: the points the script
+        // then takes in front of it are on that line (GetPointByUnitFacingOffset).
+        _host.FacingRises.Remove(unit.NetId);
+        if (unit.UnitType != UnitType.Hero && location is BbTable && call.Value("LocationVar") is string aimed && aimed.StartsWith("Missile", StringComparison.Ordinal) &&
+            BbSpellHost.Distance(origin, target) is > 1.0 and var reach)
+            _host.FacingRises[unit.NetId] = (_host.HeightAbove(location) - unit.Height) / reach;
         if (!Spells.Effects.IsReferenceReady(unit)) return;
         var vector = FaceVector3(origin, location, target, facing);
         // NOT RETAIL parameter of the 150 authored scripts: DoLerp150 (and LerpTime150, default 0) sets the 150 packet's doLerp bit, as

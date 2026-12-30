@@ -50,7 +50,7 @@ BuffOnUpdateStatsBuildingBlocks = {
   { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 150 } },
 }
 BuffOnUpdateActionsBuildingBlocks = {
-  -- The effect at the sixth step (55 %) and at the tenth (75 %).
+  -- The effect at the sixth step (55 %) and at the tenth (75 %). Arcade Hecarim (skin 4): the second one is _02 (46 in the 3.11 replays).
   { Function = BBSetVarInTable, Params = { DestVar = "Show", SrcValue = false } },
   { Function = BBIf, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_LESS_THAN }, SubBlocks = {
     { Function = BBIf, Params = { Src1Var = "Passes", Src1VarTable = "InstanceVars", Value2 = 6, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
@@ -68,7 +68,11 @@ BuffOnUpdateActionsBuildingBlocks = {
     } },
     { Function = BBSetVarInTable, Params = { DestVarTable = "InstanceVars", DestVar = "SpeedShown", SrcValue = true } },
     { Function = BBMath, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, MathOp = MO_ADD, DestVarTable = "InstanceVars", DestVar = "Shown" } },
-    { Function = BBSpellEffectCreate, Params = { EffectName = "Hecarim_E_speed_buf.troy", BindObjectVar = "Owner", BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "SpeedParticle", EffectIDVarTable = "InstanceVars" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "Second312", SrcValue = 0 } },
+    { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin312" } },
+    { Function = BBIf, Params = { Src1Var = "Skin312", Value2 = 4, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBIf, Params = { Src1Var = "Shown", Src1VarTable = "InstanceVars", Value2 = 2, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSetVarInTable, Params = { DestVar = "Second312", SrcValue = 1 } } } } } },
+    { Function = BBIf, Params = { Src1Var = "Second312", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = { { Function = BBSpellEffectCreate, Params = { EffectName = "Hecarim_E_speed_buf_02.troy", BindObjectVar = "Owner", BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "SpeedParticle", EffectIDVarTable = "InstanceVars" } } } },
+    { Function = BBElse, Params = {}, SubBlocks = { { Function = BBSpellEffectCreate, Params = { EffectName = "Hecarim_E_speed_buf.troy", BindObjectVar = "Owner", BoneName = "C_BUFFBONE_GLB_CENTER_LOC", TargetBoneName = "C_BUFFBONE_GLB_CENTER_LOC", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "SpeedParticle", EffectIDVarTable = "InstanceVars" } } } },
   } },
   -- The distance run so far, which the charge's hit reads (HecarimRampAttack): kept on the hero, since the hit may land after this buff.
   { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Here" } },

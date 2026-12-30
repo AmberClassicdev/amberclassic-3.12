@@ -470,13 +470,17 @@ public sealed class BbItemModule
             // TargetedItemMissiles of the Deathfire Grasp and Hextech Gunblade actives sent exactly this pair, and the
             // item checks pin it). A champion child of the same BBSpellCast announces its own cast answer instead and
             // its client retires that missile on impact.
-            SendHomingMissile(system, caster, info, launch, at, data.MissileSpeed);
+            // 3.12: from 100 above the caster, or from the point the cast overrides (BbSpellProjectile).
+            var from = child.CastPosition is null
+                ? Amberline.Simulation.Spells.Champions.ChampionSpellSupport.Raised(launch, caster.Height + BbLineMissile.LaunchHeightWithoutJoint)
+                : launch;
+            SendHomingMissile(system, caster, info, from, at, data.MissileSpeed);
             var flight = new BbSpellProjectile(Forget, host, script, caster, child.Frame.SpellSlot, rank, context, info,
                 target.NetId, missileId, targetFlags: flags,
                 atWindupEnd: () => host.Router.RunSelfExecute(script, caster, child.Frame.SpellSlot, rank, 0.0, at, at, target,
                     itemId: child.Frame.ItemId),
                 castTime: wait, child: true, launchFrom: child.CastPosition, announcedByMissilePacket: true,
-                itemId: child.Frame.ItemId);
+                itemId: child.Frame.ItemId, launchHeight: child.CastHeight);
             _flights.Add(flight);
             system.EnqueueSharedProjectile(flight);
             return;
@@ -864,6 +868,14 @@ public sealed class BbItemModule
         RunDamageChain("ItemOnPreDamage", victim, source, victim, amount, type, kind, isPeriodic, victimIsOwner: true);
 
     /// <summary>
+    /// <c>ItemOnPreMitigationDamage</c> of every copy <paramref name="victim"/> wears: the same variables as <see cref="OnPreDamage"/>, read
+    /// before resistance (the stage <c>BuffOnPreMitigationDamage</c> of its script buffs uses).
+    /// </summary>
+    public double OnPreMitigationDamage(Entity victim, Entity? source, double amount, DamageType type,
+        DamageSourceKind? kind, bool isPeriodic = false) =>
+        RunDamageChain("ItemOnPreMitigationDamage", victim, source, victim, amount, type, kind, isPeriodic, victimIsOwner: true);
+
+    /// <summary>
     /// <c>ItemOnPreDealDamage</c> of every copy the hitter wears, before the hit is worked out (the stage
     /// <c>CharOnPreDealDamage</c> / <c>BuffOnPreDealDamage</c> use): Owner and Attacker the hitter, Target the unit
     /// hit, the same damage variables as <see cref="OnPreDamage"/>.
@@ -965,6 +977,24 @@ public sealed class BbItemModule
             RouterOrThrow.Run(binding.Script, "ItemOnSpellCast", scope, new BbHookFrame("ItemOnSpellCast", binding.Script.Name, caster)
             {
                 Caster = caster, SpellSlot = slot, SpellName = spellName, ItemId = binding.Id,
+            });
+        }
+    }
+
+    /// <summary>
+    /// <c>ItemOnSpendMana312</c> of every copy the holder wears, when a script takes mana from him (a toggled spell's tick, Frost Shot). The Tear
+    /// of the Goddess family counts it like a cast: the 3.12 text reads "[client text]".
+    /// </summary>
+    public void OnManaSpent(Entity holder)
+    {
+        if (_router is null || OwnerOf(holder) is not { } owner) return;
+        for (var index = 0; index < Amberline.Simulation.Inventory.SlotCount; index++)
+        {
+            if (owner.Item(index) is not { Active: true } binding || binding.Script.Event("ItemOnSpendMana312") is null) continue;
+            var scope = ScopeOf(holder, holder, holder, holder, binding);
+            RouterOrThrow.Run(binding.Script, "ItemOnSpendMana312", scope, new BbHookFrame("ItemOnSpendMana312", binding.Script.Name, holder)
+            {
+                Caster = holder, ItemId = binding.Id,
             });
         }
     }

@@ -49,7 +49,7 @@ public sealed class HostChatRelay : IAsyncDisposable
             return false;
         }
         _accepting = AcceptAsync(_stop.Token);
-        log?.Invoke($"Host chat relay: {LocalEndpoint} -> {_target} (the AIR 1.70 client on this PC).");
+        log?.Invoke($"Host chat relay: {LocalEndpoint} -> {_target} (the AIR client on this PC).");
         return true;
     }
 

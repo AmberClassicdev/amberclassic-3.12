@@ -69,6 +69,9 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.Equal(1, arrivals.Count);
         TestAssert.Equal(0u, arrivals[0].GetProperty("bind_netid").GetUInt32());
         TestAssert.Equal(hero.NetId, arrivals[0].GetProperty("target_netid").GetUInt32());
+        // At the height of the spawn object (211.9 in the replays), 27 above the ground there: the source height of the 0x8C create at 35.
+        var create = match.Captures[0].Packets.First(packet => BbM3.EffectNamed(packet, "teleportarrive"));
+        TestAssert.Near(211.9, BinaryPrimitives.ReadSingleLittleEndian(create.Plaintext.Span[35..]), 0.5, "the height of the arrival effect");
     }
 
     /// <summary>

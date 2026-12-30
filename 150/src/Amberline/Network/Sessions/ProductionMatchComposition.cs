@@ -318,8 +318,8 @@ internal static class ProductionMatchComposition
         delivery.NeutralCamps = scheduler.Camps;
         holder.Scheduler = scheduler;
         // Reconstruction: how the retail neutral AI decides it still sees its target is native. A unit senses
-        // through its perception bubble (CharacterData PerceptionBubbleRadius, 1350 for every camp monster) with
-        // line of sight, plus the 400-unit bubble a basic attack or flagged spell leaves at the attacker's
+        // through its perception bubble (CharacterData PerceptionBubbleRadius, 1350 for every camp monster),
+        // plus the 400-unit bubble a basic attack or flagged spell leaves at the attacker's
         // position for ca_RevealAttackerTimeOut (RevealSpellCaster; VisibilityRules.BuildTeamProviders). Both
         // had no range before, so a camp chased a hero 2,640 units away (J-AUDIT F2).
         bool NeutralTargetVisible(Entity monster, Entity target)
@@ -343,9 +343,15 @@ internal static class ProductionMatchComposition
             var perception = data.Champion(monster.Name).PerceptionBubbleRadius;
             var dx = monster.Position.X - target.Position.X;
             var dz = monster.Position.Z - target.Position.Z;
-            return dx * dx + dz * dz <= perception * perception &&
-                navigation.HasUnitVision(monster.Position, monster.SelectionRadius,
-                    target.Position, target.SelectionRadius);
+            if (dx * dx + dz * dz > perception * perception) return false;
+            // 3.12: neither brush nor a wall hides an enemy from a camp monster. In Riot's 3.11 and 3.12 replays they go on attacking and
+            // chasing one that line of sight hides: 60 times on 39 monsters (16 replays) more than 5 s after its last hit or cast, past the
+            // reveal's 4.5 s, and within 800 of the camp. A lizard of 3.12 replay aaa5b1e0 keeps hitting Blitzcrank in brush from 1195.6 to
+            // 1201.4 s and goes home once he is past the script's LEASH_RADIUS. No monster was seen to give up such a target sooner.
+            // Before, a monster stopped fighting a champion who stepped round a corner or into brush beside its camp.
+            // Stealth still hides (IsTargetable above). The Worm keeps line of sight: the replays do not show it either way.
+            return monster.Name != "Worm" ||
+                navigation.HasUnitVision(monster.Position, monster.SelectionRadius, target.Position, target.SelectionRadius);
         }
         var neutral = new NeutralAiService(world, scheduler, movement, combat,
             neutralSink, effects, spellBuffs, data, rng, NeutralTargetVisible);
@@ -463,6 +469,8 @@ internal static class ProductionMatchComposition
             // Phase 3, new champions (26 October 2026, batch 258, waves 7 and 8): Karma runs from her shipped scripts (E14 Mantra charges,
             // E17 Spirit Bond's link and rectangle, E29 stacked adds, E21 spell level; not a retail bot, so the generic bot template applies).
             new BbChampionModule("Karma", data, eager: false),
+            // NOT RETAIL: Karma as she was before V3.5, beside the 3.12 one (AddedChampions).
+            new BbChampionModule(AddedChampions.OldKarma, data, eager: false),
             // Phase 3, new champions (25 October 2026, wave 8, batch 261): Vladimir runs from his shipped scripts (the health-cost pool, the
             // Tides of Blood heal hook, Blood Gorged's max health; not a retail bot, so the generic bot template applies).
             new BbChampionModule("Vladimir", data, eager: false),
@@ -776,6 +784,11 @@ internal static class ProductionMatchComposition
         {
             if (hero.ActiveScriptChannels > 0) spells.StopChanneling(hero, "spell request");
         };
+        items.CastAfterWindup = (hero, spell, windup, cast) =>
+        {
+            spells.HoldForItemWindup(hero, spell, windup);
+            spells.RunAt(spells.CurrentTime + windup, () => { if (hero.Alive) cast(); });
+        };
         items.ListedInArea = (hero, spell) => BbChampionModule.ListedInArea(spells, hero, hero.Position, spell.CastRadius,
             BbSpellTargeting.Names(BbSpellTargeting.Flags(spell)));
         hooks.LoadoutScriptHooks = hooks.LoadoutHooks.BindMatch(spells, LogScriptException);
@@ -915,6 +928,8 @@ internal static class ProductionMatchComposition
             {
                 ["script"] = failure.Script, ["hook"] = failure.Hook, ["message"] = failure.Message,
             });
+        // 3.12: an item used out of range walks into range and is used there (SpellSystem.ApproachForItem).
+        spells.ItemUses = items;
         var gameplay = new ProductionGameplayDispatcher(movement, combat, spells,
             stats, items, world, effects, pets, heroOrders, HeroOrderVisible, fidelityTrace, collisionTrace, playtest, mapId)
         {
@@ -1056,7 +1071,7 @@ internal static class ProductionMatchComposition
                 Send = packet => delivery.Enqueue(packet, global: true),
                 Effects = effects,
                 SyncId = sync.Next,
-                // Riot's replays: the capturer's 80 gold, with a UnitAddGold from no unit (routed as the kills' gold is).
+                // Riot's replays: a capture's 80 gold, with a UnitAddGold from no unit (routed as the kills' gold is).
                 AwardGold = (hero, gold) =>
                 {
                     combat.AwardHeroGold(hero, gold, null);

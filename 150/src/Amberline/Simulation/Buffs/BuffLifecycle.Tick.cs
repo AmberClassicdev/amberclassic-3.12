@@ -127,7 +127,7 @@ public sealed partial class BuffLifecycle
                     var oldHealth = unit.Health;
                     var oldMana = unit.Mana;
                     var healingPerTick = payload.HpPerTick + unit.MaxHealth * payload.HpPercentPerTick;
-                    var multiplier = _services.Combat.HealingMultiplier(unit);
+                    var multiplier = _services.Combat.HealingMultiplier(unit, _world.Get(buff.CasterNetId), healingPerTick);
                     // Keep each tick's native integer heal-stat addition even when
                     // a coarse scheduler step catches up several ticks at once.
                     if (healingPerTick * multiplier > 0.0)
@@ -249,7 +249,7 @@ public sealed partial class BuffLifecycle
                 buff.Payload.Stacks > 0 ? buff.Payload.Stacks : 1;
             if (!_services.Effects.SendBuffAdd(unit, buff, count)) continue;
             _services.Effects.EnsureBuffFx(unit, buff);
-            if (buff.Name == "ZhonyasRingShield")
+            if (StasisBuffs.Is(buff.Name))
                 _services.Effects.PauseAnimation(unit, true);
         }
     }

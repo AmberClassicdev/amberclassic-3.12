@@ -433,6 +433,45 @@ public static class VisionPackets
             isHero ? Hero(netId) : World(netId));
     }
 
+    // The characters pushed on a unit, behind the packet's own bytes until Patch312Wire puts them in their place: each push (0xA0) as
+    // [length u16][packet], then the length of all of them (u32) and this mark. The 132 layout has no such field.
+    private static ReadOnlySpan<byte> StackMark => "STK3"u8;
+
+    /// <summary>The reveal with the characters pushed on its unit, oldest first.</summary>
+    internal static PlaintextPacket WithCharacterStack(PlaintextPacket enter, IReadOnlyList<PlaintextPacket> pushes)
+    {
+        if (pushes.Count == 0) return enter;
+        var output = new List<byte>(enter.Plaintext.ToArray());
+        var start = output.Count;
+        foreach (var push in pushes)
+        {
+            output.Add((byte)push.Plaintext.Length);
+            output.Add((byte)(push.Plaintext.Length >> 8));
+            output.AddRange(push.Plaintext.ToArray());
+        }
+        output.AddRange(BitConverter.GetBytes(output.Count - start));
+        output.AddRange(StackMark);
+        return new PlaintextPacket(enter.Channel, output.ToArray(), enter.Encrypt, enter.Reliability, enter.EntityReferences);
+    }
+
+    /// <summary>Takes the pushes of <see cref="WithCharacterStack"/> off a reveal, in either layout.</summary>
+    internal static List<byte[]> TakeCharacterStack(ref byte[] packet)
+    {
+        var pushes = new List<byte[]>();
+        if (packet.Length < 8 || !packet.AsSpan(packet.Length - 4).SequenceEqual(StackMark)) return pushes;
+        var end = packet.Length - 8;
+        var start = end - BitConverter.ToInt32(packet, end);
+        if (start < 0 || start > end) return pushes;
+        for (var at = start; at + 2 <= end;)
+        {
+            var length = BitConverter.ToUInt16(packet, at);
+            pushes.Add(packet.AsSpan(at + 2, length).ToArray());
+            at += 2 + length;
+        }
+        packet = packet[..start];
+        return pushes;
+    }
+
     public static IReadOnlyList<PlaintextPacket> EnterVisibility(
         uint netId,
         string skinName,

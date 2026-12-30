@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Amberline.Core;
 using Amberline.Core.Buffs;
 using Amberline.Network.Protocol;
+using Amberline.Simulation;
 using Amberline.Simulation.Spells;
 using static Amberline.Tests.BbM3;
 
@@ -276,7 +277,75 @@ public static class ControlHoldChecks150
         ("rank", () => Refused("Annie", scene => { scene.Hero.SpellRanks[2] = 0; scene.Press(2); scene.Hero.SpellRanks[2] = 5; })),
         ("mana", () => Refused("Annie", scene => { scene.Hero.Mana = 0.0; scene.Press(2); scene.Hero.Mana = scene.Hero.MaxMana; })),
         ("charged spell", () => Refused("Varus", scene => scene.Press(0, scene.Foe))),
-        ("summoner spell", () => Refused("Annie", scene => scene.Press(0, scene.Foe, summoner: true))));
+        ("Teleport", () => Refused("Annie", scene => { Summoners(scene, "SummonerTeleport"); scene.Press(0, scene.Match.Ally, summoner: true); })),
+        ("Flash on cooldown", () => Refused("Annie", scene => { Summoners(scene, "SummonerFlash"); scene.Hero.SummonerCooldowns[0] = 0.2; scene.Press(0, scene.Foe, summoner: true); })));
+
+    private static void Summoners(Scene scene, string first)
+    {
+        scene.Hero.SummonerSpells = [first, "SummonerBarrier"];
+        scene.Hero.SummonerCooldowns[0] = scene.Hero.SummonerCooldowns[1] = 0.0;
+    }
+
+    /// <summary>3.12: 80 Flashes of Riot's 3.11 to 3.13 replays in the first frame after a control effect, 8 to 34 in each later one; a root holds it too.</summary>
+    [Check("orders.312-flash-under-control-is-cast-one-step-after-it")]
+    public static void FlashUnderControlIsCastAfterIt() => Run(Controls.Select(control => (control.Name, (Action)(() =>
+    {
+        using var scene = new Scene("Annie", control.Foe);
+        Summoners(scene, "SummonerFlash");
+        scene.Control(control.Slot, control.Type);
+        var pressed = scene.Now;
+        scene.Press(0, at: scene.Hero.Position + new Position2(0, 300), summoner: true);
+        scene.Press(0, at: scene.Hero.Position + new Position2(-300, 0), summoner: true);
+        var end = scene.End(control.Type);
+        TestAssert.Equal(0, scene.Casts(pressed).Count, "no Flash under the effect");
+        var from = scene.Hero.Position;
+        scene.Match.Advance(0.2);
+        var casts = scene.Casts(end - 1e-6);
+        TestAssert.Equal(1, casts.Count, "one Flash after the effect");
+        TestAssert.Near(Step, casts[0] - end, 1e-6, "one step after the end");
+        TestAssert.True(scene.Hero.Position.X < from.X - 200 && scene.Hero.SummonerCooldowns[0] > 0, "to the last point pressed");
+    }))).ToArray());
+
+    [Check("orders.312-flash-kept-under-control-does-not-hold-the-rest")]
+    public static void FlashAndOthersUnderControl() => Run(
+        ("Barrier goes at once and leaves Flash kept", () =>
+        {
+            using var scene = new Scene("Annie", "Sion");
+            Summoners(scene, "SummonerFlash");
+            scene.Control(0, BuffType.Stun);
+            var pressed = scene.Now;
+            scene.Press(0, at: scene.Hero.Position + new Position2(-300, 0), summoner: true);
+            scene.Press(1, summoner: true);
+            scene.Match.Advance(Step);
+            TestAssert.Equal(1, scene.Casts(pressed).Count, "Barrier under the stun");
+            scene.End(BuffType.Stun);
+            scene.Match.Advance(0.2);
+            TestAssert.Equal(2, scene.Casts(pressed).Count, "and Flash after it");
+        }),
+        ("a champion spell in the same slot number is kept beside it", () =>
+        {
+            using var scene = new Scene("Annie", "Sion");
+            Summoners(scene, "SummonerFlash");
+            scene.Control(0, BuffType.Stun);
+            var pressed = scene.Now;
+            scene.Press(0, at: scene.Hero.Position + new Position2(0, 200), summoner: true);
+            scene.Press(0, scene.Foe);
+            scene.End(BuffType.Stun);
+            scene.Match.Advance(1.0);
+            TestAssert.Equal(2, scene.Casts(pressed).Count, "Flash and Disintegrate");
+        }),
+        ("a Flash pressed after the end is the only one", () =>
+        {
+            using var scene = new Scene("Annie", "Sion");
+            Summoners(scene, "SummonerFlash");
+            scene.Control(0, BuffType.Stun);
+            var pressed = scene.Now;
+            scene.Press(0, at: scene.Hero.Position + new Position2(-300, 0), summoner: true);
+            scene.End(BuffType.Stun);
+            scene.Press(0, at: scene.Hero.Position + new Position2(0, 300), summoner: true);
+            scene.Match.Advance(0.5);
+            TestAssert.Equal(1, scene.Casts(pressed).Count, "one Flash");
+        }));
 
     private static void Refused(string champion, Action<Scene> press)
     {
@@ -288,6 +357,55 @@ public static class ControlHoldChecks150
         scene.Match.Advance(1.0);
         TestAssert.Equal(0, scene.Casts(pressed).Count, "the press is not kept");
     }
+
+    private const int Zhonya = 3157, Tiamat = 3077, Hydra = 3074, Solari = 3190;
+
+    private static void Give(Scene scene, params int[] items)
+    {
+        scene.Hero.Inventory = Enumerable.Range(0, 6).Select(index => index < items.Length ? new InventorySlot(items[index]) : null).ToArray();
+        for (var index = 0; index < scene.Hero.ItemCooldowns.Count; index++) scene.Hero.ItemCooldowns[index] = 0.0;
+        scene.Match.Runtime.HeroStats.Refresh(scene.Hero, push: false);
+    }
+
+    /// <summary>3.12: Riot's replays, first frame after the control effect against the mean of the ten after it: Zhonya's 11 to 1, Tiamat and Hydra 9 to 1.</summary>
+    [Check("orders.312-zhonya-and-tiamat-under-control-are-used-one-step-after-it")]
+    public static void ItemsUnderControlAreUsedAfterIt() => Run(
+        (from control in Controls.Where(control => control.Casts)
+         from item in new[] { Zhonya, Tiamat, Hydra }
+         select ($"{control.Name} {item}", (Action)(() =>
+         {
+             using var scene = new Scene("Annie", control.Foe);
+             Give(scene, item);
+             scene.Control(control.Slot, control.Type);
+             var pressed = scene.Now;
+             scene.Press(4);
+             scene.Press(4);
+             var end = scene.End(control.Type);
+             TestAssert.Equal(0, scene.Casts(pressed).Count, "not used under the effect");
+             scene.Match.Advance(0.6);
+             var casts = scene.Casts(end - 1e-6);
+             TestAssert.Equal(1, casts.Count, "used once after the effect");
+             TestAssert.Near(Step, casts[0] - end, 1e-6, "one step after the end");
+             TestAssert.True(scene.Hero.ItemCooldowns[0] > 0, "and on cooldown");
+         }))).ToArray());
+
+    [Check("orders.312-what-is-not-shown-for-items-is-not-kept")]
+    public static void OtherItemPressesAreNotKept() => Run(
+        ("Locket of the Iron Solari", () => Refused("Annie", scene => { Give(scene, Solari); scene.Press(4); })),
+        ("on cooldown", () => Refused("Annie", scene => { Give(scene, Zhonya); scene.Hero.ItemCooldowns[0] = 0.2; scene.Press(4); })),
+        ("another item in the slot", () => Refused("Annie", scene => { Give(scene, Zhonya); scene.Press(4); Give(scene, Solari); })),
+        ("a use after the end is the only one", () =>
+        {
+            using var scene = new Scene("Annie", "Sion");
+            Give(scene, Tiamat);
+            scene.Control(0, BuffType.Stun);
+            var pressed = scene.Now;
+            scene.Press(4);
+            scene.End(BuffType.Stun);
+            scene.Press(4);
+            scene.Match.Advance(1.0);
+            TestAssert.Equal(1, scene.Casts(pressed).Count, "one use");
+        }));
 
     [Check("orders.150-death-forgets-what-was-pressed-under-control")]
     public static void DeathForgetsTheOrders()

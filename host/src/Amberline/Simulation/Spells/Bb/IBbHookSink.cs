@@ -69,9 +69,10 @@ public interface IBbHookSink
 
     /// <summary>
     /// <c>BuffOnHeal</c> of the script buffs of a unit that receives a heal: the hook reads the heal as <c>Health</c> and returns what the unit
-    /// really gets with <c>BBSetReturnValue</c>; the answer is that amount (unchanged when no buff has the hook).
+    /// really gets with <c>BBSetReturnValue</c>; the answer is that amount (unchanged when no buff has the hook). The hook's <c>Target</c> is
+    /// the unit that heals (OdinPlayerBuff, OdinCombatManager and SpiritVisage compare it with <c>Owner</c>); none given is the unit itself.
     /// </summary>
-    double OnHeal(Entity unit, double amount, bool lifeSteal = false) => amount;
+    double OnHeal(Entity unit, double amount, bool lifeSteal = false, Entity? healer = null) => amount;
 
     /// <summary>A hero gained a level (SetVarsByLevel, CharOnLevelUp and BuffOnLevelUp).</summary>
     void OnLevelChanged(Entity hero);

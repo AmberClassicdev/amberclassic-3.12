@@ -2,9 +2,11 @@ using Amberline.Core;
 using Amberline.Data;
 using Amberline.Network.Protocol;
 using Amberline.Network.Replication;
+using Amberline.Simulation;
 using Amberline.Simulation.Buffs;
 using Amberline.Simulation.Combat;
 using Amberline.Simulation.Items;
+using Amberline.Simulation.Maps;
 using Amberline.Simulation.Neutral;
 using Amberline.Simulation.Pets;
 using Amberline.Simulation.Spells;
@@ -184,7 +186,7 @@ internal sealed class ProductionServices
         IReadOnlyList<PlaintextPacket> spawn = CreationWithStats(entity, SpawnPackets.SpawnMinion(new SpawnMinionSnapshot(entity.NetId,
             SessionSpawnService.MapNetNodeId, entity.Position, TeamMapping.ToNative(entity.Team),
             displayName, skinName, entity.IsWard, entity.SpawnIgnoreCollision, SkinId: entity.SkinId, VisibilitySize: (float)entity.VisibilitySize),
-            _navigation.HeightAt(entity.Position)));
+            entity.ChampionName is "TT_Buffplat_L" or "TT_Buffplat_R" ? TwistedTreelineScript.AltarHeight : _navigation.HeightAt(entity.Position)));
         // The Crystal Scar's quest marker takes its encounter's icon (Quest, Quest_Chaos) right after its creation (3.11 replays).
         return entity.ChampionName == "OdinQuestIndicator" && entity.MinimapIcon.Length > 0
             ? [.. spawn, SpawnPackets.UnitSetMinimapIcon(entity.NetId, entity.MinimapIcon)]
@@ -479,7 +481,7 @@ internal sealed class ProductionServices
                         bindNetId: buff.Name == "Teleport_Target" ? 0 : entity.NetId,
                         boneHash: bone is null ? 0 : SpellPackets.BuffNameHash(bone)));
                 }
-                if (buff.Name == "ZhonyasRingShield")
+                if (StasisBuffs.Is(buff.Name))
                     effects.PauseAnimation(entity, true);
             }
         }

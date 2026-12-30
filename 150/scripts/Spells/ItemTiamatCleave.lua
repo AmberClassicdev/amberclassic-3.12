@@ -1,23 +1,19 @@
--- NOT RETAIL. Tiamat and Ravenous Hydra. Client text of 3.12: "[client text]" The blow falls 0.25 seconds after the
--- use (OverrideCastTime of the record); the cooldown starts with the use. The radius, 400, is the wiki's (October 2013). Reconstruction:
+-- NOT RETAIL. Tiamat and Ravenous Hydra. Client text of 3.12: "[client text]" The use winds up like
+-- the holder's basic attack (UseAutoattackCastTime of the record; 749 uses in the recorded matches): the blow falls and the cooldown starts at
+-- the end of that windup (ItemService.CastAfterWindup). The radius, 400, is the wiki's (October 2013). Reconstruction:
 -- 100% up to 185 from the holder, then an even fall to 60% at 400.
 DoesntTriggerSpellCasts = true
 IsDamagingSpell = true
 NotSingleTargetSpell = true
 SelfExecuteBuildingBlocks = {
   { Function = BBSetItemCooldown312, Params = { OwnerVar = "Owner", SpellName = "ItemTiamatCleave", Src = 10 } },
-  { Function = BBSetVarInTable, Params = { DestVar = "Hydra", DestVarTable = "NextBuffVars", SrcValue = false } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Hydra", SrcValue = false } },
   { Function = BBIf, Params = { Src1Var = "ItemID", Value2 = 3074, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBSetVarInTable, Params = { DestVar = "Hydra", DestVarTable = "NextBuffVars", SrcValue = true } },
+    { Function = BBSetVarInTable, Params = { DestVar = "Hydra", SrcValue = true } },
   } },
-  { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ItemTiamatCleave",
-      BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
-      Duration = 0.25, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
-}
-OnBuffDeactivateBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "Owner", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {
     { Function = BBGetTotalAttackDamage, Params = { TargetVar = "Owner", DestVar = "TotalAD" } },
-    { Function = BBIf, Params = { Src1Var = "Hydra", Src1VarTable = "InstanceVars", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "Hydra", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
       { Function = BBSpellEffectCreate, Params = { EffectName = "TiamatMelee_itm_hydra_active.troy", BindObjectVar = "Nothing",
           PosVar = "Owner", TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
           FOWTeam = TEAM_UNKNOWN, FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
@@ -44,7 +40,7 @@ OnBuffDeactivateBuildingBlocks = {
           DamageVar = "Damage", DamageType = PHYSICAL_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
           SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = true } },
       { Function = BBGetPAROrHealth, Params = { DestVar = "After", OwnerVar = "Unit", Function = GetHealth, PARType = PAR_MANA } },
-      { Function = BBIf, Params = { Src1Var = "Hydra", Src1VarTable = "InstanceVars", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBIf, Params = { Src1Var = "Hydra", Value2 = true, CompareOp = CO_EQUAL }, SubBlocks = {
         { Function = BBMath, Params = { Src1Var = "Before", Src1Value = 0, Src2Var = "After", Src2Value = 0, DestVar = "Taken",
             MathOp = MO_SUBTRACT } },
         { Function = BBMath, Params = { Src1Var = "Taken", Src1Value = 0, Src2Value = 0, DestVar = "Taken", MathOp = MO_MAX } },

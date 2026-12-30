@@ -21,10 +21,13 @@ public sealed class AirRtmpHost : IAsyncDisposable
     private const int MaxConnections = 64;
     private const int MaxSubscriptionsPerConnection = 3;
     private const int MaxResumeCredentialsLength = 1024;
+    private const int MaxMissedPushes = 32;
+    private static readonly TimeSpan MissedPushAge = TimeSpan.FromSeconds(60);
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private readonly object _gate = new();
     private readonly object _logGate = new();
     private readonly Dictionary<RtmpClient, ConnectionState> _connections = [];
+    private readonly Dictionary<long, List<(long At, object Body)>> _missed = [];
     private readonly Func<string, string, string, object?[], object?> _route;
     private readonly Func<string, string, string, bool> _authenticateChannel;
     private readonly Func<string, long?> _accountForConnection;
@@ -130,9 +133,31 @@ public sealed class AirRtmpHost : IAsyncDisposable
                     }
                 }
             }
+
+            if (!queued && channel == "gn" && _missed.TryGetValue(accountId, out var missed))
+            {
+                if (missed.Count == MaxMissedPushes) missed.RemoveAt(0);
+                missed.Add((Stopwatch.GetTimestamp(), body));
+            }
         }
 
         return queued;
+    }
+
+    /// <summary>
+    /// The game messages pushed while a dropped connection was being replaced. The stock client subscribes again some time after its new
+    /// connection is up, and a game's launch sent in between reached nobody: the client stayed in champion selection and never started
+    /// the game. They are kept from the drop until that subscription, then sent in order; one older than <see cref="MissedPushAge"/> is
+    /// left out, as the client's own reconnect covers a longer absence. What was written to a connection already dead is not known here.
+    /// Reconstruction: retail's handling of a message with no subscriber is not recovered.
+    /// </summary>
+    private void SendMissed(ConnectionState state, long accountId)
+    {
+        List<(long At, object Body)>? missed;
+        lock (_gate)
+            if (!_missed.Remove(accountId, out missed)) return;
+        var sent = missed.Where(item => Stopwatch.GetElapsedTime(item.At) < MissedPushAge).Count(item => Push(accountId, item.Body, "gn"));
+        if (missed.Count != 0) Log(state, "push channel=gn", $"missed={missed.Count} sent={sent}", TimeSpan.Zero, accountId: accountId);
     }
 
     /// <summary>
@@ -382,6 +407,10 @@ public sealed class AirRtmpHost : IAsyncDisposable
             return;
         }
 
+        // A new login reads its state from the login packet: nothing sent before it is owed to it.
+        if (AccountFor(state) is long fresh)
+            lock (_gate) _missed.Remove(fresh);
+
         // 1.0.0.150 line: the subscriptions AIR 1.70 sent before this login (HandleSubscription) now name their account: each one of this
         // account's subtopics is kept, any other is dropped.
         if (AccountFor(state) is long account)
@@ -466,6 +495,8 @@ public sealed class AirRtmpHost : IAsyncDisposable
             }
         }
 
+        if (subscribe && subscription.Subtopic == $"gn-{expectedAccount}")
+            args.Acknowledged = () => SendMissed(state, accountId.Value);
         Succeed(args);
     }
 
@@ -483,6 +514,14 @@ public sealed class AirRtmpHost : IAsyncDisposable
         }
 
         var accountId = AccountFor(state);
+        // After a logout the connection has no account any more, and nothing is kept for it.
+        if (accountId is long dropped)
+            lock (_gate)
+            {
+                foreach (var (account, missed) in _missed.ToArray())
+                    missed.RemoveAll(item => Stopwatch.GetElapsedTime(item.At) >= MissedPushAge);
+                _missed.TryAdd(dropped, []);
+            }
         try
         {
             // Not a logout: the session may be resumed by a brief reconnect (PlatformSessions.Suspend).

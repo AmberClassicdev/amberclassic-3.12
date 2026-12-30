@@ -7,6 +7,10 @@ SelfExecuteBuildingBlocks = {
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
       Duration = 2.5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
 }
+-- 3.11 and 3.12 replays: 25 more attack range during the flail.
+BuffOnUpdateStatsBuildingBlocks = {
+  { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = 25 } },
+}
 OnBuffActivateBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "First", DestVarTable = "InstanceVars", SrcValue = 1 } },
   { Function = BBGetGameTime, Params = { SecondsVar = "LastSwing", SecondsVarTable = "InstanceVars" } },

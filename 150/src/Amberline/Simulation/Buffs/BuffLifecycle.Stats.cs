@@ -53,6 +53,8 @@ public sealed partial class BuffLifecycle
 
     public static void ApplyBuffStats(Entity unit, BuffPayload payload)
     {
+        // A hero's stats are rebuilt on his pass (HeroStatsService.SettleStats).
+        if (unit.SettledBuffs is not null) return;
         if (unit.UnitType == UnitType.Hero)
         {
             unit.Armor += payload.Armor;
@@ -94,6 +96,7 @@ public sealed partial class BuffLifecycle
 
     public static void ReverseBuffStats(Entity unit, BuffPayload payload)
     {
+        if (unit.SettledBuffs is not null) return;
         if (unit.UnitType != UnitType.Hero)
         {
             RecomputeNpcResistances(unit, removedPayload: payload);

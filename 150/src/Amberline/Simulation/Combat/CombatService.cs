@@ -277,6 +277,16 @@ public sealed partial class CombatService : IEndOfGameEngine
         DistanceSquared(attacker.Position, target.Position) > Math.Pow(Math.Max(0.0, AttackReach(attacker, target) - ChaseDepth150), 2.0);
 
     /// <summary>
+    /// 3.12: whether a champion that cannot attack (CanAttack off: Powerball, Judgment) is in range of its target and not yet
+    /// <see cref="ChaseDepth150"/> inside. Riot's 3.11 and 3.12 replays: Garen stops 104 to 131 inside while he spins (middle half of 32 stops, none
+    /// under 60), and Rammus rolls on until he hits. Buildings are left out: their approach is not measured.
+    /// </summary>
+    internal bool StillClosingUnableToAttack312(Entity attacker, Entity target) =>
+        AttackDisabled(attacker) && target.UnitType is not (UnitType.Turret or UnitType.Structure) &&
+        !HasCommittedWindup(attacker, target) && CanAttack(attacker, target) &&
+        DistanceSquared(attacker.Position, target.Position) > Math.Pow(Math.Max(0.0, AttackReach(attacker, target) - ChaseDepth150), 2.0);
+
+    /// <summary>
     /// Restores the authoritative combat clock when a match snapshot or a
     /// deterministic replay is attached after the world clock has advanced.
     /// The next ordinary stat interval is still measured from the service's
@@ -335,7 +345,7 @@ public sealed partial class CombatService : IEndOfGameEngine
     private static readonly HashSet<string> AttacksKeptOnWards = new(StringComparer.OrdinalIgnoreCase)
     {
         "KennenMegaProc", "ShenKiAttack", "SonaAriaofPerseveranceAttack", "SonaHymnofValorAttack", "SonaSongofDiscordAttack", "ZiggsPassiveAttack",
-        "BlueCardPreAttack", "RedCardPreAttack", "GoldCardPreAttack",
+        "SonaHymnofValorAttackUpgrade", "SonaSongofDiscordAttackUpgrade", "BlueCardPreAttack", "RedCardPreAttack", "GoldCardPreAttack",
     };
 
     private bool QueueBasicAttack(Entity attacker, Entity target, AttackRolls? rolls, bool committed)
@@ -505,6 +515,7 @@ public sealed partial class CombatService : IEndOfGameEngine
         "JayceHyperChargeRangedAttack", "JaycePassiveMeleeAttack", "JaycePassiveRangedAttack", "NautilusRavageStrikeAttack",
         "NautilusWideswingAttack", "UdyrTigerAttack", "UdyrTurtleAttack", "UdyrBearAttack", "UdyrPhoenixAttack",
         "UdyrTigerAttackUlt", "UdyrTurtleAttackUlt", "UdyrSpiritBearAttack", "UdyrSpiritPhoenixAttack",
+        "UdyrBearAttackUlt", "UdyrPhoenixAttackUlt", "UdyrSpiritBearAttackUlt", "UdyrSpiritPhoenixAttackUlt",
     };
 
     private static bool SwingCarriesAttackBit(Entity? source, bool? attackOverride)

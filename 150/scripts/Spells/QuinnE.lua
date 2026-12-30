@@ -1,7 +1,8 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Vault (E), 3.12.0.258. She flies to the unit at 1700 + 89000 / distance (fits
 -- Riot's 12 speeds within 1 percent, 1825 to 2116), 50 short of it: Effect2 (+ Coefficient x bonus attack damage), a push of 0.3 s (26 to
 -- 148 long on 12 vaults, by a rule that is not known, 75 here), Effect1 percent of slow that fades over Effect3 s; then she leaps back to
--- 575 from where the unit was pushed to (Riot: 565 to 576 on seven of nine vaults) in 0.37 s. Harrier marks the unit at Valor's next update
+-- 575 from where the unit was pushed to (Riot: 565 to 576 on seven of nine vaults) in 0.37 s. When she reaches the unit within 0.1 s, the
+-- leap goes 175 further at the same speed: 750 from it (3.11 to 3.13 replays: all 13 vaults that short, none of the 82 longer ones). Harrier marks the unit at Valor's next update
 -- after the cast. The push needs the stun (QuinnEBump): a unit that refuses it is not moved, as on Riot's server the Dragon and Olaf in Ragnarok
 -- take Hecarim's charge without its stun and without its knockback. The same test stands before every push written outside its own buff.
 TargetExecuteBuildingBlocks = {
@@ -25,6 +26,7 @@ TargetExecuteBuildingBlocks = {
       MoveBackBy = 50, MaxTrackDistance = 1200, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER } },
 }
 OnBuffActivateBuildingBlocks = {
+  { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "InstanceVars" } },
   { Function = BBRequireVar, Params = { RequiredVar = "Prey", RequiredVarTable = "InstanceVars" } },
   { Function = BBRequireVar, Params = { RequiredVar = "Valor", RequiredVarTable = "InstanceVars" } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetGhosted } },
@@ -58,6 +60,13 @@ BuffOnMoveSuccessBuildingBlocks = {
     { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Prey", PointVar = "FromHere", DestVar = "Gap" } },
     { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "Middle", DestVar = "Leap" } },
     { Function = BBMath, Params = { Src1Var = "Leap", Src1Value = 0, Src2Value = 0.37, DestVar = "Speed", MathOp = MO_DIVIDE } },
+    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Start", Src2VarTable = "InstanceVars", Src2Value = 0,
+        DestVar = "Flown", MathOp = MO_SUBTRACT } },
+    { Function = BBIf, Params = { Src1Var = "Flown", Value2 = 0.11, CompareOp = CO_LESS_THAN }, SubBlocks = {
+      { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Prey", Distance = 675, OffsetAngle = 0, OffsetAngleVar = "Back",
+          PositionVar = "Middle" } },
+    } },
     { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = false } },
     { Function = BBPlayAnimation, Params = { AnimationName = "Spell3_flip", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true,
         Lock = true } },

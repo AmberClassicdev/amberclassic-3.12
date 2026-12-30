@@ -1,6 +1,7 @@
 -- NOT RETAIL. PowerBall (1.0.0.132 script) with the hop Rammus makes on impact. Riot's 1.0.0.151/152 servers send it with every hit (206 of 206,
 -- in the packet of the victims' pushes; the 151 and 152 notes change nothing of the spell): 80 units forward at 150, gravity 8, his facing kept.
 -- The type of PowerballStun in the 3.12 replays is Knockback (108 adds measured).
+-- 3.11 replays: his attack range is 0 while he rolls (280 of 280 changes).
 Patches = {
   -- One impact on Rammus whatever the number of units hit (1 to 8): 207 of 207 hits of the same replays. The shipped script made one per unit.
   { Global = "BuffOnUpdateActionsBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "PowerballHit.troy" }, Count = 1,
@@ -16,4 +17,7 @@ Patches = {
         BindFlexToOwnerPAR = false, PersistsThroughReconnect = false } },
   } },
   { Global = "BuffOnUpdateActionsBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "PowerballStun", BuffType = BUFF_Stun }, Count = 1, Set = { BuffType = BUFF_Knockback } },
+  { Global = "BuffOnUpdateStatsBuildingBlocks", Append = {
+    { Function = BBIncStat, Params = { Stat = IncFlatAttackRangeMod, TargetVar = "Owner", Delta = -125 } },
+  } },
 }

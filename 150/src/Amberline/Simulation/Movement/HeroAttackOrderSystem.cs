@@ -242,9 +242,12 @@ public sealed class HeroAttackOrderSystem
     /// <summary>
     /// Patch 150: whether the hero goes on walking although its target is in range (<see cref="CombatService.StillClosing150"/>). A new
     /// attack order on a target in range stops the hero, as before; the same order again does not.
+    /// 3.12: a hero that cannot attack has nothing to stop for. It walks on inside its range, on a new order too
+    /// (<see cref="CombatService.StillClosingUnableToAttack312"/>); one that already stands in range stays until the next order.
     /// </summary>
     private bool Closing(Entity hero, Entity target) =>
-        (!InsideOrder || _repeatsChase) && HasLiveRoute(hero) && combat.StillClosing150(hero, target);
+        ((!InsideOrder || _repeatsChase) && HasLiveRoute(hero) && combat.StillClosing150(hero, target)) ||
+        ((InsideOrder || HasLiveRoute(hero)) && combat.StillClosingUnableToAttack312(hero, target));
 
     /// <summary>
     /// Patch 150: a chase is planned again in the step its target enters another 50-unit cell of the navigation grid. Riot's servers sent a
@@ -263,7 +266,7 @@ public sealed class HeroAttackOrderSystem
         }
     }
 
-    private static (int X, int Z) CellOf(Position2 position) =>
+    internal static (int X, int Z) CellOf(Position2 position) =>
         ((int)Math.Floor(position.X / 50.0), (int)Math.Floor(position.Z / 50.0));
 
     // ---- plumbing the engine half calls ----
@@ -303,6 +306,8 @@ public sealed class HeroAttackOrderSystem
             return;
         }
         var reach = AttackReach(hero, target);
+        // 3.12: a route that ends at the edge of the range is not enough for a hero that goes on inside it.
+        if (combat.StillClosingUnableToAttack312(hero, target)) reach -= CombatService.ChaseDepth150;
         // Retain only the actual live destination: a route that already ends inside reach is kept.
         IReadOnlyList<Position2> livePath = hero.Waypoints.Count == 1
             ? new[] { hero.Position, hero.Waypoints[0] }

@@ -186,7 +186,7 @@ public sealed class HostNetworkPanel(HostNetwork? network, Func<IReadOnlyList<Fi
             Last = NetworkResult.Pending;
             IReadOnlyList<ShownRule>? shown = null;
             try { shown = await network.ReadFirewall(cancel); }
-            catch (InvalidOperationException) { } // netsh did not start: the rules are unreadable
+            catch (InvalidOperationException) { } // the rules are unreadable
             Last = Last with { Firewall = HostFirewall.Evaluate(rules(), shown), OldSignIn = ExtraState(shown) };
             if (homeOnly?.Invoke() == true)
             {

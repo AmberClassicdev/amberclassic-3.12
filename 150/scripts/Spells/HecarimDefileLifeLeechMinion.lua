@@ -4,6 +4,13 @@
 -- replays: 230 W casts; Hecarim_W_debuff only as often as HecarimDefileLifeLeech).
 -- Hecarim (the buff's attacker) heals CharVars.HealShare of the damage this unit takes; from minions at most
 -- CharVars.MinionCap over the cast.
+-- 3.11 to 3.13 replays: Hecarim_W_debuff.troy is on minions and monsters too (4 636 of 5 726; 1 184 of 1 269 in the 3.12 game).
+OnBuffActivateBuildingBlocks = {
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Hecarim_W_debuff.troy", BindObjectVar = "Owner", TargetObjectVar = "Owner", BoneName = "", Flags = 0, FOWTeam = TEAM_UNKNOWN, SpecificTeamOnly = TEAM_UNKNOWN, FOWVisibilityRadius = 0, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false, UseSpecificUnit = false, SpecificUnitOnlyVar = "Owner", EffectIDVar = "Particle", EffectIDVarTable = "InstanceVars" } },
+}
+OnBuffDeactivateBuildingBlocks = {
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Particle", EffectIDVarTable = "InstanceVars" } },
+}
 BuffOnTakeDamageBuildingBlocks = {
   { Function = BBSetBuffCasterUnit, Params = { CasterVar = "Hecarim" } },
   { Function = BBIf, Params = { Src1Var = "Hecarim", CompareOp = CO_IS_NOT_DEAD }, SubBlocks = {

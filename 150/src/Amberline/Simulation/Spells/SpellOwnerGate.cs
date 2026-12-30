@@ -22,17 +22,13 @@ internal static class SpellOwnerGate
 
     /// <summary>
     /// Whether <paramref name="spell"/> (null: no spell record, every flag takes the client default false) may be used by
-    /// <paramref name="hero"/> in its present control state. <paramref name="forcedMoveClearsCanMove"/> adds the forced-move
-    /// CanMove-off state (a non-Fear dash replicates CanMove off, playtest B3 #10) to the root test; champion casts leave it out
-    /// only while the hero's clip is locked, because a cast requested during a locked dash is queued until the landing (owner decision
-    /// B3 #10); during an unlocked dash the cast goes at once (owner, 3 November 2026), so the dash counts.
+    /// <paramref name="hero"/> in its present control state. 3.12: a dash is not a root by itself (HeroStatsService.Snapshot).
     /// </summary>
-    public static bool CanUse(Entity hero, SpellData? spell, bool forcedMoveClearsCanMove = false)
+    public static bool CanUse(Entity hero, SpellData? spell)
     {
         // Stasis (ZhonyasRingShield SetStunned), Guardian Angel's revival and ActionDisabled payloads are inside the rule.
         var state = CharacterState.Of(hero);
         bool suppressed = state.Suppressed, cannotMove = !state.CanMove;
-        if (forcedMoveClearsCanMove && hero.ForcedMove is { Completed: false, Effect: not "Fear" }) cannotMove = true;
         if (ControlBlocks(state, spell)) return false;
         if (cannotMove && spell is not null && spell.RawFlag("SpellData*CantCastWhileRooted")) return false;
         if (suppressed && (spell is null || !spell.RawFlag("SpellData*CannotBeSuppressed"))) return false;

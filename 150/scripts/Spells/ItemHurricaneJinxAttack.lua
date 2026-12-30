@@ -21,7 +21,7 @@ TargetExecuteBuildingBlocks = {
       TargetObjectVar = "Target", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
       FollowsGroundTilt = false, FacesTarget = false } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "Jinx_Hurricane_Tar.troy", BindObjectVar = "Nothing", PosVar = "There",
+  { Function = BBSpellEffectCreate, Params = { EffectName = "Jinx_Hurricane_Tar.troy", BindObjectVar = "Nothing", PosVar = "There", PosHeight312 = 100,
       TargetObjectVar = "Nothing", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
       FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
       FollowsGroundTilt = false, FacesTarget = false } },

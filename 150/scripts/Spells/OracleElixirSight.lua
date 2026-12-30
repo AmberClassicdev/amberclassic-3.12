@@ -24,8 +24,14 @@ OnBuffActivateBuildingBlocks = {
       TargetObjectVar = "Owner", TargetBoneName = "Head", Flags = 0, EffectIDVar = "Aura", EffectIDVarTable = "InstanceVars",
       SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN,
       FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  -- His own player also sees temp_oracleelixirring under him: only the recording player's own potions show it (3.12: 5 of 5).
+  { Function = BBSpellEffectCreate, Params = { EffectName = "TEMP_OracleElixirRing.troy", BindObjectVar = "Owner",
+      TargetObjectVar = "Owner", Flags = 0, EffectIDVar = "Ring", EffectIDVarTable = "InstanceVars",
+      SpecificUnitOnlyVar = "Owner", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = true, FOWTeam = TEAM_UNKNOWN,
+      FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
 }
 OnBuffDeactivateBuildingBlocks = {
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Aura", EffectIDVarTable = "InstanceVars" } },
+  { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Ring", EffectIDVarTable = "InstanceVars" } },
   { Function = BBRemovePerceptionBubble, Params = { BubbleIDVar = "Bubble", BubbleIDVarTable = "InstanceVars" } },
 }

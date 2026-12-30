@@ -16,6 +16,8 @@ public interface ISpellCombatService
     bool IsTargetable(Entity target, Entity? observer);
     /// <summary>Returns the live incoming-heal multiplier for a unit.</summary>
     double HealingMultiplier(Entity target);
+    /// <summary>The same for one heal of <paramref name="amount"/> from <paramref name="healer"/> (<c>BuffOnHeal</c> reads both).</summary>
+    double HealingMultiplier(Entity target, Entity? healer, double amount) => HealingMultiplier(target);
     bool ApplyDamage(Entity source, Entity target, double amount, DamageType type,
         DamageSourceKind? sourceKind, double vampScale = 1.0) =>
         ApplyDamage(source, target, amount, type, sourceKind, vampScale,
@@ -410,6 +412,10 @@ public interface ISpellEffectSink
     /// <summary>How far above the ground the next <see cref="CreateEffect"/> stands (0: on the ground). A script's effect at a raised point (a
     /// missile's end, a placemarker spawned there) stands at the point's height: BbNativeHandlers.SpellEffectCreate sets it around the create.</summary>
     double EffectHeightAboveGround { get => 0.0; set { } }
+    /// <summary>A point of the next <see cref="CreateEffect"/>s that has a height of its own, whatever the ground there (the Shadow Altars).</summary>
+    (Position2 At, double Height)? EffectPointHeight { get => null; set { } }
+    /// <summary>3.12: the height of the effect's target and owner points when it differs from the effect's own (a target object's), else null.</summary>
+    double? EffectTargetHeightAboveGround { get => null; set { } }
 
     /// <summary>1.0.0.150: the next create's target point is the world origin, height 0 (<see cref="Bb.Fx150TargetPoint"/>).</summary>
     bool EffectTargetAtOrigin { get => false; set { } }
@@ -539,6 +545,11 @@ public interface IChampionSpellHooks
 {
     void OnSpellCast(Entity hero, int slot, double now);
     /// <summary>
+    /// <c>ItemOnSpellCast</c> of the items the caster wears, after the spell's own script has run: at the press of an instacast, at the cast frame of
+    /// a windup spell (<see cref="SpellSystem.FinishChampionCast"/>).
+    /// </summary>
+    void OnSpellCastDone(Entity hero, int slot, string spellName) { }
+    /// <summary>
     /// The cast hooks of a cast the engine names rather than a champion slot (a summoner slot or <c>Recall</c>):
     /// <c>CharOnSpellCast</c> and <c>BuffOnSpellCast</c> of every module bound to the match, not just the one whose
     /// slot holds the cast. Shaco's <c>Deceive</c> and Vayne's <c>VayneTumbleFade</c> end on it (their own shipped
@@ -617,7 +628,7 @@ public readonly record struct ChampionCastContext(
     int Rank,
     double ManaCost,
     double Cooldown,
-    bool AtCastFrame = false);
+    bool AtCastFrame = false, bool ItemHooks = false);
 
 /// <summary>
 /// Complete source snapshot needed by the deployed Orianna ball wire path.

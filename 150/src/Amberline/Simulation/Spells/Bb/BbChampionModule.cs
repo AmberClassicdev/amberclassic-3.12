@@ -576,7 +576,8 @@ public sealed class BbChampionModule : IChampionSpellModule
         // CharOnSpellCast and BuffOnSpellCast read the unit a unit-target cast is aimed at as Target (Lee Sin's character script roots the
         // target of Dragon's Rage for its windup); the cast hook runs inside BeginChampionCast, which carries no target.
         host.Router.CastTarget = type == BbTargetType.TTYPE_Target ? system.World.Get(request.TargetNetId) : null;
-        host.Router.CastPoint = request.Position;
+        host.Router.CastPoint = Ground(system, new Position2(request.Position.X, request.Position.Z));
+        host.Router.CastWindsUp = !spell.IsInstant;
         ChampionCastContext cast;
         // 1.0.0.150: what the cast's hooks queue goes out after the cast's answer, as Riot's traffic has it (ReplicationDelivery.HoldCastHooks).
         var hooksMark = system.Effects.CastHooksMark();
@@ -586,7 +587,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             cast = system.BeginChampionCast(hero, slot, name, rank, now, interruptOrder: takesOrder,
                 free: Router is { } toggles && toggles.IsSpellToggledOn(hero, slot), atCastFrame: !spell.IsInstant);
         }
-        finally { host.Router.CastTarget = null; host.Router.CastPoint = null; }
+        finally { host.Router.CastTarget = null; host.Router.CastPoint = null; host.Router.CastWindsUp = false; }
         system.Effects.HoldCastHooks(hero, hooksMark);
         // AdjustCooldown: the spell script may set the whole cooldown of this cast (the toggles' 0 or 0.5 s on the press that turns them on).
         if (Router is { } adjuster && adjuster.RunAdjustCooldown(script, hero, slot, rank) is { } adjusted)
@@ -661,6 +662,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             default:
                 throw new InvalidOperationException($"{name}: {type} spells are not run by the engine yet");
         }
+        if (!cast.AtCastFrame) system.FinishChampionCast(hero, slot, cast);
         // An instacast spell's buff publishes its own resource snapshot (CastSelf sends one when no buff did). A windup spell has spent nothing
         // yet: its cast frame pays and every client deducts the cost at its own cast frame (SpellSystem.ChargeChampionCast).
         return true;
@@ -880,9 +882,12 @@ public sealed class BbChampionModule : IChampionSpellModule
     {
         var clicked = new Position2(request.Position.X, request.Position.Z);
         var point = SummonFloor(system, script, clicked);
-        var at = new Position3(point.X, request.Position.Y, point.Z);
-        var castInfo = system.BuildChampionCastInfo(hero, cast, slot, new Position3(clicked.X, request.Position.Y, clicked.Z),
-            system.AreaCastTargets(hero, clicked, spell.CastRadius), 0, new Position3(clicked.X, request.Position.Y, clicked.Z));
+        // The 3.12 client sends a cast point without a height (Patch150Wire.CastRequest leaves it at 0), so the point takes the ground's, as in
+        // CastLocation. Left at 0, the effects a script puts at the point stood above the river bed. Riot's replays (Event Horizon, 64 casts): the
+        // announced point and the effect are both on the ground, -65 in the river.
+        var at = Ground(system, point);
+        var aimed = Ground(system, clicked);
+        var castInfo = system.BuildChampionCastInfo(hero, cast, slot, aimed, system.AreaCastTargets(hero, clicked, spell.CastRadius), 0, aimed);
         castInfo = Channelled(script, castInfo) with { Targets = ListedInArea(system, hero, clicked, spell.CastRadius, flags) };
         if (system.Effects.IsReferenceReady(hero)) system.Effects.SendCast(hero, castInfo);
         IReadOnlyList<Entity> Victims(SpellSystem sys) => BbSpellTargeting.Area(sys, hero, point, spell.CastRadius, flags);
@@ -915,6 +920,14 @@ public sealed class BbChampionModule : IChampionSpellModule
         return spawn?.Text("Skin") is { } skin
             ? system.Movement.Navigation.ClosestSummonPlacement(clicked, system.Data.Champion(skin).PathfindingRadius)
             : clicked;
+    }
+
+    /// <summary>The target point of a line missile's packets: its full range ahead for TargettingType 7, else the point given.</summary>
+    private static Position3 FullRangeAim(SpellSystem system, SpellData data, int rank, Position2 from, Position2 toward, Position3 aim)
+    {
+        if (ChampionSpellSupport.RawNumber(data, "SpellData*TargettingType") != 7.0) return aim;
+        double x = toward.X - from.X, z = toward.Z - from.Z, length = Math.Sqrt(x * x + z * z), range = data.LineRangeAt(rank);
+        return length <= 1e-6 ? aim : Ground(system, from + new Position2(x / length * range, z / length * range));
     }
 
     /// <summary>
@@ -950,6 +963,7 @@ public sealed class BbChampionModule : IChampionSpellModule
         var missileId = line ? system.World.Allocate(UnitType.Missile) : 0u;
         var castInfo = system.BuildChampionCastInfo(hero, cast, slot, at, Array.Empty<SpellCastTarget>(), missileId, end);
         castInfo = Channelled(script, castInfo);
+        if (line && type != DragDirection) castInfo = castInfo with { TargetPosition = FullRangeAim(system, spell, rank, hero.Position, point, castInfo.TargetPosition) };
         if (system.Effects.IsReferenceReady(hero))
         {
             // 1.0.0.150 (20 December 2026): no face packet before the cast answer. Riot's server sent none for a slot spell aimed at the
@@ -1169,6 +1183,10 @@ public sealed class BbChampionModule : IChampionSpellModule
                 projection = new MissileCasterProjection(hero.NetId, (child.Frame.Caster ?? hero).NetId, hero.Team,
                     Ground(system, hero.Position), new Position2(toward.X, toward.Z));
             }
+            // 3.12: a line of TargettingType 7 names the point its full range reaches as its target, and the point of the cast as its end (20 of the 22 such
+            // names in the 3.11 and 3.12 replays, 97 % of the casts and more: Dark Binding, Charm, Yordle Net, Bullet Time); the other lines name the
+            // cast's point twice.
+            else if (tracked is null) at = FullRangeAim(system, data, rank, launchFrom, child.End, at);
             var info = Announce(missileId, at, end, tracked is null ? Array.Empty<SpellCastTarget>() : [new SpellCastTarget(tracked.NetId, at, 0)]);
             // Reconstruction (batch 393): the caster's own client gets this child's missile as the 0x41 alone (missileOnlyForCaster, above).
             if (projection is null) SendChildCast(info);
@@ -1188,7 +1206,9 @@ public sealed class BbChampionModule : IChampionSpellModule
                 ? child.Position : lineEnd;
             var line = new BbLineMissile(Forget, host, script, name, hero, parentSlot, rank, info, delay,
                 tracked?.Position ?? flightEnd, data, flags, tracked, projection, completesCast: container, launchFrom: child.CastPosition,
-                launchHeight: child.CastHeight, createdByMissilePacket: instantMissile);
+                // A child without an answer (Collateral Damage's shell) has nothing else to build its missile: the views were told of it, so the flight's
+                // refreshes stayed silent and no client had the shell. Riot sent its 0x3A alone, 121 for 124 casts (3.11 to 3.13 replays).
+                launchHeight: child.CastHeight, createdByMissilePacket: instantMissile || noAnswer);
             _lines.Add(line);
             system.EnqueueSharedProjectile(line);
             return;
@@ -1255,7 +1275,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             SendChildCast(info);
             var flight = new BbSpellProjectile(Forget, host, script, hero, parentSlot, rank, context, info, target.NetId, missileId,
                 targetFlags: flags, atWindupEnd: () => host.Router.RunSelfExecute(script, hero, parentSlot, rank, 0.0, at, at, target),
-                castTime: wait, child: true, launchFrom: child.CastPosition, createdByMissilePacket: instantMissile);
+                castTime: wait, child: true, launchFrom: child.CastPosition, launchHeight: child.CastHeight, createdByMissilePacket: instantMissile);
             _flights.Add(flight);
             system.EnqueueSharedProjectile(flight);
             return;
@@ -1416,7 +1436,9 @@ public sealed class BbChampionModule : IChampionSpellModule
     {
         var origin = hero.Position;
         var direction = new Position2(request.EndPosition.X - origin.X, request.EndPosition.Z - origin.Z);
-        var aim = request.EndPosition;
+        // At the caster's height, wherever the ground is at the point (3.11 to 3.13 replays, every map: 719 of the 735 cone casts that tell the two apart, none
+        // on the ground: Volley, Rake, Incinerate, Feral Scream, Apprehend, Buckshot); the 3.12 client sends the point without a height (CastArea).
+        var aim = new Position3(request.EndPosition.X, Ground(system, origin).Y, request.EndPosition.Z);
         var victims = Cone.Units(system, cast.Data, origin, direction, hero);
         // Reconstruction (batch 362, owner findings 2 and 111): the cone's SelfExecute aims by the caster's facing (Volley's and Rake's
         // BBGetPointByUnitFacingOffset read Owner), and the client turns him to the cone's direction (the face packet below), but the server
@@ -1428,7 +1450,8 @@ public sealed class BbChampionModule : IChampionSpellModule
         var castInfo = system.BuildChampionCastInfo(hero, cast, slot, aim,
             // The source cone packet carries target X/Z with a zero Y; only the caster launch point is sampled from nav height.
             victims.Select(unit => new SpellCastTarget(unit.NetId, new Position3(unit.Position.X, 0.0, unit.Position.Z), 0)).ToArray(),
-            0, aim);
+            // Riot names the caster's own place as the end point (3.11 to 3.13 replays: all 5 172 casts of seventeen cones, Cluster Shot 1 076 of 1 076).
+            0, Ground(system, origin));
         castInfo = Channelled(script, castInfo);
         if (system.Effects.IsReferenceReady(hero))
         {

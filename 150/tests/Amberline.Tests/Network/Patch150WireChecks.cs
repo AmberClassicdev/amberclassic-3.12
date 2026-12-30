@@ -1005,6 +1005,114 @@ public static class Patch150WireChecks
         TestAssert.True(ReferenceEquals(other, now[1]));
     }
 
+    [Check("protocol.312-targetability-survives-a-late-block")]
+    public static void TargetabilityIsSentAgainAfterAChange()
+    {
+        // The client's rule for one set of a unit: a block is taken only when its sync id is above the last one taken.
+        var store = new Amberline.Network.Replication.ClientReplicationStore(_ => false);
+        var units = new Patch150Units();
+        units.Remember(Hero, Patch150Wire.UnitKind.Hero);
+        uint clientSync = 0;
+        uint? clientTargetable = null;
+        void Client(byte[] block)
+        {
+            TestAssert.Equal((byte)0xC1, block[0]);
+            var sync = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(5));
+            TestAssert.Equal((byte)0x08, block[10], "set 3 alone");
+            if (sync <= clientSync) return;
+            clientSync = sync;
+            var mask = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(15));
+            if ((mask & (1u << 15)) == 0) return;
+            var before = System.Numerics.BitOperations.PopCount(mask & ((1u << 15) - 1));
+            clientTargetable = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(19 + 4 * before));
+        }
+        byte[] Wire(PlaintextPacket packet) => Patch150Wire.ToClient(packet.Channel, packet.Plaintext.Span, units)!;
+        List<PlaintextPacket> Status(bool targetable)
+        {
+            var sent = store.Process(CombatPackets.UnitTargetableStatus(Hero, targetable, CombatPackets.SFlagTargetableToAll), 0);
+            return sent is null ? [] : [.. store.Batch(sent)];
+        }
+
+        TestAssert.Equal(1, Status(true).Count);
+        TestAssert.Equal(0, store.TakeBatch(0.0).Count);
+        TestAssert.Equal(0, store.TakeBatch(5.0).Count, "a new unit is targetable on the client already: no repeat");
+        Client(Wire(Status(false).Single()));
+        TestAssert.Equal((uint?)0u, clientTargetable);
+        // Targetable again: the block is lost on the way, a stat block of the same set gets there first, the block comes late.
+        var late = Wire(Status(true).Single());
+        store.Batch(store.Process(CombatPackets.HeroGoldExp(Hero, 0f, 20f, syncId: 1), 0)!);
+        foreach (var packet in store.TakeBatch(10.0)) Client(Wire(packet));
+        Client(late);
+        TestAssert.Equal((uint?)0u, clientTargetable, "the client drops the late block");
+        TestAssert.Equal(0, Status(true).Count, "the state is not sent anew by its senders");
+        TestAssert.Equal(0, store.TakeBatch(10.13).Count, "not due yet");
+        foreach (var packet in store.TakeBatch(10.26)) Client(Wire(packet));
+        TestAssert.Equal((uint?)1u, clientTargetable, "the repeat reaches the client");
+        TestAssert.Equal(1, store.TakeBatch(11.0).Count);
+        TestAssert.Equal(1, store.TakeBatch(13.0).Count);
+        TestAssert.Equal(0, store.TakeBatch(20.0).Count, "three repeats, no more");
+        // The unit dies as something else than a champion: nothing more is sent for it.
+        TestAssert.Equal(1, Status(false).Count);
+        store.TakeBatch(21.0);
+        store.Process(CombatPackets.NpcDie(Hero, 0, opcode: 0xA7), 0);
+        TestAssert.Equal(0, store.TakeBatch(22.0).Count);
+    }
+
+    [Check("protocol.312-a-new-units-values-are-sent-again")]
+    public static void ValuesOfANewUnitAreSentAgain()
+    {
+        var store = new Amberline.Network.Replication.ClientReplicationStore(_ => false);
+        var units = new Patch150Units();
+        units.Remember(Minion, Patch150Wire.UnitKind.Minion);
+        // The client's rules: the values of a unit it does not have are dropped; a set is taken only when its sync id is above the last one.
+        var created = false;
+        var clientSync = new uint[6];
+        float? clientSpeed = null;
+        void Client(PlaintextPacket packet)
+        {
+            var block = Patch150Wire.ToClient(packet.Channel, packet.Plaintext.Span, units)!;
+            TestAssert.Equal((byte)0xC1, block[0]);
+            TestAssert.Equal((byte)1, block[9]);
+            if (!created) return;
+            TestAssert.True((block[10] & 0x08) != 0, "the speed's set");
+            var sync = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(5));
+            if (sync <= clientSync[3]) return;
+            clientSync[3] = sync;
+            // Set 3 of a minion comes last and the speed is its last value here.
+            clientSpeed = BinaryPrimitives.ReadSingleLittleEndian(block.AsSpan(block.Length - 4));
+        }
+        PlaintextPacket Speed(float speed, uint sync) => CombatPackets.MinionStats(Minion, new MinionStatsSnapshot(455, 12, speed), sync);
+        void Send(PlaintextPacket packet)
+        {
+            if (store.Process(packet) is { } kept) store.Batch(kept);
+        }
+
+        store.Batch(store.Process(SpawnPackets.SpawnMinion(new SpawnMinionSnapshot(Minion, 0x40, new(6000, 6000), 100, "Blue_Minion_Basic",
+            "Blue_Minion_Basic"), 0.0))!);
+        Send(Speed(325, 1));
+        foreach (var packet in store.TakeBatch(10.0)) Client(packet);
+        TestAssert.Equal((float?)null, clientSpeed, "the client did not have the unit yet");
+        created = true;
+        Send(Speed(325, 2));
+        store.TakeBatch(10.13); // the second copy a block carries, lost too
+        foreach (var packet in store.TakeBatch(10.26)) Client(packet);
+        TestAssert.Equal((float?)325f, clientSpeed, "the repeat reaches the client");
+        TestAssert.Equal(1, store.TakeBatch(11.0).Count);
+        TestAssert.Equal(1, store.TakeBatch(13.0).Count);
+        TestAssert.Equal(0, store.TakeBatch(20.0).Count, "three repeats, no more");
+        // A slow ends and the packet that says so is lost.
+        Send(Speed(200, 3));
+        foreach (var packet in store.TakeBatch(21.0)) Client(packet);
+        Send(Speed(325, 4));
+        TestAssert.Equal(1, store.TakeBatch(21.2).Count);
+        TestAssert.Equal((float?)200f, clientSpeed);
+        foreach (var packet in store.TakeBatch(21.5)) Client(packet);
+        TestAssert.Equal((float?)325f, clientSpeed, "the speed is sent again");
+        // Dead: nothing more is sent for it.
+        store.Process(CombatPackets.NpcDie(Minion, 0, opcode: 0xA7), 0);
+        TestAssert.Equal(0, store.TakeBatch(30.0).Count);
+    }
+
     [Check("protocol.150-buff-tooltips-on-change")]
     public static void BuffTooltipValuesGoOutWhenTheyChange()
     {

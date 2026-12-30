@@ -72,7 +72,8 @@ public static class Authored150FioraChecks
             match.Advance(1.0 / 30.0);
             if (Dist(before, match.Hero.Position) > 1.0) landed = elapsed;
         }
-        var speed = (from - Dist(match.Hero.Position, match.Foe.Position)) / landed;
+        // Her way starts one champion tick ahead (MovementSystem.LeadForcedMove).
+        var speed = (from - Dist(match.Hero.Position, match.Foe.Position)) / (landed + Amberline.Simulation.Movement.MovementSystem.HeroTickSeconds);
         TestAssert.True(speed is > 1400 and < 2160, $"the dash is as fast as Riot's ({speed:0})");
         TestAssert.Near(60, Dist(match.Hero.Position, match.Foe.Position), 6.0, "Fiora stops as far from the foe's centre as Riot's");
         var hits = HitsOn(match, "Foe").Where(hit => hit.Kind == "Spell").ToList();
@@ -82,8 +83,9 @@ public static class Authored150FioraChecks
         TestAssert.True(Buff(match.Hero, "FioraQCD") is not null, "the second lunge waits");
         TestAssert.True(match.Hero.SpellCooldowns[0] < 0.5, $"the slot is ready again ({match.Hero.SpellCooldowns[0]:0.00})");
         match.Foe.Position = new Position2(match.Hero.Position.X + 400, 7000);
-        var mana = match.Hero.Mana;
-        TestAssert.True(match.Cast(0, match.Foe), "the second lunge casts");
+        const double mana = 5.0;
+        match.Hero.Mana = mana;
+        TestAssert.True(match.Cast(0, match.Foe), "the second lunge casts, without the mana for it");
         match.Advance(0.8);
         TestAssert.Equal(2, HitsOn(match, "Foe").Count(hit => hit.Kind == "Spell"), "the second lunge hits");
         TestAssert.Near(mana, match.Hero.Mana, 3.0, "the second lunge costs nothing (regeneration aside)");
@@ -223,6 +225,7 @@ public static class Authored150FioraChecks
     {
         using var match = Arena(rank: 3);
         match.Foe.Position = new Position2(7300, 7000);
+        match.Advance(0.6);
         TestAssert.True(match.Cast(3, match.Foe), "Blade Waltz casts");
         match.Advance(0.6);
         TestAssert.True(Buff(match.Hero, "FioraDanceStatus") is not null, "Fiora is dancing");
