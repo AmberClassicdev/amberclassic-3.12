@@ -537,6 +537,8 @@ public static class Program
             // An install made from a host whose list left theme.properties out has no login theme.
             AirOverlay.RestoreLoginTheme(airRoot);
             Console.WriteLine(AirLobbyBots.Apply(airRoot));
+            // Linux only (the player script sets the variable): AIR draws through DXVK instead of WineD3D.
+            Console.WriteLine("air dxvk: " + LinuxDxvk.Apply(airRoot, Environment.GetEnvironmentVariable(LinuxDxvk.Variable)));
 
             var preferenceRepair = LeaverDataRepair.RepairGlobalPreferences(airRoot);
             var backupNote = preferenceRepair.BackupPath is null ? string.Empty : $"; backup={preferenceRepair.BackupPath}";

@@ -638,7 +638,7 @@ public sealed class BbChampionModule : IChampionSpellModule
                 CastCone(system, host, hero, script, slot, rank, request, cast);
                 break;
             case BbTargetType.TTYPE_Location or BbTargetType.TTYPE_Direction or DragDirection or OffsetAOE or OffsetLocation:
-                CastLocation(system, host, hero, script, slot, rank, request, cast, spell, current.Flags, type);
+                CastLocation(system, host, hero, script, slot, rank, request, cast, spell, current.Flags, type, takesOrder);
                 break;
             case BbTargetType.TTYPE_Self:
                 CastSelf(system, host, hero, script, slot, rank, cast, spell);
@@ -654,7 +654,7 @@ public sealed class BbChampionModule : IChampionSpellModule
             // client flies the missile (DoCast_ClientAndServer creates one for CastType 1 to 3), and the damage and the area of SpellOnMissileEnd
             // land where it ends, so it takes the line path of a ground location spell (CastLocation) and has no windup victims.
             case BbTargetType.TTYPE_Area when CastType(spell) == 3 && spell.MissileSpeed > 0.0 && !spell.IsInstant:
-                CastLocation(system, host, hero, script, slot, rank, request, cast, spell, current.Flags, BbTargetType.TTYPE_Location);
+                CastLocation(system, host, hero, script, slot, rank, request, cast, spell, current.Flags, BbTargetType.TTYPE_Location, takesOrder);
                 break;
             case BbTargetType.TTYPE_Area:
                 CastArea(system, host, hero, script, slot, rank, request, cast, spell, current.Flags);
@@ -944,7 +944,7 @@ public sealed class BbChampionModule : IChampionSpellModule
     /// </list>
     /// </summary>
     private void CastLocation(SpellSystem system, BbSpellHost host, Entity hero, BbScript script, int slot, int rank,
-        SpellCastRequest request, ChampionCastContext cast, SpellData spell, HashSet<string> flags, BbTargetType type)
+        SpellCastRequest request, ChampionCastContext cast, SpellData spell, HashSet<string> flags, BbTargetType type, bool takesOrder)
     {
         var point = new Position2(request.Position.X, request.Position.Z);
         var at = Ground(system, point);
@@ -957,7 +957,12 @@ public sealed class BbChampionModule : IChampionSpellModule
         //) is false for Self, SelfAOE and OffsetAOE and gates each turn of a cast (InitSpell toward the cast info's TargetPos,
         // PlayAnimation, ExecuteCastFrame). So she keeps her facing and no face packet goes out; the cast info keeps the request's point, which
         // no client turn reads for this kind (Reconstruction: the retail server's cast code is not shipped). Every aimed kind turns to its point.
-        var aimed = type != OffsetAOE;
+        // 3.12 replays (Riven's Broken Wings, 19 games, 3.11 to 3.13): a cast that is only an instacast (no windup child, so no SpellCaster
+        // and no client turn) leaves the caster's facing alone on the server too. Broken Wings dashes along BBGetPointByUnitFacingOffset(Owner)
+        // when no enemy is near the point: walking one way with the cursor 45 degrees or more off, the dash followed the walk 42 times and the
+        // cursor 6; between two strikes with no move, it followed the previous strike 8 times and the cursor 2. Every other such spell of the
+        // 116 champions that reads its caster's facing calls BBFaceDirection first in the same branch (Shen's E, Vayne's Q, Gragas' E...).
+        var aimed = type != OffsetAOE && takesOrder;
         if (aimed) Geometry.FaceTowards(hero, point);
         var line = IsLineSkillshot(spell, type);
         var missileId = line ? system.World.Allocate(UnitType.Missile) : 0u;

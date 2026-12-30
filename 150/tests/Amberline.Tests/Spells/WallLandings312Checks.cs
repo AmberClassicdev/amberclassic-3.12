@@ -149,6 +149,9 @@ public static class WallLandings312Checks
             for (var strike = 1; strike <= 3; strike++)
             {
                 match.Hero.Position = start;
+                // Broken Wings dashes the way she faces: she faces the wall, as she would walking to it.
+                var length = Math.Sqrt((endX - start.X) * (endX - start.X) + (endZ - start.Z) * (endZ - start.Z));
+                match.Hero.Facing = new Position2((endX - start.X) / length, (endZ - start.Z) / length);
                 TestAssert.True(match.Cast(0, at: new Position2(endX, endZ)), $"strike {strike} is cast");
                 match.Advance(0.6);
                 if (strike == 3) Near(endX, endZ, match.Hero.Position, $"third strike from ({x}, {z})", 14.0);

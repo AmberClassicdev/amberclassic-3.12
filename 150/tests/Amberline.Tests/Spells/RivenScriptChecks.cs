@@ -229,6 +229,8 @@ public static partial class ChampionLiveRegressionChecks
             foe.Health = foe.MaxHealth;
             var before = foe.Health;
             var at = riven.Position;
+            // Broken Wings dashes the way she faces (no lock-on: the foe is 400 from the point).
+            riven.Facing = direction;
             match.CastGround(0, new Position2(at.X + 600.0, at.Z), slot: 0);
             match.Runtime.Tick(0.6);
             var moved = Math.Sqrt(Math.Pow(riven.Position.X - at.X, 2) + Math.Pow(riven.Position.Z - at.Z, 2));
@@ -381,6 +383,39 @@ public static partial class ChampionLiveRegressionChecks
         RivenRun(match, 1.0);
         TestAssert.Equal("exile_Q_01_detonate", string.Join(", ", RivenDetonates(match.Captures[0])), "the strike draws its landing once");
         TestAssert.False(riven.AnimationLocked, "and its clip is released after it");
+    }
+
+    // 3.12 replays (19 games, 3.11 to 3.13): with no enemy near the cursor, Broken Wings dashes along Riven's facing
+    // (BBGetPointByUnitFacingOffset(Owner)), not toward the cursor. Walking with the cursor 45 degrees or more off the walk, the dash followed
+    // the walk 42 times and the cursor 6; between two strikes with no move it followed the previous strike 8 times and the cursor 2. The
+    // spell is an instacast with no windup child, so neither the client nor the server turns her to the point.
+    [Check("scripting.312-riven-broken-wings-dashes-along-her-facing-not-toward-the-cursor")]
+    public static void RivenBrokenWingsDashesAlongHerFacing()
+    {
+        using var match = new Match("Riven", Team.Order, enemyChampion: "Annie");
+        var riven = match.Hero(0);
+        var foe = match.Hero(1);
+        RivenLearn(match, riven);
+        foe.Position = new Position2(riven.Position.X + 3000.0, riven.Position.Z + 3000.0);
+        var at = riven.Position;
+        match.Move(0, new Position2(at.X, at.Z + 2000.0));
+        RivenRun(match, 0.3);
+        TestAssert.True(riven.ForcedMove is null && riven.Facing.Z > 0.9, "she walks toward +Z");
+        // Each strike aims 600 units to her right, square to the way she faces.
+        void Strike(string what)
+        {
+            var facing = riven.Facing;
+            var from = riven.Position;
+            match.CastGround(0, new Position2(from.X + facing.Z * 600.0, from.Z - facing.X * 600.0), slot: 0);
+            RivenRun(match, 0.6);
+            var dx = riven.Position.X - from.X;
+            var dz = riven.Position.Z - from.Z;
+            var along = dx * facing.X + dz * facing.Z;
+            var across = dx * facing.Z - dz * facing.X;
+            TestAssert.True(along > 200.0 && Math.Abs(across) < 30.0, $"{what}, the strike goes the way she faces, not to the cursor (along {along:0}, across {across:0})");
+        }
+        Strike("walking");
+        Strike("standing after a strike");
     }
 
     // Owner finding 16, correction lead (24 October 2026, batch 176): a waypoint group the server sends the caster while her dash is in flight cuts

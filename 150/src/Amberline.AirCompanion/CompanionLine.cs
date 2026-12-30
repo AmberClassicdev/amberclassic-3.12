@@ -170,6 +170,8 @@ internal static class CompanionLine
         try { dxvk = "dxvk: " + GameDxvk.Remove(gameRelease); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { dxvk = "dxvk: not removed this start (" + exception.Message + ")"; }
+        // Owner, 30 December 2026: on Linux (the player script sets the variable) the game draws through DXVK 3.2.1. Never stops a start.
+        dxvk += "; linux dxvk: " + LinuxDxvk.Apply(gameRelease, Environment.GetEnvironmentVariable(LinuxDxvk.Variable));
         return hud + "; " + audio + "; " + dxvk + "; runtimes: " + GameRuntimes.Ensure(gameRelease).Log;
     }
 

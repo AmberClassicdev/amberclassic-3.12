@@ -105,6 +105,20 @@ public sealed class BuiltinServerMatchFactory : IServerMatchFactory
             scriptClock: _rngSeed is null ? () => DateTimeOffset.UtcNow.ToUnixTimeSeconds() : null);
         // NOT RETAIL: each player's own key, the one GameManager.Join gives them.
         if (MatchSecret() is { } matchSecret) runtime.Session.UsePlayerKeys(matchSecret);
+        // NOT RETAIL (Amber Classic): "!bug" chat lines go to the platform that started this server (GameManager writes the file). A server
+        // started by hand collects none, and the player is told so.
+        if (options.ManagedStatus)
+            runtime.Session.BugReported = report =>
+            {
+                Console.WriteLine(ManagedBugReport.Prefix + System.Text.Json.JsonSerializer.Serialize(new ManagedBugReport(report.Text,
+                    report.Account, report.Champion, report.Map, report.Mode, report.GameSeconds)));
+                Console.Out.Flush();
+                logger.Information("SESSION", "bug.report", new Dictionary<string, object?>
+                {
+                    ["account"] = report.Account, ["champion"] = report.Champion, ["game_seconds"] = report.GameSeconds,
+                    ["length"] = report.Text.Length,
+                });
+            };
         // Batch 617: the movement helper starts now, while the players load, not on the first movement frame of the game. The owner,
         // 28 December 2026: without it the match does not start; the exception ends this process before it says it is ready, and the platform
         // releases the lobby and shows the reason (GameManager, PlatformGames.Failures).

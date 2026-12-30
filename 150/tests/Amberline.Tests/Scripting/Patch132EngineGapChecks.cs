@@ -233,6 +233,8 @@ public static class Patch132EngineGapChecks
         using var empty = new Match("Riven");
         empty.Learn(1);
         empty.Refill();
+        // She faces the point: Broken Wings dashes the way she faces, and a dash toward the foe would let her pick him up on her own.
+        empty.Hero.Facing = new Position2(-1.0, 0.0);
         TestAssert.True(empty.Cast(0, at: new Position2(6700, 7000)), "Broken Wings is cast at an empty point");
         empty.Advance(0.5);
         TestAssert.True(empty.Hero.AttackTarget is null, "no enemy within 175 of the point: no attack order");

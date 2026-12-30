@@ -51,6 +51,18 @@ def textes_inibin(octets, change):
     return (struct.pack('<BHH', 2, len(table), drapeaux) + octets[5:o + 2 + 4 * n] + struct.pack(f'<{n}H', *positions) + bytes(table))
 
 
+def mots_cles(octets):
+    """Un effet (.troybin) dont des groupes ne se dessinent que pour l'apparence nommée « Karma » (KeywordsRequired, comparé au
+    ChampionSkinName de l'apparence) : ils le font pour « OldKarma », le nom de son apparence de base. Ce sont les éventails qui comptent
+    les charges de Mantra (karma_mantraCharge_indicator_01 et _02). Les autres apparences gardent leurs noms et leurs groupes.
+    Un effet sans ce mot-clé est rendu tel quel, octet pour octet."""
+    textes = []
+    textes_inibin(octets, lambda k, t: textes.append((k, t)) or t)
+    cles = {cle(f'{groupe}*{mot}') for _, groupe in textes for mot in ('KeywordsRequired', 'KeywordsIncluded', 'KeywordsExcluded')}
+    if not any(k in cles and t == ANCIEN for k, t in textes): return octets
+    return textes_inibin(octets, lambda k, t: NOUVEAU if k in cles and t == ANCIEN else t)
+
+
 def animations(octets, manifeste, dossier, squelette):
     """Le fichier .blnd avec la table des animations que le 3.12 y attend. Avant, ces noms étaient à part, dans le .manifest.
 
@@ -139,6 +151,8 @@ def main():
                     octets = textes_inibin(octets, lambda k, t: str(IDENTIFIANT * 1000) if t == '43000' else NOUVEAU if t == ANCIEN else t)
             elif relatif.startswith('Recommended'):
                 octets = octets.replace(b'"champion":"Karma"', b'"champion":"OldKarma"')
+            elif ext == '.troybin':
+                octets = mots_cles(octets)
             elif ext == '.blnd':
                 octets = animations(octets, lire(os.path.join(dossier, racine + '.manifest')), 'characters/oldkarma/skins/base', racine + '.skl')
             ecrire(os.path.join(os.path.dirname(relatif), nom), octets)

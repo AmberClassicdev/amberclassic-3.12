@@ -28,6 +28,13 @@ PROTON=GE-Proton11-12
 PROTON_SHA256=0595159e417c3dbbfb7cc3ae0d3ed15a617cc607aa23ef756ea79029d7af5d70
 PROTON_URL="https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$PROTON/$PROTON-x86_64.tar.gz"
 PROTON_SIZE=566859228
+# NOT RETAIL (owner, 30/12/2026): the AIR client and the game draw through DXVK on Linux (AIR on WineD3D's OpenGL flickered and went black
+# when its window moved, KDE Plasma on Wayland with NVIDIA). Only the 32-bit d3d9.dll of the official DXVK 3.2.1 archive is kept; the player
+# tool puts it beside LolClient.exe and League of Legends.exe (LinuxDxvk.cs). DXVK is zlib-licensed.
+DXVK_VERSION=3.2.1
+DXVK_SHA256=18798917339c189a6b310f7f72a52fb85bbffc3b2c947b7934b5d271e522405c
+DXVK_URL="https://github.com/doitsujin/dxvk/releases/download/v$DXVK_VERSION/dxvk-$DXVK_VERSION.tar.gz"
+DXVK_D3D9_SHA256=a55b3977be2d0772acdecab9c8dd77737ca796482cc9153ebd98e4a915bcfa99
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 KIT="$DATA/amberline-$LINE"
@@ -88,9 +95,116 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(os.path.relpath(path, kit), data)
 print(len(files))
 '
+PY_DXVK='
+# DXVK 3.x needs a graphics card with a recent driver (Vulkan 1.3 and the extensions its wiki lists, Driver-support page: Mesa 25.0 or 25.1,
+# NVIDIA 575.51.02) and the 32-bit part of the driver (the game and AIR are 32-bit). Without them AIR on DXVK shows no window at all (seen here
+# with no Vulkan driver), so then both stay on WineD3D. Prints "yes (...)" or "no (...)".
+import ctypes, glob, json, os, re, subprocess, sys
+def elf32(path):
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(5)
+    except OSError:
+        return False
+    return head[:4] == b"\x7fELF" and head[4] == 1
+def ldconfig32():
+    names = {}
+    for tool in ("ldconfig", "/sbin/ldconfig", "/usr/sbin/ldconfig"):
+        try:
+            out = subprocess.run([tool, "-p"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for line in out.splitlines():
+            m = re.match(r"\s*(\S+) \(([^)]*)\) => (\S+)", line)
+            if m and "x86-64" not in m.group(2) and "64bit" not in m.group(2):
+                names.setdefault(m.group(1), []).append(m.group(3))
+        break
+    return names
+def icd_files():
+    chosen = os.environ.get("VK_DRIVER_FILES") or os.environ.get("VK_ICD_FILENAMES")
+    if chosen:
+        return [p for p in chosen.split(":") if p]
+    home = os.path.expanduser("~")
+    dirs = [os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")]
+    dirs += (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":")
+    dirs += ["/etc", os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")]
+    dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    return sorted({f for d in dirs if d for f in glob.glob(os.path.join(d, "vulkan", "icd.d", "*.json"))})
+def has32():
+    known = None
+    for path in icd_files():
+        try:
+            with open(path, encoding="utf-8") as handle:
+                library = json.load(handle)["ICD"]["library_path"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if "lvp" in os.path.basename(library):
+            continue
+        if "/" in library:
+            if not os.path.isabs(library):
+                library = os.path.join(os.path.dirname(path), library)
+            if elf32(library):
+                return os.path.basename(path)
+            continue
+        if known is None:
+            known = ldconfig32()
+        candidates = known.get(library, [])
+        candidates += [os.path.join(d, library) for d in ("/usr/lib32", "/usr/lib/i386-linux-gnu", "/lib/i386-linux-gnu", "/usr/lib")]
+        if any(elf32(c) for c in candidates):
+            return os.path.basename(path)
+    return None
+library32 = has32()
+if library32 is None:
+    print("no (no 32-bit Vulkan driver)"); sys.exit(0)
+NEEDED = [b"VK_EXT_depth_clip_enable", b"VK_KHR_maintenance5", b"VK_KHR_maintenance6", b"VK_KHR_load_store_op_none",
+          b"VK_EXT_robustness2", b"VK_EXT_transform_feedback"]
+try:
+    vk = ctypes.CDLL("libvulkan.so.1")
+except OSError:
+    print("no (no Vulkan loader)"); sys.exit(0)
+class App(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_uint32), ("pNext", ctypes.c_void_p), ("name", ctypes.c_char_p), ("version", ctypes.c_uint32),
+                ("engine", ctypes.c_char_p), ("engineVersion", ctypes.c_uint32), ("apiVersion", ctypes.c_uint32)]
+class Create(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_uint32), ("pNext", ctypes.c_void_p), ("flags", ctypes.c_uint32), ("app", ctypes.POINTER(App)),
+                ("layers", ctypes.c_uint32), ("layerNames", ctypes.c_void_p), ("extensions", ctypes.c_uint32), ("extensionNames", ctypes.c_void_p)]
+app = App(0, None, b"probe", 1, b"probe", 1, (1 << 22) | (3 << 12))
+info = Create(1, None, 0, ctypes.pointer(app), 0, None, 0, None)
+instance = ctypes.c_void_p()
+if vk.vkCreateInstance(ctypes.byref(info), None, ctypes.byref(instance)) != 0:
+    print("no (no Vulkan driver)"); sys.exit(0)
+count = ctypes.c_uint32(0)
+vk.vkEnumeratePhysicalDevices(instance, ctypes.byref(count), None)
+devices = (ctypes.c_void_p * count.value)()
+vk.vkEnumeratePhysicalDevices(instance, ctypes.byref(count), devices)
+why = "no graphics card"
+found = None
+for device in devices[:count.value]:
+    props = ctypes.create_string_buffer(4096)
+    vk.vkGetPhysicalDeviceProperties(ctypes.c_void_p(device), props)
+    api, driver, vendor, ident, kind = (int.from_bytes(props.raw[i:i + 4], "little") for i in range(0, 20, 4))
+    name = props.raw[20:276].split(b"\0")[0].decode("utf-8", "replace")
+    if kind == 4:
+        why = "only a CPU renderer (" + name + ")"; continue
+    if (api >> 22) & 0x7F == 1 and (api >> 12) & 0x3FF < 3:
+        why = name + " offers Vulkan 1.%d" % ((api >> 12) & 0x3FF); continue
+    n = ctypes.c_uint32(0)
+    vk.vkEnumerateDeviceExtensionProperties(ctypes.c_void_p(device), None, ctypes.byref(n), None)
+    raw = ctypes.create_string_buffer(260 * n.value)
+    vk.vkEnumerateDeviceExtensionProperties(ctypes.c_void_p(device), None, ctypes.byref(n), raw)
+    have = {raw.raw[i * 260:i * 260 + 256].split(b"\0")[0] for i in range(n.value)}
+    missing = [e.decode() for e in NEEDED if e not in have]
+    if missing:
+        why = name + " lacks " + ", ".join(missing); continue
+    found = name; break
+vk.vkDestroyInstance(instance, None)
+print("yes (" + found + ")" if found else "no (" + why + ")")
+'
 
 # DIAGNOSTICS: KIT_DRY_RUN=1 prints the Wine commands instead of running them; KIT_CACHE=<dir> takes the downloads from there (checks only).
-# Direct3D 9: the game runs on Proton's wined3d (DXVK is no longer put beside it; the player tool deletes the file earlier builds put, GameDxvk.cs). KIT_DXVK=1 is a tester switch: every program of the prefix on Proton's own DXVK (never the default).
+# Direct3D 9: Proton's wined3d for the prefix (the player tool still deletes the DXVK 2.7.1 file earlier builds put, GameDxvk.cs). KIT_DXVK=1 is a tester switch: every program of the prefix on Proton's own DXVK (never the default).
+# The AIR client and the game draw through DXVK 3.2.1 (AMBERLINE_DXVK_D3D9, read by the player tool). KIT_DXVK_D3D9=0 is a tester switch: the
+# player tool takes that file away from beside LolClient.exe and the game again, so both are back on WineD3D.
 # KIT_GUI=1 (set by the AppImage): the output is zenity --progress input (a number is the bar's percent, a "# " line its text).
 GUI="${KIT_GUI:-0}"
 
@@ -180,8 +294,37 @@ wine_run() { # wine_run <program> [arguments]: a Windows path, never a Unix path
   cd "$HOME"
   wined3d=1
   if [ "${KIT_DXVK:-0}" = 1 ]; then wined3d=0; fi
-  WINEPREFIX="$PREFIX" GAMEID=umu-default PROTONPATH="$KIT/$PROTON" PROTON_VERB=$verb PROTON_USE_WINED3D=$wined3d PROTON_USE_XALIA=0 \
+  dxvk_d3d9=$(dxvk_setting)
+  AMBERLINE_DXVK_D3D9="$dxvk_d3d9" WINEPREFIX="$PREFIX" GAMEID=umu-default PROTONPATH="$KIT/$PROTON" PROTON_VERB=$verb PROTON_USE_WINED3D=$wined3d PROTON_USE_XALIA=0 \
     WINEDLLOVERRIDES="winemenubuilder.exe=d;d3dx9_39=n,b;d3d9=n,b" python3 "$KIT/umu/umu-run" "$@" >> "$KIT/umu.log" 2>&1
+}
+
+dxvk_setting() { # what AMBERLINE_DXVK_D3D9 tells the player tool: off, the Windows path of the checked DXVK file, or nothing (not there)
+  if [ "${KIT_DXVK_D3D9:-1}" = 0 ]; then printf 'off'; return 0; fi
+  f="$KIT/dxvk-$DXVK_VERSION/d3d9.dll"
+  if [ ! -f "$f" ] || ! printf '%s  %s\n' "$DXVK_D3D9_SHA256" "$f" | sha256sum -c --status -; then return 0; fi
+  # A card or driver that cannot run DXVK 3.2.1 keeps WineD3D. A file an earlier start put stays (a check that is wrong, for example run
+  # where the driver is not visible, must not undo a setup that works); KIT_DXVK_D3D9=0 takes it away.
+  probe=$(timeout 20 python3 -I -c "$PY_DXVK" 2> /dev/null || true)
+  printf 'dxvk 3.2.1: %s\n' "${probe:-no (the check did not answer)}" >> "$KIT/kit.log"
+  case "$probe" in
+    yes*) printf 'Z:%s' "$f" | tr / '\\' ;;
+    *) ;;
+  esac
+}
+
+get_dxvk() { # the d3d9.dll of the DXVK archive, once
+  if [ -f "$KIT/dxvk-$DXVK_VERSION/d3d9.dll" ]; then return 0; fi
+  fetch "$DXVK_URL" dxvk.tar.gz "$DXVK_SHA256"
+  rm -rf "$KIT/dl/dxvk"
+  mkdir -p "$KIT/dl/dxvk" "$KIT/dxvk-$DXVK_VERSION"
+  tar -xzf "$KIT/dl/dxvk.tar.gz" -C "$KIT/dl/dxvk" "dxvk-$DXVK_VERSION/x32/d3d9.dll"
+  if ! printf '%s  %s\n' "$DXVK_D3D9_SHA256" "$KIT/dl/dxvk/dxvk-$DXVK_VERSION/x32/d3d9.dll" | sha256sum -c --status -; then
+    rm -rf "$KIT/dl/dxvk" "$KIT/dl/dxvk.tar.gz"
+    fail "A downloaded file did not pass its check. Nothing was installed. Download the setup file again from the invite page."
+  fi
+  mv "$KIT/dl/dxvk/dxvk-$DXVK_VERSION/x32/d3d9.dll" "$KIT/dxvk-$DXVK_VERSION/d3d9.dll"
+  rm -rf "$KIT/dl/dxvk" "$KIT/dl/dxvk.tar.gz"
 }
 
 user_dir() { # user_dir <XDG name> <folder name>: xdg-user-dir answers HOME itself when the user has no setting for it
@@ -290,6 +433,8 @@ install() {
     if [ -d "$KIT/$PROTON-x86_64" ]; then mv "$KIT/$PROTON-x86_64" "$KIT/$PROTON"; fi
     rm -f "$KIT/dl/proton.tar.gz"
   fi
+  bar 58
+  get_dxvk
   bar 60
   fetch "$APP_URL" "$APP_FILE" "$APP_SHA256"
   say "Preparing Windows compatibility. The first time, this downloads the Steam Linux Runtime and takes a few minutes."
