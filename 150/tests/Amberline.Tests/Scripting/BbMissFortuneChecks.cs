@@ -28,7 +28,7 @@ public static class BbMissFortuneChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("MissFortune");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(45, closure.ScriptNames.Count(), "the closure is 45 scripts (her ten own spells and helpers, the system buffs and the Fortify and Root tree her passive reaches)");
+        TestAssert.Equal(49, closure.ScriptNames.Count(), "the closure is 49 scripts (her ten own spells and helpers, the system buffs and the Fortify and Root tree her passive reaches) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "MissFortune" };
         TestAssert.Equal(["MissFortuneRicochetShot", "MissFortuneViciousStrikes", "MissFortuneScattershot", "MissFortuneBulletTime"],

@@ -215,7 +215,7 @@ public static class AttackCadenceChecks
         const double Window = 12.0;
         try
         {
-            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.Tutorial, GameMaps.TwistedTreeline, GameMaps.CrystalScar }.Concat(Core.RiftScenesChecks.Present()))
+            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.Tutorial, GameMaps.TwistedTreeline2012, GameMaps.CrystalScar })
             {
                 var paths = GameDataPaths.Default.ForMap(mapId);
                 using var runtime = StartTwoSeatMatch(mapId);
@@ -325,7 +325,7 @@ public static class AttackCadenceChecks
         var failures = new List<string>();
         try
         {
-            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline })
+            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline2012 })
                 foreach (var scenario in new Action[] { () => TurretDive(mapId), () => TurretSwitch(mapId, callForHelp: false),
                              () => TurretSwitch(mapId, callForHelp: true) })
                 {
@@ -436,7 +436,7 @@ public static class AttackCadenceChecks
         var failures = new List<string>();
         try
         {
-            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline })
+            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline2012 })
                 foreach (var (label, scenario) in SwitchScenarios)
                 {
                     try
@@ -688,7 +688,7 @@ public static class AttackCadenceChecks
         var failures = new List<string>();
         try
         {
-            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline })
+            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline2012 })
             {
                 try { TurretShotStream(mapId); }
                 catch (Exception failure) { failures.Add(failure.Message); }

@@ -132,6 +132,9 @@ public static class HostFolders
 
     private const string ChampionList = @"assets\swfs\AirGeneratedContent.swf";
 
+    /// <summary>A folder-relative name of the lists above (written with Windows separators, as the messages show it) on this system.</summary>
+    private static string Native(string relative) => relative.Replace('\\', Path.DirectorySeparatorChar);
+
     // Never searched: the system's own folders (Windows, Microsoft, $Recycle.Bin and the like), other users' profiles (the user's own is
     // a place of its own), package caches, build output and version control. START-HERE's list (tools/guide.ps1) plus .git.
     private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase)
@@ -337,7 +340,7 @@ public static class HostFolders
         if (RetailClients.Sha256(executable) != sha256)
             return new(folder, $"This folder has another version of the game. Amberline needs version {RetailClients.Version} from {RetailClients.Year}. Choose the " +
                 $@"folder from the download for version {RetailClients.Version} ({RetailClients.GameFolderHint}). (A-FILES-02)", []);
-        if (GameFolders.FirstOrDefault(name => !Directory.Exists(Path.Combine(folder, name))) is { } missing)
+        if (GameFolders.FirstOrDefault(name => !Directory.Exists(Path.Combine(folder, Native(name)))) is { } missing)
             return new(folder, $"The game folder is incomplete: {missing} is missing. Download it again. (A-FILES-03)", []);
         return new(folder, null, GameWarnings(folder));
     }
@@ -345,7 +348,7 @@ public static class HostFolders
     private static FolderCheck InspectAir(string folder, string sha256)
     {
         var problems = AirSourceLayout.Problems(folder).ToList();
-        if (!problems.Contains(@"assets\swfs\") && !File.Exists(Path.Combine(folder, ChampionList))) problems.Add(ChampionList);
+        if (!problems.Contains(@"assets\swfs\") && !File.Exists(Path.Combine(folder, Native(ChampionList)))) problems.Add(ChampionList);
         if (problems.Count > 0)
             return new(folder, $"This AIR client is incomplete. {problems.Count} {(problems.Count == 1 ? "file is" : "files are")} missing or " +
                 $"damaged, for example {problems[0].Replace("LolClient.swf", "the AIR client's .swf file").Replace("LolClient.exe", "the AIR client's executable")}. Download it again. (A-FILES-04)", []);

@@ -1,6 +1,7 @@
 -- Varus, as of 1.0.0.150. NOT RETAIL: written for Amberline (150/scripts/README.md).
 -- Living Vengeance (VarusPassiveBuff) and Blighted Quiver's on-hit part (VarusW) stay on him for the whole game.
 CharOnActivateBuildingBlocks = {
+  { Function = BBSetVarInTable, Params = { DestVar = "VarusPass", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "VarusPassiveBuff", BuffAddType = BUFF_REPLACE_EXISTING,
       StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 1, NumberOfStacks = 1, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0,
       CanMitigateDuration = false, IsHiddenOnClient = false } },
@@ -27,7 +28,10 @@ CharOnResurrectBuildingBlocks = {
 -- no 150 replay has him): Piercing Arrow (+@f1@) to (+@f2@) = his total attack damage x the record's Coefficient (1.0), and x 1.65 for
 -- the full charge (the series' ratio is 1.65 in all 3 900 samples; VarusQ.lua's damage grows to it as well), Hail of Arrows
 -- (+@f1@) = 0.6 bonus attack damage (2.1 at the start, +6 for 10 more attack damage). Without these writes the client shows +0.
+-- His quarter second passes are counted for the charge of Piercing Arrow (VarusQ.lua).
 UpdateSelfBuffActionsBuildingBlocks = {
+  { Function = BBMath, Params = { Src1Var = "VarusPass", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1, DestVar = "VarusPass",
+      DestVarTable = "CharVars", MathOp = MO_ADD } },
   { Function = BBGetTotalAttackDamage, Params = { TargetVar = "Owner", DestVar = "TotalAD" } },
   { Function = BBGetSpellEffect, Params = { DestVar = "QRatio", SpellName = "VarusQ", DataField = "Coefficient" } },
   { Function = BBMath, Params = { Src1Var = "TotalAD", Src2Var = "QRatio", Src1Value = 0, Src2Value = 0, DestVar = "QMin", MathOp = MO_MULTIPLY } },

@@ -57,10 +57,12 @@ public static class BbCaitlynChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Caitlyn");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(40, closure.ScriptNames.Count(), "the closure is 40 scripts");
+        TestAssert.Equal(39, closure.ScriptNames.Count(), "the closure is 39 scripts (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         // The passive's Lua name (the inibin's Data*Passive1LuaName, "Headshot Marker (Passive)") has no script: CharOnActivate adds CaitlynHeadshotPassive.
-        TestAssert.Equal("Headshot Marker", string.Join(",", closure.Dangling.Select(reference => reference.Name)),
-            "the only dangling name is the passive's Lua name");
+        // 3.12.0.258 ships Spells/Headshot Marker.inibin: the name is a record without a script, not a dangling name.
+        TestAssert.Equal("", string.Join(",", closure.Dangling.Select(reference => reference.Name)), "no dangling name");
+        TestAssert.True(closure.DataOnly.Contains("Headshot Marker", StringComparer.OrdinalIgnoreCase),
+            "the passive's Lua name is a record without a script (3.12 Spells/Headshot Marker.inibin)");
 
         var hero = new Entity { ChampionName = "Caitlyn" };
         TestAssert.Equal(new[] { "CaitlynPiltoverPeacemaker", "CaitlynYordleTrap", "CaitlynEntrapment", "CaitlynAceintheHole" },
@@ -71,8 +73,8 @@ public static class BbCaitlynChecks
             "Ace in the Hole is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Caitlyn")!;
-        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 6300, Id: 51, RetailBot: false },
-            "playable as an ADC for 6300 IP (store-prices-2011.json id 51), not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 6300, Id: 51, RetailBot: true },
+            "playable as an ADC for 6300 IP (store-prices-2011.json id 51), a retail bot (3.12 fontconfig_en_US.txt names game_bot_Caitlyn)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Caitlyn"), "listed once");
     }
 

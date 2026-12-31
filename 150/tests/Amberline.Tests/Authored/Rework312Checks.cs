@@ -273,6 +273,7 @@ public static class Rework312Checks
         TestAssert.Near(40.0 + 0.04 * 5000.0, Hits(match)[0].Raw, 1.0, "40 + 4% of the maximum health at rank one");
         TestAssert.True(match.Hero.Position.X < 7400.0, $"she stops at the champion (at {match.Hero.Position.X:0})");
         TestAssert.True(Buff(match.Foe, "SejuaniFrost") is not null, "her abilities apply Frost");
+        TestAssert.Near(7465.0, match.Foe.Position.X, 6.0, "thrown 65 away from her (3.11 and 3.12 replays)");
     }
 
     [Check("authored312.sejuani-permafrost-hits-only-units-with-frost-and-removes-it")]

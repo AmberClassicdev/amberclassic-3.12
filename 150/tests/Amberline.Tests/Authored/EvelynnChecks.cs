@@ -2,6 +2,7 @@ using Amberline.Core;
 using Amberline.Data;
 using Amberline.Network.Replication;
 using Amberline.Simulation;
+using Amberline.Simulation.Stats;
 using static Amberline.Tests.BbM3;
 
 namespace Amberline.Tests;
@@ -180,7 +181,8 @@ public static class EvelynnChecks
         TestAssert.True(Buff(match.Hero, "EvelynnW") is not null, $"the haste buff is on ({Names(match.Hero)})");
         TestAssert.True(match.Log.Effects.Any(line => line.Contains("evelynn_w_cas.troy", StringComparison.OrdinalIgnoreCase)), $"the cast effect is sent ({string.Join("; ", match.Log.Effects)})");
         TestAssert.True(match.Log.Animations.Any(line => line.EndsWith(" Spell2")), $"the server plays Spell2 (Instacast: the client plays none) ({string.Join("; ", match.Log.Animations)})");
-        TestAssert.Near(before * (1 + haste), match.Hero.Speed, 1.0, $"Effect3 percent movement speed ({before} -> {match.Hero.Speed})");
+        // The hero soft caps apply after the haste (3.12: 340 base, +30 % at rank one is 442, above 415, so 0.8 x 442 + 83 = 436.6).
+        TestAssert.Near(HeroStatCalculator.ApplyMovementSoftCaps(before * (1 + haste)), match.Hero.Speed, 1.0, $"Effect3 percent movement speed ({before} -> {match.Hero.Speed})");
     }
 
     [Check("authored150.evelynn-ravage-strikes-twice-and-gives-attack-speed")]

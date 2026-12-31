@@ -3,6 +3,8 @@
 -- himself. A pulled unit cannot move, attack or cast while it flies (1800 units/s, as Rocket Grab's pull) and is released when it lands.
 -- The pulled unit's buff is this script (BuffName "Stun" in the 150 record), 1 s at most: the duration Riot's 150/151 servers put in its BuffAdd2
 -- (222 of 251; the rest shorter, tenacity).
+-- When the point 50 short of Darius is inside terrain (Darius against a wall, the enemy behind it), the pull goes to Darius's own point
+-- (Riot150TargetWhenBlocked): without it the unit did not move at all. Where Riot's server lands it there is not measured (choice).
 -- The pull ends 50 units from Darius at 1800 with gravity 5 (Riot's 1.0.0.150/151 servers, 276 pulls: start 0.32-0.41 s after the cast
 -- answer, end 48-52 units from Darius's centre). The record's MissileSpeed (1500) is not the pull: the spell launches no missile.
 -- The bump: 0.05 s after landing, Riot sends a second dash of the same unit straight away from Darius, keeping its facing
@@ -34,7 +36,7 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBSetStatus, Params = { Status = SetCanAttack, TargetVar = "Owner", SrcValue = false } },
   { Function = BBSetStatus, Params = { Status = SetCanMove, TargetVar = "Owner", SrcValue = false } },
   { Function = BBSetStatus, Params = { Status = SetCanCast, TargetVar = "Owner", SrcValue = false } },
-  { Function = BBMove, Params = { UnitVar = "Owner", TargetVar = "LandPos", Speed = 1800, Gravity = 5, IdealDistance = 0, MoveBackBy = 50, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION } },
+  { Function = BBMove, Params = { UnitVar = "Owner", TargetVar = "LandPos", Speed = 1800, Gravity = 5, IdealDistance = 0, MoveBackBy = 50, MovementType = FURTHEST_WITHIN_RANGE, Riot150TargetWhenBlocked = true, MovementOrdersType = CANCEL_ORDER, MovementOrdersFacing = FACE_MOVEMENT_DIRECTION } },
 }
 -- The bump flash goes with the hop: Riot's server took it down 0.3 to 0.6 s after making it (270 of 271, 1.0.0.150/151 replays).
 OnBuffDeactivateBuildingBlocks = {

@@ -1,3 +1,4 @@
+using Amberline.Data;
 using Amberline.Core;
 using Amberline.Core.Buffs;
 using Amberline.Simulation.Spells.Bb;
@@ -41,7 +42,7 @@ public static class Authored150HecarimChecks
         match.Advance(0.6);
         var hits = HitsOn(match, "Foe");
         TestAssert.True(hits.Count == 1, $"the foe is cleaved ({string.Join(" | ", match.Log.Hits)})");
-        TestAssert.Near(190, hits[0].Raw, 1.0, "190 + 0.6 bonus AD (none) at rank 5");
+        TestAssert.Near(200, hits[0].Raw, 1.0, "200 + 0.6 bonus AD (none) at rank 5 (3.12 HecarimRapidSlash Effect1, LoL wiki October 2013: 60 to 200)");
         TestAssert.True(Buff(match.Hero, "HecarimRapidSlash2") is not null, "a Rampage stack");
         var first = match.Hero.SpellCooldowns[0];
         match.Hero.SpellCooldowns[0] = 0;
@@ -140,6 +141,25 @@ public static class Authored150HecarimChecks
         match.Advance(4.0);
         TestAssert.True(passive.Payload.TooltipValue1 < 1, $"@f1@ falls back when the charge ends ({passive.Payload.TooltipValue1:0.00})");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
+    }
+
+    // 3.11 matches: a Hecarim with movement speed runes or masteries has the attack damage of that speed from the start (360.5 at level 1: +1.55).
+    [Check("scripting.authored150-hecarim-warpath-counts-the-speed-of-runes")]
+    public static void WarpathCountsRunes()
+    {
+        double Attack(RunePage? runes, out double speed)
+        {
+            using var match = new Match("Hecarim", foeChampion: "Ezreal", runes: runes);
+            match.Advance(0.6);
+            speed = match.Hero.Speed;
+            return match.Hero.AttackDamage;
+        }
+
+        var plain = Attack(null, out var baseSpeed);
+        var quick = Attack(RunePage.CreateBot(new RuneCatalog(GameData.Default.Paths), [5365, 5365, 5365]), out var speed);
+        TestAssert.Near(345, baseSpeed, 0.01, "his own speed");
+        TestAssert.Near(345 * 1.045, speed, 0.1, "three Quintessences of Swiftness");
+        TestAssert.Near(0.1 * (speed - 345), quick - plain, 0.01, "a tenth of the runes' speed at level 1");
     }
 
     [Check("scripting.authored150-hecarim-onslaught-charges-strikes-and-makes-flee")]

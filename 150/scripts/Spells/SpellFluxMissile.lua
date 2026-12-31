@@ -12,7 +12,9 @@
 -- SpellFluxMissile: one bounce of Spell Flux (see SpellFlux.lua); its hit is Spell Flux's, with Spell Flux's numbers at Ryze's rank, and the
 -- resist reduction is the SpellFlux buff (Riot's bounces add and renew SpellFlux).
 PersistsThroughDeath = true
-DoesntTriggerSpellCasts = false
+-- A bounce is no cast of Ryze's: Arcane Mastery takes nothing off the cooldowns for it. In a 3.12 replay the server sends the cooldowns it
+-- trims after each of Ryze's casts and none at the bounces of Spell Flux.
+DoesntTriggerSpellCasts = true
 DoesntBreakShields = false
 NotSingleTargetSpell = false
 IsDamagingSpell = true

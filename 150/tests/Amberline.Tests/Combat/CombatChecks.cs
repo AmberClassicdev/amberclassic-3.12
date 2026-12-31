@@ -764,7 +764,7 @@ public static class CombatChecks
         foreach (var team in new[] { Team.Order, Team.Chaos })
         foreach (var distance in new[] { 1050.0, 1100.0, 1101.0 })
         {
-            var fountain = team == Team.Order ? new Position2(25.902751922607422, 263.5519104003906) : new Position2(13933.7890625, 14170.09375); // Order: exact __Spawn_T1.SCB point (owner decision, 18 October 2026)
+            var fountain = team == Team.Order ? new Position2(25.90276336669922, 263.5519104003906) : new Position2(13933.7890625, 14170.09375); // Order: exact __Spawn_T1.SCB point (owner decision, 18 October 2026)
             var world = new WorldState();
             var hero = world.Register(new Entity(1, EntityKind.Hero, UnitType.Hero, team,
                 new(fountain.X + distance, fountain.Z))
@@ -2819,7 +2819,7 @@ public static class CombatChecks
     {
         // Map1 Constants.var sp_RegenRadius heals "units"; the spawn point's update builds its list of same-team
         // base-AI units. Heroes keep their own pass; minion actors join it.
-        var fountain = new Position2(25.902751922607422, 263.5519104003906); // exact __Spawn_T1.SCB point (owner decision, 18 October 2026)
+        var fountain = new Position2(25.90276336669922, 263.5519104003906); // exact __Spawn_T1.SCB point (owner decision, 18 October 2026; 3.12 file: 25.90276336669922)
         var world = new WorldState();
         Entity Unit(uint id, EntityKind kind, Team team, Position2 position) => world.Register(new Entity(id, kind,
             UnitType.Minion, team, position) { Health = 100, MaxHealth = 1000, Mana = 10, MaxMana = 100 });

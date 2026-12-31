@@ -3,9 +3,8 @@
 -- The cast starts the charge (the VarusQ buff, named after the release's stub: one file is the spell and its buff) and Varus moves
 -- 20 % slower while he holds it. The client sends charge updates with its aim and, when the key is let go, a release flag (the server's
 -- ChargePackets: CharVars ChargePosition and ChargeReleased; CharVars.Charging tells the server a charge runs). At the release the arrow
--- (VarusQMissile, extra slot 0) flies toward the aim. Charge = time held / the data's ChannelDuration, at most 1. The range grows from
--- the data's CastRange to its CastRangeGrowthMax over its CastRangeGrowthDuration (the figures the 1.0.0.150 client draws its growing
--- aim line with: 925 to 1600 in 1.3 s); the damage goes from Effect1 to Effect2, and the total attack damage ratio from
+-- (VarusQMissile, extra slot 0) flies toward the aim. The charge goes by steps (see the release below); the client draws its growing aim
+-- line with the record's CastRange to CastRangeGrowthMax, 925 to 1600 in 1.3 s; the damage goes from Effect1 to Effect2, and the total attack damage ratio from
 -- Coefficient (100 %) to 160 %. Each enemy after the first takes Effect3 % less, down to 33 % (VarusQMissile). Held too long
 -- without a release, the shot fails and Effect4 % of the mana cost comes back. The tooltip says 4 s (Effect5); Riot's servers announced VarusQ
 -- for 5 s (435 of 435 in the 1.0.0.151 and 152 replays), let shots go 4.25, 4.35 and 4.49 s after the charge effect and failed the two that were
@@ -27,6 +26,7 @@ SelfExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "ChargePosition", DestVarTable = "CharVars", SrcVar = "TargetPos" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Start" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Start", DestVarTable = "NextBuffVars", SrcVar = "Start" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "FirstPass", DestVarTable = "NextBuffVars", SrcVar = "VarusPass", SrcVarTable = "CharVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Level", DestVarTable = "NextBuffVars", SrcVar = "Level" } },
   -- Riot's 1.0.0.151 servers (Varus unchanged by 151's notes; 163 casts in 73 replays): the clip Spell1 at the cast, VarusQ (hidden),
   -- VarusQLaunch (shown, 4 s, taken off at the release) and VarusQLaunchSound (hidden, 4 s, left to run out).
@@ -47,6 +47,7 @@ OnBuffActivateBuildingBlocks = {
   -- needs it: an attack replaces the cast it watches while the bow is drawn (0x837e20, 0x833310), and it then drops the charge without sending the release.
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBRequireVar, Params = { RequiredVar = "Start", RequiredVarTable = "InstanceVars" } },
+  { Function = BBRequireVar, Params = { RequiredVar = "FirstPass", RequiredVarTable = "InstanceVars" } },
   { Function = BBRequireVar, Params = { RequiredVar = "Level", RequiredVarTable = "InstanceVars" } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSpellEffectCreate, Params = { BindObjectVar = "Owner", BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetBoneName = "r_finger_b", EffectName = "VarusQChannel.troy", Flags = 0, EffectIDVar = "Channel", EffectIDVarTable = "InstanceVars",
@@ -122,22 +123,15 @@ OnBuffDeactivateBuildingBlocks = {
     } },
   } },
   { Function = BBIf, Params = { Src1Var = "Released", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-    { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
-    { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Start", Src2VarTable = "InstanceVars", Src2Value = 0, DestVar = "Held",
-        MathOp = MO_SUBTRACT } },
-    { Function = BBGetSpellEffect, Params = { DestVar = "Full", SpellName = "VarusQ", DataField = "ChannelDuration" } },
-    { Function = BBMath, Params = { Src1Var = "Held", Src1Value = 0, Src2Var = "Full", Src2Value = 0, DestVar = "Charge", MathOp = MO_DIVIDE } },
-    { Function = BBMath, Params = { Src1Var = "Charge", Src1Value = 0, Src2Value = 1, DestVar = "Charge", MathOp = MO_MIN } },
-    { Function = BBMath, Params = { Src1Var = "Charge", Src1Value = 0, Src2Value = 0, DestVar = "Charge", MathOp = MO_MAX } },
-    { Function = BBGetSpellEffect, Params = { DestVar = "Range", SpellName = "VarusQ", DataField = "CastRange" } },
-    { Function = BBGetSpellEffect, Params = { DestVar = "FarRange", SpellName = "VarusQ", DataField = "CastRangeGrowthMax" } },
-    { Function = BBGetSpellEffect, Params = { DestVar = "GrowTime", SpellName = "VarusQ", DataField = "CastRangeGrowthDuration" } },
-    { Function = BBMath, Params = { Src1Var = "Held", Src1Value = 0, Src2Var = "GrowTime", Src2Value = 0, DestVar = "Reach", MathOp = MO_DIVIDE } },
-    { Function = BBMath, Params = { Src1Var = "Reach", Src1Value = 0, Src2Value = 1, DestVar = "Reach", MathOp = MO_MIN } },
-    { Function = BBMath, Params = { Src1Var = "Reach", Src1Value = 0, Src2Value = 0, DestVar = "Reach", MathOp = MO_MAX } },
-    { Function = BBMath, Params = { Src1Var = "FarRange", Src1Value = 0, Src2Var = "Range", Src2Value = 0, DestVar = "Extra", MathOp = MO_SUBTRACT } },
-    { Function = BBMath, Params = { Src1Var = "Extra", Src1Value = 0, Src2Var = "Reach", Src2Value = 0, DestVar = "Extra", MathOp = MO_MULTIPLY } },
-    { Function = BBMath, Params = { Src1Var = "Range", Src1Value = 0, Src2Var = "Extra", Src2Value = 0, DestVar = "Range", MathOp = MO_ADD } },
+    -- 3.11 to 3.13 replays: the arrow has one step of charge for each of his own quarter second passes since the key was pressed, five at most
+    -- (961 shots: none within 0.25 s of the press, one between 0.08 and 0.52 s, two between 0.29 and 0.77, three between 0.59 and 1.04, four up to
+    -- 1.29). It flies 825 and 140 more a step, 1525 at most, whatever the record's growth says; its damage follows the same steps (130 hits).
+    { Function = BBMath, Params = { Src1Var = "VarusPass", Src1VarTable = "CharVars", Src1Value = 0, Src2Var = "FirstPass",
+        Src2VarTable = "InstanceVars", Src2Value = 0, DestVar = "Steps", MathOp = MO_SUBTRACT } },
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 5, DestVar = "Steps", MathOp = MO_MIN } },
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 5, DestVar = "Charge", MathOp = MO_DIVIDE } },
+    { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 140, DestVar = "Range", MathOp = MO_MULTIPLY } },
+    { Function = BBMath, Params = { Src1Var = "Range", Src1Value = 0, Src2Value = 825, DestVar = "Range", MathOp = MO_ADD } },
     { Function = BBGetSpellEffect, Params = { DestVar = "Low", SpellName = "VarusQ", Effect = 1, LevelVar = "Level" } },
     { Function = BBGetSpellEffect, Params = { DestVar = "High", SpellName = "VarusQ", Effect = 2, LevelVar = "Level" } },
     { Function = BBMath, Params = { Src1Var = "High", Src1Value = 0, Src2Var = "Low", Src2Value = 0, DestVar = "Gap", MathOp = MO_SUBTRACT } },

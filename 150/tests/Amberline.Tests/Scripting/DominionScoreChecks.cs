@@ -286,13 +286,8 @@ public static class DominionScoreChecks
     }
 
     /// <summary>
-    /// Batch 747 (Reconstruction, DominionScore.PlayMusicPhase): the decoded music cue packet (0xE6 on 132, 0xE5 on 126) is 10 bytes, the
-    /// opcode, a hero's net id (the stock client routes the packet to a hero), the command at 5 (0 = PrepareMusicCue, 1 = BeginMusicCue) and the
-    /// FMOD cue at 6. Nothing goes out at the start: the client begins its own phase 1 theme (Map_CrystalScar, cue 13) on StartGame. As the lower
-    /// nexus of either team passes 375, 250 and 125, every client gets Global_Phase2, 3 and 4 (cues 15, 16, 17 of LoL_Audio.fev), once each; a
-    /// fallen nexus sends none, since the client plays its own victory or defeat music on EndGame. Batch 804: each cue is a Prepare, then a
-    /// Begin (the stock client drops a Begin before its first Prepare, <see cref="ClientMusic"/>), and the stream leaves the client playing each
-    /// phase in turn.
+    /// DominionScore.PlayMusicPhase, the commands six 3.11 Crystal Scar replays send: at the start, Prepare and Begin of cue 14 and Prepare of
+    /// 15 to 18 and 22; as the lower nexus of either team passes 375, 250 and 125, End of the current cue, then Prepare and Begin of the next.
     /// </summary>
     [Check("dominion.music-phase-follows-the-lower-nexus")]
     public static void MusicPhaseFollowsTheLowerNexus()
@@ -304,23 +299,23 @@ public static class DominionScoreChecks
         List<byte[]> Music() => packets.Where(packet => packet.Plaintext.Span[0] == MusicOpcode).Select(packet => packet.Plaintext.ToArray()).ToList();
         void Phases(string what, params uint[] cues)
         {
-            var expected = cues.SelectMany(cue => new[] { MusicCue(hero.NetId, 0, cue), MusicCue(hero.NetId, 1, cue) }).Select(Convert.ToHexString);
+            var expected = Expected(hero.NetId, cues).Select(Convert.ToHexString);
             TestAssert.True(Music().Select(Convert.ToHexString).SequenceEqual(expected),
-                $"{what}: expected Prepare and Begin of cues [{string.Join(", ", cues)}], got [{string.Join(", ", Music().Select(Convert.ToHexString))}]");
-            TestAssert.True(ClientMusic.Play(Music()).SequenceEqual(cues), $"{what}: the stock client begins cues [{string.Join(", ", cues)}]");
+                $"{what}: expected the start then cues [{string.Join(", ", cues)}], got [{string.Join(", ", Music().Select(Convert.ToHexString))}]");
+            TestAssert.True(ClientMusic.Play(Music()).SequenceEqual(cues.Prepend(14u)), $"{what}: the client begins cues [{string.Join(", ", cues)}]");
         }
 
         Run();
-        Phases("the start sends nothing (the client starts its own theme)");
+        Phases("the start");
+        var first = packets.First(packet => packet.Plaintext.Span[0] == MusicOpcode);
+        TestAssert.True(first.Channel == 3 && first.Reliability == LeaguePacketReliability.Reliable,
+            $"0xE6 goes reliable on the S2C channel 3 (channel {first.Channel}, {first.Reliability})");
         sink.DamageNexus(Team.Order, 120.0);
         Run();
         Phases("380 is still phase 1");
         sink.DamageNexus(Team.Chaos, 125.0);
         Run();
         Phases("Chaos at 375: phase 2", 15);
-        var first = packets.First(packet => packet.Plaintext.Span[0] == MusicOpcode);
-        TestAssert.True(first.Channel == 3 && first.Reliability == LeaguePacketReliability.Reliable,
-            $"0xE6 goes reliable on the S2C channel 3 (channel {first.Channel}, {first.Reliability})");
         sink.DamageNexus(Team.Chaos, 25.0);
         Run();
         Phases("Chaos at 350 stays in phase 2", 15);
@@ -332,7 +327,7 @@ public static class DominionScoreChecks
         Phases("Chaos at 50: phase 4", 15, 16, 17);
         sink.DamageNexus(Team.Chaos, 50.0);
         Run();
-        Phases("the fallen nexus sends nothing more", 15, 16, 17);
+        Phases("a fallen nexus begins no phase", 15, 16, 17);
     }
 
     /// <summary>
@@ -360,8 +355,7 @@ public static class DominionScoreChecks
         Run();
         var live = Music(packets);
         var first = world.Heroes()[0].NetId;
-        TestAssert.True(live.Select(Convert.ToHexString).SequenceEqual(new[]
-                { MusicCue(first, 0, 15), MusicCue(first, 1, 15), MusicCue(first, 0, 16), MusicCue(first, 1, 16) }.Select(Convert.ToHexString)),
+        TestAssert.True(live.Select(Convert.ToHexString).SequenceEqual(Expected(first, 15, 16).Select(Convert.ToHexString)),
             $"500 to 240 in one step sends phases 2 and 3 in order (cues 15, 16), got {live.Count} packets");
         var burst = Music(host.ReconnectState(returning.NetId, Team.Chaos, known));
         TestAssert.True(burst.Select(Convert.ToHexString).SequenceEqual(new[]
@@ -389,10 +383,11 @@ public static class DominionScoreChecks
             stream.Where(packet => packet.Plaintext.Span[0] == MusicOpcode).Select(packet => packet.Plaintext.ToArray()).ToList();
         void Phases(string what, params uint[] cues)
         {
-            var expected = cues.SelectMany(cue => new[] { MusicCue(hero.NetId, 0, cue), MusicCue(hero.NetId, 1, cue) }).Select(Convert.ToHexString);
+            var expected = Expected(hero.NetId, cues).Select(Convert.ToHexString);
             TestAssert.True(Music(packets).Select(Convert.ToHexString).SequenceEqual(expected),
                 $"{what}: expected Prepare and Begin of cues [{string.Join(", ", cues)}], got [{string.Join(", ", Music(packets).Select(Convert.ToHexString))}]");
-            TestAssert.True(ClientMusic.Play(Music(packets)).SequenceEqual(cues), $"{what}: the stock client begins cues [{string.Join(", ", cues)}]");
+            TestAssert.True(ClientMusic.Play(Music(packets)).SequenceEqual(cues.Prepend(14u)),
+                $"{what}: the client begins cues [{string.Join(", ", cues)}]");
         }
 
         sink.DamageNexus(Team.Chaos, 380.0);
@@ -415,7 +410,13 @@ public static class DominionScoreChecks
             $"the returning client gets phase 5 (cue 18) prepared and begun, addressed to its own hero, got {burst.Count} packets");
         sink.DamageNexus(Team.Chaos, 50.0);
         Run();
-        Phases("the fallen nexus sends nothing more", 15, 16, 17, 18);
+        Phases("a fallen nexus begins no phase", 15, 16, 17, 18);
+        host.Score!.EndMusic();
+        host.Score!.EndMusic();
+        TestAssert.True(Music(packets).TakeLast(2).Select(Convert.ToHexString).SequenceEqual(new[]
+                { MusicCue(hero.NetId, 0, 22), MusicCue(hero.NetId, 1, 22) }.Select(Convert.ToHexString)),
+            "the end of the match prepares and begins cue 22");
+        TestAssert.Equal(Expected(hero.NetId, 15, 16, 17, 18).Count() + 2, Music(packets).Count, "and only once");
 
         var (_, other, otherPackets, otherSink, otherHost) = MusicMatch();
         var otherTick = 0;
@@ -427,8 +428,7 @@ public static class DominionScoreChecks
         otherSink.DamageNexus(Team.Chaos, 60.0);
         RunOther();
         var both = Music(otherPackets);
-        TestAssert.True(both.Select(Convert.ToHexString).SequenceEqual(new uint[] { 15, 16, 17, 18 }
-                .SelectMany(cue => new[] { MusicCue(other.NetId, 0, cue), MusicCue(other.NetId, 1, cue) }).Select(Convert.ToHexString)),
+        TestAssert.True(both.Select(Convert.ToHexString).SequenceEqual(Expected(other.NetId, 15, 16, 17, 18).Select(Convert.ToHexString)),
             $"130 each, then 70 each in one step: phases 2 and 3, then 4 and 5 in order, got {both.Count} packets");
     }
 
@@ -475,7 +475,7 @@ public static class DominionScoreChecks
                 {
                     var music = packets.Select(packet => packet.Plaintext.ToArray()).Where(packet => packet[0] == MusicOpcode).ToList();
                     var begun = ClientMusic.Play(music);
-                    TestAssert.True(begun.SequenceEqual(cues),
+                    TestAssert.True(begun.SequenceEqual(cues.Prepend(14u)),
                         $"{what}: the {seat.Team} client begins cues [{string.Join(", ", cues)}], got [{string.Join(", ", begun)}] from {music.Count} 0xE6");
                     TestAssert.True(music.All(packet => seat.View.Known.Contains(BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(1)))),
                         $"{what}: every 0xE6 the {seat.Team} client gets names a hero it holds");
@@ -483,7 +483,7 @@ public static class DominionScoreChecks
             }
 
             Run(60);
-            Playing("the start: the client's own theme");
+            Playing("the start");
             runtime.Combat.DamageDominionNexus(Team.Chaos, 130.0); // DIAGNOSTICS: the nexus damage seam.
             Run(3);
             Playing("Chaos at 370: phase 2", 15);
@@ -497,6 +497,9 @@ public static class DominionScoreChecks
             runtime.Combat.DamageDominionNexus(Team.Order, 170.0); // DIAGNOSTICS: the nexus damage seam.
             Run(3);
             Playing("Order at 70 too: phase 5", 15, 16, 17, 18);
+            runtime.Combat.DamageDominionNexus(Team.Chaos, 500.0); // DIAGNOSTICS: the nexus damage seam.
+            Run(3);
+            Playing("the Chaos nexus falls: the end music", 15, 16, 17, 18, 22);
         }
         finally
         {
@@ -548,7 +551,22 @@ public static class DominionScoreChecks
         return (world, hero, packets, sink, host);
     }
 
-    // The decoded music cue packet (command 0 Prepare, 1 Begin), written byte by byte (not through the builder).
+    // The start of the match, then each phase reached: End of the current cue, Prepare and Begin of the next.
+    private static IEnumerable<byte[]> Expected(uint hero, params uint[] cues)
+    {
+        foreach (var (command, cue) in new (byte, uint)[] { (0, 14), (1, 14), (0, 15), (0, 16), (0, 17), (0, 18), (0, 22) })
+            yield return MusicCue(hero, command, cue);
+        var previous = 14u;
+        foreach (var cue in cues)
+        {
+            yield return MusicCue(hero, 2, previous);
+            previous = cue;
+            yield return MusicCue(hero, 0, cue);
+            yield return MusicCue(hero, 1, cue);
+        }
+    }
+
+    // The decoded music cue packet (command 0 Prepare, 1 Begin, 2 End), written byte by byte (not through the builder).
     private static byte[] MusicCue(uint heroNetId, byte command, uint cue)
     {
         var bytes = new byte[10];

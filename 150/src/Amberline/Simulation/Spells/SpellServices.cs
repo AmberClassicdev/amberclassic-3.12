@@ -285,6 +285,8 @@ public interface ISpellEffectSink
     void SendUpgrade(Entity unit, int slot, int rank, int pointsLeft);
     /// <summary>Patch 150: replicates the hero's <c>mEvolvePoints</c> and <c>mEvolveFlag</c> to its owner (a sink without a client does nothing).</summary>
     void SendEvolve(Entity unit) { }
+    /// <summary>Replicates the hero's passive timer (<c>mPassiveCooldownEndTime</c>, <c>mPassiveCooldownTotalTime</c>; a sink without a client does nothing).</summary>
+    void SendPassiveCooldown(Entity unit) { }
     void SendFaceDirection(Entity unit, Position3 direction);
     /// <summary>
     /// Patch 150: FaceDirection with the 150 packet's doLerp bit (flags @17, bit 0) and lerp time (@18). Riot's 150 server set the bit, time 0,

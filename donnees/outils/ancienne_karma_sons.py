@@ -5,7 +5,7 @@
 index : une ligne par fichier de l'archive publique, « chemin<tab>fileId<tab>taille » (voir archive.py).
 Sons des sorts : les groupes d'événements et la banque LoL_SFX_karma du jeu 0.0.0.154, ajoutés au LoL_Audio.fev du 3.12.
 Voix : ses 50 phrases d'avant la refonte, lues dans le VOBank de chaque langue sans le télécharger en entier, rangées dans une petite banque
-LoL_VO_oldkarma_<langue>.fsb. es_AR et es_MX n'existaient pas : elles prennent es_ES. Le chinois n'est pas dans l'archive : il prend en_US. en_GB et en_AU lisent en_US, comme le reste des voix.
+LoL_VO_oldkarma_<langue>.fsb. Les répliques de ses sorts sont montées au volume des autres (0,316 au lieu de 0,2 à 0,251). es_AR et es_MX n'existaient pas : elles prennent es_ES. Le chinois n'est pas dans l'archive : il prend en_US. en_GB et en_AU lisent en_US, comme le reste des voix.
 Sortie hors Git : ce sont des fichiers du client.
 """
 import json, os, re, shutil, struct, sys
@@ -48,6 +48,16 @@ def voix(table, index, langue):
     return source, petite, dict(nom='LoL_VO_oldkarma_' + langue, empreinte=empreinte.hex(), ordre=[i for i, _, _ in ondes])
 
 
+def monter_voix(fev):
+    """Les répliques de ses sorts au volume de ses autres répliques : plus basses dans ses fichiers d'origine, montées à la demande du projet."""
+    f = Fev(fev); sortie = bytearray(fev); autres = f.groupes['/Dialogue/OldKarma']
+    p = autres['evenements'][0]['guid'] + 16; volume = fev[p:p + 4]  # le volume (flottant) suit l'identifiant de l'événement
+    for nom, groupe in f.groupes.items():
+        if not nom.startswith('/Dialogue/OldKarma/'): continue
+        for e in groupe['evenements']: sortie[e['guid'] + 16:e['guid'] + 20] = volume
+    return bytes(sortie)
+
+
 def main():
     jeu, index_, sfx, dossier, sortie = sys.argv[1:6]
     sortie = os.path.join(sortie, 'DATA', 'Sounds', 'FMOD'); os.makedirs(sortie, exist_ok=True)
@@ -68,6 +78,7 @@ def main():
             with open(os.path.join(sortie, 'LoL_VO_oldkarma_%s.fsb' % origine), 'wb') as f: f.write(lues[origine][1])
         source, _, renvoi = lues[origine]
         fev, _, _ = fusion(source, octets(os.path.join(dossier, 'LoL_Audio_%s.fev' % langue)), '/Dialogue', {'Karma': 'OldKarma'}, renvoi)
+        fev = monter_voix(fev)
         with open(os.path.join(sortie, 'LoL_Audio_%s.fev' % langue), 'wb') as f: f.write(fev)
         print(langue, 'prête', flush=True)
 

@@ -117,6 +117,9 @@ BuffOnHitUnitBuildingBlocks = {
       } },
       { Function = BBMath, Params = { Src1Var = "KiReadyAt", Src1VarTable = "CharVars", Src2Var = "Reduction", Src1Value = 0, Src2Value = 0, DestVar = "KiReadyAt",
         DestVarTable = "CharVars", MathOp = MO_SUBTRACT } },
+      -- The passive icon's timer follows (3.12 replays: its end moves, its length stays; an end already past is now).
+      { Function = BBMath, Params = { Src1Var = "KiReadyAt", Src1VarTable = "CharVars", Src2Var = "Now", Src1Value = 0, Src2Value = 0, DestVar = "KiWait312", MathOp = MO_SUBTRACT } },
+      { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "KiWait312", KeepTotal = true } },
     } },
   } },
   } },

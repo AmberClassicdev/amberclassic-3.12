@@ -78,10 +78,16 @@ internal sealed class BbMissileFlight
         // NOT RETAIL (150/scripts): a script written for Amberline may ask for update runs its spell data does not list
         // (JayceShockBlastMis watches for the Acceleration Gate). The shipped scripts never set this global.
         if (_interval <= 0.0 && script.Global("MissileUpdateDistanceInterval150") is Amberline.Scripting.BuildingBlocks.BbValue.Number asked &&
-            asked.Value > 1e-6) _interval = asked.Value;
+            asked.Value > 1e-6)
+        {
+            _interval = asked.Value;
+            WatchesItsWay = true;
+        }
     }
 
     public BbScript Script { get; }
+    /// <summary>A script written for Amberline asked for update runs along the way (<c>MissileUpdateDistanceInterval150</c>).</summary>
+    public bool WatchesItsWay { get; }
     /// <summary>The name the scripts compare with <c>SpellName</c>: the spell inibin's name of the cast that made the missile.</summary>
     public string SpellName { get; }
     public Entity Caster { get; }

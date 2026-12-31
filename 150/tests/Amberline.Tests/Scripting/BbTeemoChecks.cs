@@ -21,7 +21,8 @@ namespace Amberline.Tests;
 public static class BbTeemoChecks
 {
     private static readonly double[] DartDamage = [80.0, 125.0, 170.0, 215.0, 260.0];
-    private static readonly double[] TrapTick = [50.0, 100.0, 150.0];
+    // V1.0.0.153: Noxious Trap 200 / 325 / 450 over 4 s (LoL wiki, Teemo, October 2013: 50 / 81.25 / 112.5 per second).
+    private static readonly double[] TrapTick = [50.0, 81.25, 112.5];
 
     /// <summary>A match with Teemo trained to rank <paramref name="rank"/> (the level-up path, then the rank), the enemy 250 away and 30 magic resist.</summary>
     private static Match Arena(int rank = 1, string foe = "Ezreal")
@@ -76,7 +77,7 @@ public static class BbTeemoChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Teemo");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(65, closure.ScriptNames.Count(), "the closure is 65 scripts (audit bb-coverage: 836 blocks, 71 functions, nothing dangling)");
+        TestAssert.Equal(69, closure.ScriptNames.Count(), "the closure is 69 scripts (audit bb-coverage: 836 blocks, 71 functions, nothing dangling) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Teemo" };
         TestAssert.Equal(["BlindingDart", "MoveQuick", "ToxicShot", "BantamTrap"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -158,19 +159,20 @@ public static class BbTeemoChecks
         using var match = Arena(1);
         var hero = match.Hero;
         TestAssert.True(Buff(hero, "TeemoMoveQuickPassive") is not null, "the passive is on Teemo (added with W's level-up): " + Names(hero));
-        TestAssert.Near(305.0 * 1.10, hero.Speed, 1e-6, "the passive speed: 10% at rank one (TeemoMoveQuickSpeed, 305 base)");
+        TestAssert.Near(330.0 * 1.10, hero.Speed, 1e-6, "the passive speed: 10% at rank one (TeemoMoveQuickSpeed, 330 base: Teemo.inibin 3.12)");
         hero.SpellCooldowns[1] = 0.0;
         hero.Mana = hero.MaxMana;
         var mana = hero.Mana;
         TestAssert.True(match.Cast(1), "Move Quick is cast on Teemo");
         match.Advance(0.2);
-        TestAssert.Near(305.0 * 1.20, hero.Speed, 1e-6, "the burst doubles the passive: 20% at rank one (MoveSpeedBonus 0.2)");
+        TestAssert.Near(330.0 * 1.20, hero.Speed, 1e-6, "the burst doubles the passive: 20% at rank one (MoveSpeedBonus 0.2)");
         TestAssert.True(Buff(hero, "MoveQuick") is not null, "the burst is the MoveQuick buff");
         TestAssert.Near(40.0, mana - hero.Mana + 0.5, 1.0, "40 mana (ManaCost 40)");
-        TestAssert.Near(22.0, hero.SpellCooldowns[1] + 0.2, 0.3, "a 22 second cooldown");
+        TestAssert.Near(17.0, hero.SpellCooldowns[1] + 0.2, 0.3, "a 17 second cooldown (LoL wiki October 2013)");
         match.Advance(3.0);
         TestAssert.True(Buff(hero, "MoveQuick") is null, "the burst ends after three seconds (its TargetExecute add: Duration 3.0)");
-        TestAssert.Near(305.0 * 1.10, hero.Speed, 1e-6, "the passive returns when the burst ends");
+        match.Advance(0.26); // the hero's stats follow at his next 0.25 s pass (HeroStatsService.SettleStats)
+        TestAssert.Near(330.0 * 1.10, hero.Speed, 1e-6, "the passive returns when the burst ends");
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -191,10 +193,10 @@ public static class BbTeemoChecks
         TestAssert.True(hit, "the enemy hero's attack is queued");
         match.Advance(1.0);
         TestAssert.True(Buff(hero, "TeemoMoveQuickDebuff") is not null, "a hero's hit starts the five-second debuff (BuffOnPreDamage, CO_IS_TYPE_HERO)");
-        TestAssert.Near(305.0, hero.Speed, 1e-6, "no passive speed while the debuff runs");
+        TestAssert.Near(330.0, hero.Speed, 1e-6, "no passive speed while the debuff runs");
         match.Advance(6.0);
         TestAssert.True(Buff(hero, "TeemoMoveQuickDebuff") is null, "the debuff ends five seconds after the hit");
-        TestAssert.Near(305.0 * 1.10, hero.Speed, 1e-6, "the passive speed is back");
+        TestAssert.Near(330.0 * 1.10, hero.Speed, 1e-6, "the passive speed is back");
     }
 
     /// <summary>
@@ -208,14 +210,14 @@ public static class BbTeemoChecks
         var hero = match.Hero;
         hero.Position = new Position2(hero.Position.X + 40.0, hero.Position.Z);
         match.Advance(0.3);
-        TestAssert.Near(305.0 * 1.10, hero.Speed, 1e-6, "the passive speed is on before the hit");
+        TestAssert.Near(330.0 * 1.10, hero.Speed, 1e-6, "the passive speed is on before the hit");
         var minion = LaneMinion(match, new Position2(hero.Position.X + 100.0, hero.Position.Z));
         var health = hero.Health;
         TestAssert.True(Swing(match, minion, hero), "the minion's attack is queued");
         match.Advance(1.0);
         TestAssert.True(HitsOn(match, "Teemo").Any(hit => hit.Kind == "Basic" && hit.Dealt > 0.0) && hero.Health < health, "the minion's hit lands on Teemo");
         TestAssert.True(Buff(hero, "TeemoMoveQuickDebuff") is null, "a minion's hit starts no debuff (the script names heroes and turrets only)");
-        TestAssert.Near(305.0 * 1.10, hero.Speed, 1e-6, "the passive speed stays");
+        TestAssert.Near(330.0 * 1.10, hero.Speed, 1e-6, "the passive speed stays");
     }
 
 

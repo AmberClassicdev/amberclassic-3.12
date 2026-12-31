@@ -125,10 +125,10 @@ public static class BbNocturneChecks
         TestAssert.Near(10.0, hero.SpellCooldowns[0], 0.5, "10 seconds at rank one (the inibin)");
         TestAssert.True(Has(hero, "NocturneDuskbringerHaste"), "the caster gets the haste and the bonus damage with the cast (SelfExecute)");
         match.Advance(1.1);
-        // The script deals its DamageByLevel physical plus 0.75 of his bonus attack damage; the haste the cast gives him (15 at rank one) is up
-        // at the hit. Batch 335 (owner, 26 October 2026, "Wiki value per spell"): the script's table says 48.75 at rank one, the inibin, the
+        // The script deals its DamageByLevel physical plus 0.75 of his bonus attack damage; the 15 of the haste
+        // the cast gives him do not count (recorded matches, 3.11 to 3.13). Batch 335 (owner, 26 October 2026, "Wiki value per spell"): the script's table says 48.75 at rank one, the inibin, the
         // tooltip and the wiki (V1.0.0.118) 60; BbScriptOverrides loads 60/105/150/195/240 into the script's table.
-        TestAssert.Near(60.0 + 0.75 * 15.0, foeBefore - foe.Health + foe.HealthRegen * 1.5, 1.5, "60 at rank one plus 0.75 of the haste's 15 bonus attack damage");
+        TestAssert.Near(60.0, foeBefore - foe.Health + foe.HealthRegen * 1.5, 1.5, "60 at rank one, without the haste's 15 bonus attack damage");
         TestAssert.True(Has(foe, "NocturneDuskbringerTrail"), "a hero it hits takes the Dusk Trail");
         match.Advance(5.0);
         TestAssert.False(Has(foe, "NocturneDuskbringerTrail"), "the Dusk Trail lasts five seconds");

@@ -141,15 +141,18 @@ public static class BuildingBlocksChecks
         // 1.0.0.132: APBonusDamageToTowers grew (2,730 -> 7,700 bytes) and its BuffOnKill names MasteryBounty, MasterySiegeCommanderDebuff and
         // OdinPlayerBuff, which bring the Odin score buffs and CallForHelp into every champion's closure (+10 scripts).
 
+        // 3.12 files (client, 0.0.0.68 scripts, 150/scripts): every list and number below was recounted outside the server from the same files
+        // (312/tests/outils/fermeture.py), with the same names for the 116 champions of the release.
         var annie = resolver.Resolve("Annie");
         TestAssert.Equal(0, annie.Diagnostics.Count);
         TestAssert.Equal(new[]
             {
                 "APBonusDamageToTowers", "CallForHelp", "ChampionChampionDelta", "CharScriptAnnie", "DisconnectTarget", "DisconnectTimer",
-                "Disintegrate", "FortifyBuff", "FortifyCheck", "Incinerate", "InfernalGuardian", "InfernalGuardianBurning",
-                "InfernalGuardianTimer", "MasterySiegeCommanderDebuff", "MoltenShield", "NegativeChampionDelta", "OdinPlayerBuff",
-                "OdinScoreAngel", "OdinScoreArchAngel", "OdinScoreAvengerTarget", "OdinScoreKiller", "OdinScoreLowHP",
-                "OdinScoreLowHPAttacker", "OdinScoreSurvivor", "PositiveChampionDelta", "Pyromania", "Pyromania_marker", "Pyromania_particle",
+                "Disintegrate", "ExpirationTimer", "FortifyBuff", "FortifyCheck", "Incinerate", "InfernalGuardian", "InfernalGuardianBurning",
+                "InfernalGuardianGuide", "InfernalGuardianTimer", "MasterAttackSpeedBuff", "MasteryInitiator", "MasteryPickpocketCD",
+                "MasterySiegeCommanderDebuff", "MoltenShield", "NegativeChampionDelta", "OdinPlayerBuff", "OdinScoreAngel", "OdinScoreArchAngel",
+                "OdinScoreAvengerTarget", "OdinScoreKiller", "OdinScoreLowHP", "OdinScoreLowHPAttacker", "OdinScoreSurvivor", "PetCommandParticle",
+                "PositiveChampionDelta", "Pyromania", "Pyromania_marker", "Pyromania_particle",
             },
             annie.ScriptNames.Order(StringComparer.Ordinal).ToArray());
         TestAssert.Equal("CharScriptAnnie", annie.Scripts[0].Name);
@@ -157,11 +160,9 @@ public static class BuildingBlocksChecks
         Role(annie, "Disintegrate", BbScriptRole.Spell);
         Role(annie, "InfernalGuardian", BbScriptRole.Spell);
         Role(annie, "InfernalGuardianBurning", BbScriptRole.Referenced);
-        // The inibin passive name is a display-style string, not a script file.
-        TestAssert.Equal(1, annie.Dangling.Count);
-        TestAssert.Equal("Pyromania Marker", annie.Dangling[0].Name);
-        TestAssert.Equal(BbReferenceKind.Passive, annie.Dangling[0].Kind);
-        TestAssert.Equal(0, annie.DataOnly.Count);
+        // The inibin passive name is a display-style string; 3.12.0.258 ships Spells/Pyromania Marker.inibin, so it is a record without a script.
+        TestAssert.Equal(0, annie.Dangling.Count);
+        TestAssert.Equal(new[] { "Pyromania Marker" }, annie.DataOnly.ToArray());
 
         var soraka = resolver.Resolve("Soraka");
         TestAssert.Equal(0, soraka.Diagnostics.Count);
@@ -169,34 +170,38 @@ public static class BuildingBlocksChecks
             {
                 "APBonusDamageToTowers", "AstralBlessing", "CallForHelp", "ChampionChampionDelta", "CharScriptSoraka", "ConsecrationAura",
                 "ConsecrationAuraNoParticle", "DisconnectTarget", "DisconnectTimer", "FortifyBuff", "FortifyCheck", "Infuse",
-                "MasterySiegeCommanderDebuff", "NegativeChampionDelta", "OdinPlayerBuff", "OdinScoreAngel", "OdinScoreArchAngel",
-                "OdinScoreAvengerTarget", "OdinScoreKiller", "OdinScoreLowHP", "OdinScoreLowHPAttacker", "OdinScoreSurvivor",
-                "PositiveChampionDelta", "Starcall", "StarcallDamage", "Wish",
+                "MasterAttackSpeedBuff", "MasteryInitiator", "MasteryPickpocketCD", "MasterySiegeCommanderDebuff", "NegativeChampionDelta",
+                "OdinPlayerBuff", "OdinScoreAngel", "OdinScoreArchAngel", "OdinScoreAvengerTarget", "OdinScoreKiller", "OdinScoreLowHP",
+                "OdinScoreLowHPAttacker", "OdinScoreSurvivor", "PositiveChampionDelta", "Starcall", "StarcallDamage", "Wish",
             },
             soraka.ScriptNames.Order(StringComparer.Ordinal).ToArray());
-        TestAssert.Equal(new[] { "Consecration Self" }, soraka.Dangling.Select(d => d.Name).ToArray());
+        TestAssert.Equal(0, soraka.Dangling.Count);
+        TestAssert.Equal(new[] { "Consecration Self" }, soraka.DataOnly.ToArray());   // 3.12 Spells/Consecration Self.inibin
         TestAssert.Equal(soraka.Scripts.Count, soraka.ScriptNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
-        // Roster-wide pins (patch 132; 126 had 84 champions, closures 16/25/80, 61 dangling: 15 extra spells, 28 passives, 13 preloads, 4 buffs,
-        // 1 spell): 91 champions (Ahri, Fizz, Graves, Sejuani, Shyvana, Viktor and Volibear are new); dangling names and script-less spells.
-        var champions = resolver.DiscoverChampions();
-        TestAssert.Equal(91, champions.Count);
+        // Roster-wide pins on the release's own champions, the added OldKarma left out (patch 132 had 91 by the roster study's folder rule; in 3.12.0.258 that rule
+        // finds 80, the load screens having left the character folders, so the pins take the served roster).
+        var champions = ChampionCatalog.PlayableNames.Where(name => !AddedChampions.IsAdded(name)).ToArray();
+        TestAssert.Equal(116, champions.Length);
         var closures = champions.Select(resolver.Resolve).ToArray();
         TestAssert.Equal(0, closures.Sum(c => c.Diagnostics.Count));
         var sizes = closures.Select(c => c.Scripts.Count).Order().ToArray();
-        TestAssert.Equal(26, sizes[0]);
-        TestAssert.Equal(36, sizes[sizes.Length / 2]);   // 25 in 126 (24 before the character references joined five closures)
-        TestAssert.Equal(90, sizes[^1]);
-        TestAssert.Equal("Yorick", closures.MaxBy(c => c.Scripts.Count)!.Champion);
+        TestAssert.Equal(29, sizes[0]);
+        TestAssert.Equal(44, sizes[sizes.Length / 2]);
+        TestAssert.Equal(103, sizes[^1]);
+        TestAssert.Equal(new[] { "KogMaw", "Zilean" },
+            closures.Where(c => c.Scripts.Count == sizes[^1]).Select(c => c.Champion).Order(StringComparer.Ordinal).ToArray());
         var byKind = closures.SelectMany(c => c.Dangling).GroupBy(d => d.Kind)
             .ToDictionary(g => g.Key, g => g.Count());
-        TestAssert.Equal(18, byKind[BbReferenceKind.ExtraSpell]);   // child spells with neither script nor data
-        TestAssert.Equal(29, byKind[BbReferenceKind.Passive]);      // display-style passive names
-        TestAssert.Equal(13, byKind[BbReferenceKind.Preload]);
-        TestAssert.Equal(6, byKind[BbReferenceKind.Buff]);
+        TestAssert.Equal(1, byKind[BbReferenceKind.ExtraSpell]);   // child spells with neither script nor data
+        TestAssert.Equal(4, byKind[BbReferenceKind.Passive]);      // display-style passive names without a record
+        // XerathParticleBuff is named both by a preload and by a BuffName: the first reference the walk meets gives the kind (the recount, walking
+        // the compiled code in its own order, gives it Buff: 14 and 10). The 30 names are the same.
+        TestAssert.Equal(15, byKind[BbReferenceKind.Preload]);
+        TestAssert.Equal(9, byKind[BbReferenceKind.Buff]);
         TestAssert.Equal(1, byKind[BbReferenceKind.Spell]);
-        TestAssert.Equal(67, byKind.Values.Sum());
-        TestAssert.Equal(5, closures.Sum(c => c.DataOnly.Count));   // inibin present, script absent
+        TestAssert.Equal(30, byKind.Values.Sum());
+        TestAssert.Equal(32, closures.Sum(c => c.DataOnly.Count));   // inibin present, script absent
     }
 
     [Check("scripting.bb-loader-shapes")]

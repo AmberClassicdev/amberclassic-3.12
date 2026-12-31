@@ -210,7 +210,7 @@ public static class BbSorakaChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Soraka");
-        TestAssert.Equal(26, module.ScriptNames.Count, "the Soraka closure is 26 scripts (audit bb-coverage)");
+        TestAssert.Equal(29, module.ScriptNames.Count, "the Soraka closure is 29 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var hero = new Entity { ChampionName = "Soraka" };
         TestAssert.Equal(["Starcall", "AstralBlessing", "Infuse", "Wish"],
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Soraka.inibin");
@@ -282,10 +282,10 @@ public static class BbSorakaChecks
         TestAssert.Equal(["Starcall", "AstralBlessing", "Infuse", "Wish"], spells.ToArray(), "slot names");
         // Gate 4 (mCurManaCost) and gate 1 (mCanCastBits): what the 0xCC snapshot replicates before any cast.
         var snapshot = match.Runtime.HeroStats.Snapshot(match.Soraka);
-        TestAssert.Equal([35.0, 90.0, 0.0, 100.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins (Infuse costs none)");
+        TestAssert.Equal([20.0, 80.0, 0.0, 100.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins (Infuse costs none)");
         TestAssert.True(snapshot.CanCastBits1 == uint.MaxValue && snapshot.CanCastBits2 == uint.MaxValue, "cast bits are open");
-        var expectedCooldown = new[] { 2.5, 20.0, 10.0, 120.0 };
-        var expectedCost = new[] { 35.0, 90.0, 0.0, 100.0 };
+        var expectedCooldown = new[] { 2.5, 20.0, 10.0, 160.0 };
+        var expectedCost = new[] { 20.0, 80.0, 0.0, 100.0 };
         var targets = new Entity?[] { null, match.Ally, match.Foe, null };
         for (var slot = 0; slot < 4; slot++)
         {
@@ -354,11 +354,11 @@ public static class BbSorakaChecks
         var castAt = match.Now;
         TestAssert.True(match.Cast(0), "Q cast");
         match.Advance(0.12);
-        TestAssert.Equal(0, HitsOn(match, "Foe").Count, "nothing lands during the 0.175 s windup");
-        match.Advance(0.13);
-        // Batch 340: the cast frame pays (DoCast_ClientAndServer -> ApplyCostsOfSpell) 0.175 s after the press, not the press.
-        TestAssert.Near(mana - 45.0, match.Soraka.Mana, 0.5, "rank 3 costs 45 mana");
-        TestAssert.Near(2.5, match.Soraka.SpellCooldowns[0] + 0.25 - CastDelay("Starcall"), Step + 1e-6, "cooldown 2.5 s");
+        TestAssert.Equal(0, HitsOn(match, "Foe").Count, "nothing lands during the 0.25 s windup (3.12 Starcall.inibin)");
+        // Batch 340: the cast frame pays (DoCast_ClientAndServer -> ApplyCostsOfSpell) at the windup, counted from the cast packet one step after the press.
+        match.Advance(CastDelay("Starcall") + Step - 0.12);
+        TestAssert.Near(mana - 50.0, match.Soraka.Mana, 0.5, "rank 3 costs 50 mana (Starcall.inibin 3.12: 20 / 35 / 50 / 65 / 80)");
+        TestAssert.Near(2.5, match.Soraka.SpellCooldowns[0] + (match.Now - castAt) - (CastDelay("Starcall") + Step), Step + 1e-6, "cooldown 2.5 s");
         TestAssert.True(Buff(match.Foe, "StarcallDamage") is { Type: BuffType.Internal }, "the 0.4 s damage buff is on the target");
         TestAssert.Equal(0, HitsOn(match, "Foe").Count, "the damage waits for the buff to end");
         match.Advance(0.5);
@@ -372,9 +372,12 @@ public static class BbSorakaChecks
             TestAssert.True(hits[0].Kind == "SpellAoe", "damage source SPELLAOE");
         }
         var foeHit = HitsOn(match, "Foe")[0];
-        TestAssert.Near(castAt + 0.175 + 0.4, foeHit.At, Step + 1e-6, "damage lands 0.175 s windup + 0.4 s StarcallDamage after the cast");
-        // The shred joins before the damage (the script adds the Starcall buff, then applies damage): resistance 30 - 10.
-        TestAssert.Near(Mitigated(raw, baseSpellBlock - 10.0), foeHit.Dealt, 1e-6, "mitigated by the already shredded spell block");
+        // 3.12 Starcall.inibin: a 0.25 s windup, counted from the cast packet one step after the press; the 0.4 s StarcallDamage buff ends on its holder's pass.
+        HolderPass150.Ends(castAt + CastDelay("Starcall") + Step + 0.4, foeHit.At, "damage lands the windup + 0.4 s StarcallDamage after the cast");
+        // The hit that adds the shred does not meet it: a hero takes a buff's stats at his next 0.25 s pass (HeroStatsService.SettleStats;
+        // 3.11 to 3.13 replays, Starcall 146 of 149).
+        TestAssert.Near(Mitigated(raw, baseSpellBlock), foeHit.Dealt, 1e-6, "mitigated by the whole spell block");
+        match.Advance(0.26);
         // 132 StarcallDamage.luaobj's stack buff is BUFF_Shred (126: BUFF_CombatDehancer).
         TestAssert.True(Buff(match.Foe, "Starcall") is { Type: BuffType.Shred, Stacks: 1 }, "one Starcall stack");
         TestAssert.Near(baseSpellBlock - 10.0, match.Foe.SpellBlock, 1e-6, "rank 3 shred is 10 spell block");
@@ -388,17 +391,18 @@ public static class BbSorakaChecks
             match.Refill();
             match.Foe.Health = match.Foe.MaxHealth;
             TestAssert.True(match.Cast(0), $"Q cast {cast}");
-            match.Advance(0.6);
+            match.Advance(1.3); // the 0.25 s windup, the 0.4 s StarcallDamage buff and its holder pass (3.12)
             var stacks = Math.Min(cast, 10);
             TestAssert.Equal(stacks, Buff(match.Foe, "Starcall")!.Stacks, $"stacks after cast {cast}");
             TestAssert.Near(baseSpellBlock - 10.0 * stacks, match.Foe.SpellBlock, 1e-6, $"spell block after cast {cast}");
         }
         TestAssert.Equal(1, match.Foe.Buffs.Count(buff => buff.Name == "Starcall"), "one buff state holds the stacks");
-        // The buff lasts 8 s from the last stack, then the spell block comes back.
-        match.Advance(7.0);
-        TestAssert.True(Buff(match.Foe, "Starcall") is not null, "still shredded before the 8 s are up");
-        match.Advance(1.2);
+        // The buff lasts 5 s from the last stack (LoL wiki October 2013), then the spell block comes back at the holder's next pass.
+        match.Advance(4.0);
+        TestAssert.True(Buff(match.Foe, "Starcall") is not null, "still shredded before the 5 s are up");
+        match.Advance(1.2 + HolderPass150.Lag);
         TestAssert.True(Buff(match.Foe, "Starcall") is null, "the shred ends");
+        match.Advance(0.26);
         TestAssert.Near(baseSpellBlock, match.Foe.SpellBlock, 1e-6, "spell block restored");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
     }
@@ -473,7 +477,7 @@ public static class BbSorakaChecks
         var armor = ByLevel("AstralBlessing", "TargetExecute", "AstralArmor");
         var data = GameData.Default.Spell("AstralBlessing", 5);
         TestAssert.Equal([70.0, 140.0, 210.0, 280.0, 350.0], heal, "AstralBlessing.luaobj HealthToRestore");
-        TestAssert.Equal([25.0, 50.0, 75.0, 100.0, 125.0], armor, "AstralBlessing.luaobj AstralArmor");
+        TestAssert.Equal([25.0, 45.0, 65.0, 85.0, 105.0], armor, "AstralBlessing.luaobj AstralArmor (LoL wiki October 2013: 25 / 45 / 65 / 85 / 105)");
         for (var rank = 1; rank <= 5; rank++)
         {
             TestAssert.Equal(heal[rank - 1], data.EffectNumber(1, rank), $"AstralBlessing.inibin Effect1 rank {rank}");
@@ -505,21 +509,22 @@ public static class BbSorakaChecks
         var expectedHeal = 140.0 + 0.45 * ap;
         TestAssert.Near(Math.Min(match.Ally.MaxHealth, 50.0 + expectedHeal), match.Ally.Health, 1.0, "rank 2 heal 140 + 0.45 AP");
         TestAssert.True(Buff(match.Ally, "AstralBlessing") is { Type: BuffType.CombatEnhancer }, "the armor buff is on the ally");
-        TestAssert.Near(5.0, Buff(match.Ally, "AstralBlessing")!.ExpiresAt, 0.2, "five seconds");
-        TestAssert.Near(baseArmor + 50.0, match.Ally.Armor, 1e-6, "rank 2 armor +50");
+        TestAssert.Near(3.0, Buff(match.Ally, "AstralBlessing")!.ExpiresAt, 0.2, "three seconds (AstralBlessing.inibin 3.12 Effect3, LoL wiki October 2013)");
+        match.Advance(0.26); // a hero takes a buff's stats at the start of his next 0.25 s pass (HeroStatsService.SettleStats)
+        TestAssert.Near(baseArmor + 45.0, match.Ally.Armor, 1e-6, "rank 2 armor +45 (LoL wiki October 2013: 25 / 45 / 65 / 85 / 105)");
         TestAssert.True(match.Log.Assists.Any(line => line.Contains("Soraka->Ally", StringComparison.Ordinal)), "the support is credited with an assist marker");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
 
-        // Casting again renews the live buff: five fresh seconds, still +50 (not stacked).
-        match.Advance(3.0);
+        // Casting again renews the live buff: three fresh seconds, still +45 (not stacked).
+        match.Advance(2.0);
         match.Refill();
         TestAssert.True(match.Cast(1, match.Ally), "second W");
         match.Advance(0.4);
         TestAssert.Equal(1, match.Ally.Buffs.Count(buff => buff.Name == "AstralBlessing"), "one buff");
-        TestAssert.Near(baseArmor + 50.0, match.Ally.Armor, 1e-6, "renewing does not stack the armor");
-        TestAssert.True(Buff(match.Ally, "AstralBlessing")!.ExpiresAt > 4.5, "the renewal refreshed the duration");
-        match.Advance(5.1);
-        TestAssert.True(Buff(match.Ally, "AstralBlessing") is null, "the buff ends after five seconds");
+        TestAssert.Near(baseArmor + 45.0, match.Ally.Armor, 1e-6, "renewing does not stack the armor");
+        TestAssert.True(Buff(match.Ally, "AstralBlessing")!.ExpiresAt > 2.5, "the renewal refreshed the duration");
+        match.Advance(3.1 + HolderPass150.Lag);
+        TestAssert.True(Buff(match.Ally, "AstralBlessing") is null, "the buff ends after three seconds");
         TestAssert.Near(baseArmor, match.Ally.Armor, 1e-6, "armor restored");
 
         // Self cast is legal (Flags carry no NotAffectSelf): she heals herself and takes the armor.
@@ -527,8 +532,8 @@ public static class BbSorakaChecks
         var selfArmor = match.Soraka.Armor;
         match.Refill();
         TestAssert.True(match.Cast(1, match.Soraka), "W on herself");
-        match.Advance(0.4);
-        TestAssert.Near(selfArmor + 50.0, match.Soraka.Armor, 1e-6, "self armor");
+        match.Advance(0.4 + 0.26); // the windup, then her next stats pass
+        TestAssert.Near(selfArmor + 45.0, match.Soraka.Armor, 1e-6, "self armor");
         TestAssert.True(match.Soraka.Health > 10.0 + 100.0, "self heal");
 
         // Losing the target during the windup refunds the cast (owner decision, 29 September 2026).
@@ -556,18 +561,18 @@ public static class BbSorakaChecks
         var damage = Table(infuse.First(block => block.Function == "BBApplyDamage"), "DamageByLevel");
         var silence = Table(infuse.First(block => block.Function == "BBApplySilence"), "DurationByLevel");
         var data = GameData.Default.Spell("Infuse", 5);
-        TestAssert.Equal([25.0, 50.0, 75.0, 100.0, 125.0], mana, "Infuse.luaobj mana restored");
+        TestAssert.Equal([40.0, 80.0, 120.0, 160.0, 200.0], mana, "Infuse.luaobj mana restored (LoL wiki October 2013: 40 / 80 / 120 / 160 / 200)");
         TestAssert.Equal([50.0, 100.0, 150.0, 200.0, 250.0], damage, "Infuse.luaobj damage");
         TestAssert.Equal([1.5, 1.75, 2.0, 2.25, 2.5], silence, "Infuse.luaobj silence seconds");
         for (var rank = 1; rank <= 5; rank++)
         {
-            TestAssert.Equal(mana[rank - 1], data.EffectNumber(1, rank), $"Infuse.inibin Effect1 rank {rank}");
+            TestAssert.Equal(mana[rank - 1], data.EffectNumber(5, rank), $"Infuse.inibin Effect5 rank {rank} (3.12)");
             TestAssert.Equal(silence[rank - 1], data.EffectNumber(2, rank), $"Infuse.inibin Effect2 rank {rank}");
             TestAssert.Equal(damage[rank - 1], data.EffectNumber(3, rank), $"Infuse.inibin Effect3 rank {rank}");
         }
-        TestAssert.Near(0.75, data.Coefficient, 1e-6, "Infuse.inibin Coefficient");
-        TestAssert.Near(0.75, infuse.First(block => block.Function == "BBApplyDamage").Number("SpellDamageRatio")!.Value, 1e-12,
-            "Infuse.luaobj SpellDamageRatio");
+        TestAssert.Near(0.6, data.Coefficient, 1e-6, "Infuse.inibin Coefficient (3.12; LoL wiki October 2013: 60% AP)");
+        TestAssert.Near(0.6, infuse.First(block => block.Function == "BBApplyDamage").Number("SpellDamageRatio")!.Value, 1e-12,
+            "Infuse.luaobj SpellDamageRatio (LoL wiki October 2013: 60% AP)");
 
         using var match = new Match();
         match.GiveAbilityPower();
@@ -586,18 +591,18 @@ public static class BbSorakaChecks
         match.Advance(0.3);
         // Batch 340: the cooldown starts at the cast frame (DoCast_ClientAndServer -> ApplyCostsOfSpell), not the press.
         TestAssert.Near(10.0, match.Soraka.SpellCooldowns[2] + 0.4 - CastDelay("Infuse"), Step + 1e-6, "cooldown 10 s");
-        TestAssert.Near(100.0, match.Ally.Mana, 1.0, "rank 4 gives the ally 100 mana");
-        TestAssert.Near(150.0, match.Soraka.Mana, 1.0, "and Soraka herself 100 more");
-        TestAssert.True(match.Log.Effects.Count(line => line.Contains("soraka_infuse_ally_tar.troy", StringComparison.Ordinal)) == 2,
-            "the ally effect plays on both");
+        TestAssert.Near(160.0, match.Ally.Mana, 1.0, "rank 4 gives the ally 160 mana (Infuse 3.12: 40 / 80 / 120 / 160 / 200)");
+        TestAssert.Near(50.0, match.Soraka.Mana, 1.0, "and Soraka herself none (V1.0.0.134: no longer affects Soraka when cast on allies; 150/scripts/Patches/Infuse.lua)");
+        TestAssert.True(match.Log.Effects.Count(line => line.Contains("soraka_infuse_ally_tar.troy", StringComparison.Ordinal)) == 1,
+            "the ally effect plays on the ally only (150/scripts/Patches/Infuse.lua: no mana for Soraka, no mark of it)");
         TestAssert.True(match.Log.Assists.Any(line => line.Contains("Soraka->Ally", StringComparison.Ordinal)), "assist marker for the ally");
 
-        // On herself: one portion only.
+        // On herself: refused (V1.0.0.134 "cannot be cast on self"; LoL wiki October 2013: "Soraka cannot use Infuse on herself").
         match.Soraka.Mana = 50.0;
         match.Soraka.SpellCooldowns[2] = 0.0;
-        TestAssert.True(match.Cast(2, match.Soraka), "E on herself");
+        TestAssert.False(match.Cast(2, match.Soraka), "E on herself is refused");
         match.Advance(0.4);
-        TestAssert.Near(150.0, match.Soraka.Mana, 1.0, "a self cast restores 100 once");
+        TestAssert.Near(50.0, match.Soraka.Mana, 1.0, "and restores nothing");
 
         // On an enemy: magic damage plus the global Silence.
         match.Advance(10.0);
@@ -608,7 +613,7 @@ public static class BbSorakaChecks
         TestAssert.True(Buff(match.Foe, "Silence") is null, "the silence waits for the windup");
         match.Advance(0.3);
         var hit = HitsOn(match, "Foe").Single(item => item.Kind == "Spell");
-        TestAssert.Near(200.0 + 0.75 * ap, hit.Raw, 1e-6, "rank 4 damage 200 + 0.75 AP, DAMAGESOURCE_SPELL");
+        TestAssert.Near(200.0 + 0.6 * ap, hit.Raw, 1e-4, "rank 4 damage 200 + 0.6 AP, DAMAGESOURCE_SPELL (LoL wiki October 2013)");
         TestAssert.Near(Mitigated(hit.Raw, match.Foe.SpellBlock), hit.Dealt, 1e-6, "magic damage is mitigated by spell block");
         var silenced = Buff(match.Foe, "Silence");
         TestAssert.True(silenced is { Type: BuffType.Silence }, "the Silence buff is on the enemy");
@@ -653,7 +658,7 @@ public static class BbSorakaChecks
             1e-12, "Wish.luaobj healing ratio");
         TestAssert.Near(0.7, data.Coefficient, 1e-6, "Wish.inibin Coefficient");
         TestAssert.Equal([100.0, 175.0, 250.0], data.ManaCosts.ToArray(), "Wish mana costs");
-        TestAssert.Equal([120.0, 110.0, 100.0], data.Cooldowns.ToArray(), "Wish cooldowns");
+        TestAssert.Equal([160.0, 145.0, 130.0], data.Cooldowns.ToArray(), "Wish cooldowns (Wish.inibin 3.12)");
         TestAssert.Near(25000.0, data.CastRange, 1e-9, "Wish.inibin CastRange is global");
 
         using var match = new Match();
@@ -675,7 +680,7 @@ public static class BbSorakaChecks
         match.Advance(0.2);
         // Batch 340: the cast frame pays (DoCast_ClientAndServer -> ApplyCostsOfSpell), not the press.
         TestAssert.Near(mana - 175.0, match.Soraka.Mana, 0.5, "rank 2 costs 175 mana");
-        TestAssert.Near(110.0, match.Soraka.SpellCooldowns[3] + 0.4 - CastDelay("Wish"), Step + 1e-6, "rank 2 cooldown 110 s");
+        TestAssert.Near(145.0, match.Soraka.SpellCooldowns[3] + 0.4 - CastDelay("Wish"), Step + 1e-6, "rank 2 cooldown 145 s (Wish.inibin 3.12)");
         var amount = 320.0 + 0.7 * ap;
         TestAssert.Near(Math.Min(match.Ally.MaxHealth, 10.0 + amount), match.Ally.Health, 1.0, "the far ally gets 320 + 0.7 AP");
         TestAssert.Near(match.Soraka.MaxHealth, match.Soraka.Health, 1e-6, "Soraka is healed too (no NotAffectSelf)");
@@ -783,8 +788,8 @@ public static class BbSorakaChecks
         TestAssert.Equal([5, 5, 5, 3], soraka.SpellRanks.ToArray(), "all ranks reachable at level 18");
         TestAssert.False(match.Runtime.Spells.RankUp(soraka, 3), "R stops at rank 3");
 
-        var cooldowns = new[] { new[] { 2.5, 2.5, 2.5, 2.5, 2.5 }, new[] { 20.0, 20, 20, 20, 20 }, new[] { 10.0, 10, 10, 10, 10 }, new[] { 120.0, 110, 100 } };
-        var manaCosts = new[] { new[] { 35.0, 40, 45, 50, 55 }, new[] { 90.0, 110, 130, 150, 170 }, new[] { 0.0, 0, 0, 0, 0 }, new[] { 100.0, 175, 250 } };
+        var cooldowns = new[] { new[] { 2.5, 2.5, 2.5, 2.5, 2.5 }, new[] { 20.0, 20, 20, 20, 20 }, new[] { 10.0, 10, 10, 10, 10 }, new[] { 160.0, 145, 130 } };
+        var manaCosts = new[] { new[] { 20.0, 35, 50, 65, 80 }, new[] { 80.0, 110, 140, 170, 200 }, new[] { 0.0, 0, 0, 0, 0 }, new[] { 100.0, 175, 250 } };
         for (var slot = 0; slot < 4; slot++)
         {
             var data = GameData.Default.Spell(GameData.Default.Champion("Soraka").SpellNames[slot], slot == 3 ? 3 : 5);
@@ -800,7 +805,7 @@ public static class BbSorakaChecks
             match.Soraka.Position = new Position2(7000, 7000);
             TestAssert.True(match.Cast(slot), $"slot {slot} cast");
             // Batch 340: a windup's cooldown starts at its cast frame (0 for an instacast).
-            match.Advance(CastDelay(GameData.Default.Champion("Soraka").SpellNames[slot]));
+            match.Advance(CastDelay(GameData.Default.Champion("Soraka").SpellNames[slot]) + Step); // the windup counts from the cast packet, one step after the press
             TestAssert.Near(cooldowns[slot][soraka.SpellRanks[slot] - 1] * 0.9, soraka.SpellCooldowns[slot], Step + 1e-6, $"slot {slot} cooldown with 10% reduction");
             match.Advance(0.5);
         }

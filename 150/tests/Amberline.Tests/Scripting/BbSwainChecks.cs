@@ -56,7 +56,7 @@ public static class BbSwainChecks
         foreach (var name in new[] { "CharScriptSwain", "SwainBeam", "SwainBeamDamage", "SwainShadowGrasp", "SwainShadowGraspRoot", "SwainTorment",
                      "SwainMetamorphism", "SwainDampeningFieldMana", "SwainBeamSelf", "SwainBeamTransition" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
-        TestAssert.Equal(47, closure.ScriptNames.Count(), "the closure is 47 scripts: the character, four spells, the passive and the scripts they reference");
+        TestAssert.Equal(51, closure.ScriptNames.Count(), "the closure is 51 scripts: the character, four spells, the passive and the scripts they reference (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         TestAssert.Equal(8, closure.ScriptNames.Count(name => SystemBuffs.Contains(name, StringComparer.OrdinalIgnoreCase)),
             "eight of them are the shared system buffs");
 

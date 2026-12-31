@@ -47,7 +47,8 @@ public static partial class ChampionLiveRegressionChecks
         bool Armed() => hero.Buffs.Any(b => b.Name == "Sheen");
         match.Runtime.Tick(0.1);
         TestAssert.False(Armed(), "not during the windup");
-        match.Runtime.Tick(0.3);
+        // 0.35 s: the missile has left (0.25 s) and has not reached the foe yet; Mystic Shot's hit applies Sheen and takes it off.
+        match.Runtime.Tick(0.25);
         TestAssert.True(Armed(), "armed once the missile has left");
     }
 }

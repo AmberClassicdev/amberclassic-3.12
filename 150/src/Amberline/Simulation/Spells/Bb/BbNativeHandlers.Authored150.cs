@@ -9,13 +9,14 @@ namespace Amberline.Simulation.Spells.Bb;
 /// </summary>
 internal sealed partial class BbNativeHandlers
 {
-    private static readonly HashSet<string> Authored150Bound = new(StringComparer.Ordinal) { "BBGetAttacksPerSecond312", "BBSetBuffCounter312", "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBSetSpellAmmo312", "BBSpellOffsetUnit312", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150" };
+    private static readonly HashSet<string> Authored150Bound = new(StringComparer.Ordinal) { "BBGetBuffAttackDamage312", "BBGetAttacksPerSecond312", "BBSetBuffCounter312", "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBSetSpellAmmo312", "BBSetPassiveCooldown312", "BBForEachUnitBehind312", "BBSpellOffsetUnit312", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150" };
 
     private bool ExecuteAuthored150(BbCall call)
     {
         switch (call.Function)
         {
             case "BBGetSpellEffect": GetSpellEffect(call); return true;
+            case "BBGetBuffAttackDamage312": GetBuffAttackDamage312(call); return true;
             case "BBSetSlotRange312": SetSlotRange312(call); return true;
             case "BBGetSpellCoefficient": GetSpellCoefficient(call); return true;
             case "BBTurnLineMissile": TurnLineMissile(call); return true;
@@ -40,6 +41,8 @@ internal sealed partial class BbNativeHandlers
             case "BBLeapAttack150": LeapAttack150(call); return true;
             case "BBSetBuffCounter312": SetBuffCounter312(call); return true;
             case "BBSetSpellAmmo312": SetSpellAmmo312(call); return true;
+            case "BBSetPassiveCooldown312": SetPassiveCooldown312(call); return true;
+            case "BBForEachUnitBehind312": ForEachUnitBehind312(call); return true;
             case "BBSpellOffsetUnit312": SpellOffsetUnit312(call); return true;
             default: return false;
         }
@@ -89,6 +92,65 @@ internal sealed partial class BbNativeHandlers
     {
         if (Unit(call, "OwnerVar") is not { } owner) return;
         Spells.Effects.SendSpellAmmo(owner, (int)Sum(call, "SlotNumber"), (int)Sum(call, "Ammo"), Sum(call, "Remaining"), Sum(call, "Total"));
+    }
+
+    /// <summary>
+    /// NOT RETAIL <c>BBSetPassiveCooldown312</c> (<c>OwnerVar</c>, <c>Duration</c> or <c>DurationVar</c>, <c>KeepTotal</c>): starts the timer on the hero's
+    /// passive icon, ready again <c>Duration</c> seconds from now (<c>mPassiveCooldownEndTime</c> and <c>mPassiveCooldownTotalTime</c>, sent to the clients
+    /// at once). Riot's 3.12 server set both fields as the passive was used (Blast Shield: the end 18, 13 or 8 s after each of 84 shields of one replay,
+    /// the length the same); its script call is not in the shipped files (the 3.12 scripts carry no code).
+    /// <c>KeepTotal = true</c> moves the end only and keeps the length (Ki Strike's timer, shortened by Shen's attacks; an end already past is now).
+    /// Otherwise a duration of 0 or less clears the timer as Riot's server did when Mana Barrier's and Cell Division's waits ran out: the end now, the
+    /// length 0 (3.12 replays: 5 of 5 and 10 of 10; the 2 other Cell Divisions were still waiting when their recordings ended).
+    /// </summary>
+    private void SetPassiveCooldown312(BbCall call)
+    {
+        if (Unit(call, "OwnerVar") is not { UnitType: UnitType.Hero } owner) return;
+        var duration = Sum(call, "Duration");
+        var now = Spells.CurrentTime;
+        if (call.Value("KeepTotal") is true)
+            owner.PassiveCooldownEndTime = now + Math.Max(0.0, duration);
+        else
+        {
+            owner.PassiveCooldownTotalTime = duration > 0.0 ? duration : 0.0;
+            owner.PassiveCooldownEndTime = now + Math.Max(0.0, duration);
+        }
+        Spells.Effects.SendPassiveCooldown(owner);
+    }
+
+    /// <summary>
+    /// NOT RETAIL <c>BBForEachUnitBehind312</c> (<c>AttackerVar</c>, <c>CenterVar</c>, <c>FacingVar</c>, <c>Radius</c>, <c>Range</c>, <c>Angle</c> (each
+    /// with its <c>Var</c>), <c>Flags</c>, <c>IteratorVar</c>, sub-blocks): runs the blocks once for every unit the flags admit (the area gate of
+    /// <c>BBForEachUnitInTargetArea</c>) that stands within <c>Radius</c> of the centre unit, or in the cone that starts at the centre unit and opens
+    /// toward <c>FacingVar</c> (a unit or a point), <c>Range</c> long and <c>Angle</c> degrees to each side, widened by half each unit's width (the
+    /// client's cone test, <see cref="Cone.Contains"/>). Each unit once. Excessive Force (ViE): the shipped scripts have no call that places a cone
+    /// on another unit than the caster.
+    /// </summary>
+    private void ForEachUnitBehind312(BbCall call)
+    {
+        var attacker = Unit(call, "AttackerVar");
+        if (Unit(call, "CenterVar") is not { } centre) return;
+        var facing = call.Table("FacingVarTable", create: false)[call.Value("FacingVar")] switch
+        {
+            Entity unit => unit.Position,
+            BbTable point => BbSpellHost.Ground(point),
+            _ => throw new BbRuntimeException("BBForEachUnitBehind312 has no facing point"),
+        };
+        var origin = centre.Position;
+        var direction = new Position2(facing.X - origin.X, facing.Z - origin.Z);
+        var radius = Sum(call, "Radius");
+        var range = Sum(call, "Range");
+        var angle = Sum(call, "Angle");
+        var flags = (call.Value("Flags") as string ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        var iterator = call.Value("IteratorVar") ?? throw new BbRuntimeException("BBForEachUnitBehind312 has no IteratorVar");
+        var picked = BbSpellTargeting.Area(Spells, attacker, origin, Math.Max(radius, range), flags, structures: true)
+            .Where(unit => BbSpellTargeting.InCircle(unit, origin, radius) || Cone.Contains(Spells.Data, unit, origin, direction, range, angle))
+            .ToList();
+        foreach (var unit in picked)
+        {
+            call.Scope.Vars[iterator] = unit;
+            call.ExecuteSubBlocks();
+        }
     }
 
     /// <summary>
@@ -388,6 +450,18 @@ internal sealed partial class BbNativeHandlers
         }
         StoreOut(call, "Position", _host.Point(position));
         StoreOut(call, "Moving", moving);
+    }
+
+    /// <summary>
+    /// NOT RETAIL. <c>BBGetBuffAttackDamage312</c>: <c>DestVar</c> = the flat attack damage that the buff <c>BuffName</c> gives <c>TargetVar</c> in the
+    /// stats he has now (0 without the buff, or before his stats count it).
+    /// </summary>
+    private void GetBuffAttackDamage312(BbCall call)
+    {
+        var name = call.Value("BuffName") as string;
+        StoreOut(call, "Dest", Unit(call, "TargetVar") is { } unit
+            ? BbSpellHost.StatBuffs(unit).Where(buff => string.Equals(buff.Name, name, StringComparison.OrdinalIgnoreCase)).Sum(buff => buff.Payload.AttackDamage)
+            : 0.0);
     }
 
     /// <summary>

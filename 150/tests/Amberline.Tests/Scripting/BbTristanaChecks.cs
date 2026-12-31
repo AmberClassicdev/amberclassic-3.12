@@ -45,11 +45,14 @@ public static class BbTristanaChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Tristana");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(30, closure.ScriptNames.Count(), "the closure is 30 scripts");
+        TestAssert.Equal(33, closure.ScriptNames.Count(), "the closure is 33 scripts (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         // The passive's inibin name has a space ("Draw a Bead (Passive)"); the resolver names it "Draw a Bead". The character script adds the script
         // DrawABead, as it does for Zilean's Heightened Learning.
         var dangling = string.Join(",", closure.Dangling.Select(item => item.Name));
-        TestAssert.Equal("Draw a Bead", dangling, "one dangling name, the passive's inibin name");
+        // 3.12.0.258 ships Spells/Draw a Bead.inibin: the name is a record without a script, not a dangling name.
+        TestAssert.Equal("", dangling, "no dangling name");
+        TestAssert.True(closure.DataOnly.Contains("Draw a Bead", StringComparer.OrdinalIgnoreCase),
+            "the passive's inibin name is a record without a script (3.12 Spells/Draw a Bead.inibin)");
 
         var hero = new Entity { ChampionName = "Tristana" };
         TestAssert.Equal(["RapidFire", "RocketJump", "DetonatingShot", "BusterShot"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -59,7 +62,7 @@ public static class BbTristanaChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Tristana")!;
-        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 1350, Id: 18, RetailBot: false }, "playable as an adc for 1350 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 1350, Id: 18, RetailBot: true }, "playable as an adc for 1350 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Tristana)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Tristana"), "listed once");
     }
 

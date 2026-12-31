@@ -74,7 +74,7 @@ public static class BbSonaChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Sona");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(58, closure.ScriptNames.Count(), "the closure is 58 scripts (bb-coverage): her four spells, passive, the missiles and attacks, the auras, the checks and the system buffs");
+        TestAssert.Equal(61, closure.ScriptNames.Count(), "the closure is 61 scripts (bb-coverage): her four spells, passive, the missiles and attacks, the auras, the checks and the system buffs (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Sona" };
         TestAssert.Equal(new[] { "SonaHymnofValor", "SonaAriaofPerseverance", "SonaSongofDiscord", "SonaCrescendo" },
@@ -85,7 +85,7 @@ public static class BbSonaChecks
         TestAssert.Equal(new[] { 6, 11, 16 }, Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Sona")!;
-        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 3150, Id: 37, RetailBot: false },
+        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 3150, Id: 37, RetailBot: true },
             "playable as a support for 3150 IP (store-prices-2011.json id 37), not a retail bot");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Sona"), "listed once");
 

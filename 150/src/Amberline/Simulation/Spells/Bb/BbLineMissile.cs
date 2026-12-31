@@ -82,6 +82,10 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
     // NOT RETAIL (150/scripts), LineMissileEndsShortOfHit312: a line destroyed on a hit ends on its own path, this far before the struck unit's
     // centre, instead of at the centre. Karma's Inner Flame in the replays of 3.11 and 3.12 (99 bursts). The shipped scripts never set it.
     private readonly double? _shortOfHit;
+    // NOT RETAIL (150/scripts), LineMissileMeetsAtUnit312: the line does not look ahead (Advance). The shipped scripts never set it.
+    private readonly bool _meetsAtUnit;
+    // NOT RETAIL (150/scripts), LineMissileReachesAhead312: the line meets a unit this far before the step ahead of its head would (ViQMissile).
+    private readonly double _reachAhead;
     private Position2 _direction;
 
     public BbLineMissile(Action<BbLineMissile> forget, BbSpellHost host, BbScript script, string spellName, Entity caster, int slot, int rank,
@@ -113,6 +117,8 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
             script.Global("LineMissileEndsAtTargetPoint150") is Amberline.Scripting.BuildingBlocks.BbValue.Number { Value: not 0.0 };
         _meetsBuff = (script.Global("LineMissileMeetsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
         _skipsBuff = (script.Global("LineMissileSkipsBuff150") as Amberline.Scripting.BuildingBlocks.BbValue.Text)?.Value;
+        _meetsAtUnit = script.Global("LineMissileMeetsAtUnit312") is not null;
+        _reachAhead = (script.Global("LineMissileReachesAhead312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value ?? 0.0;
         _shortOfHit = (script.Global("LineMissileEndsShortOfHit312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value;
         _offMap = (script.Global("LineMissileLeavesMap312") as Amberline.Scripting.BuildingBlocks.BbValue.Number)?.Value ?? 0.0;
         _speed = data.MissileSpeed;
@@ -189,6 +195,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
             return false;
         }
         var left = dt;
+        _frame = dt;
         if (_holdFlight)
         {
             _holdFlight = false;
@@ -208,6 +215,12 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         // A launched missile survives its caster's death (stock missile updates need the caster object, not a living caster).
         var remainingDistance = _bounceByAccel ? FlyBraking(system, left) : FlyChanging(left);
         if (_tracked is not null) return Track(system, remainingDistance);
+        // A line that leaves in this step already meets the units of its first step (see Advance).
+        if (_launched && remainingDistance <= 1e-9 && LooksAhead)
+        {
+            Advance(system, _position, 0.0);
+            if (_flight.Destroyed) return Finish(system);
+        }
         // Reconstruction: a pass can turn and meet the first units of the next in one step; the loop keeps the step's leftover.
         for (var pass = 0; pass < 3 && remainingDistance > 1e-9; pass++)
         {
@@ -276,7 +289,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         // Queued before this step's projectile phase (an order's cast, Kha'Zix's E): the phase would fly an announced line before the flush
         // that carries its creation, so it waits one tick (batch 713). Riot 151: KhazixEInvisMissile (0x3A) before the leap's 0x61 (replay
         // 079770ba); the script casts the missile before its BBMove.
-        _holdFlight = LaunchNow(spells) && !spells.LineLaunchWindowOpen;
+        _castByOrder = _holdFlight = LaunchNow(spells) && !spells.LineLaunchWindowOpen;
     }
 
     private bool _holdFlight;
@@ -530,18 +543,31 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         // line's launch point instead of where the head was a tick ago. The whole line behind the head is tested on every step, so a unit that
         // walks into the path after the head has gone by is still struck (once: the hit set), and a unit standing behind the head at the cast is
         // met by the first step. The bounce pass keeps its own sweep.
-        var old = _fromStart && !_returning ? _origin : _position;
+        // 3.11 and 3.12 replays: the line meets a unit in the step before the one that takes its head past the unit's centre. Units at rest, the
+        // head being the speed times the time since the missile's packet: 26 before the centre for Aatrox's cone (1250 a second, 531 hits), 30 for
+        // Mystic Shot (2000, 464 hits), 17 for Light Binding (1200, 118 hits), a half step each time, and between 0 and one step. A line
+        // cast by the player's order itself is one step further, from one to two steps (Hate Spike 1 259 hits, Izuna 445, Piercing Arrow 427,
+        // Transcendent Blades 186, Howling Gale 139): it had already flown in the step of its packet. Ours flies from the next one (AnnounceLaunch,
+        // batch 713, for the client's copy), so its contact looks two steps ahead.
+        var ahead = LooksAhead;
+        var old = _fromStart && !_returning ? _origin : ahead ? Along(_swept) : _position;
         _stepStart = _traveled;
         _traveled += _returning ? 0.0 : step;
+        var until = next;
+        if (ahead)
+        {
+            _swept = Math.Max(_swept, Math.Min(_range, _traveled + (_castByOrder ? 2.0 : 1.0) * _speed * _frame));
+            until = Along(_swept + _reachAhead);
+        }
         if (!_returning && _tracked is null && _range > 1e-9) _flight.FlownShare = Math.Min(1.0, _traveled / _range);
         // The width counts across the line only: the head has to reach the unit's centre (LineContact). Urgot's swap arrows, wider than they are
         // long, fly from one champion to the other by the same rule (batch 582 gave them their own).
         // A tracking line meets the unit it tracks on arrival only (Track, batch 707).
-        var hits = _contact.Met(system.World.Entities.Values, old, next, _width,
+        var hits = _contact.Met(system.World.Entities.Values, old, until, _width,
             unit => !_hit.Contains(unit.NetId) && !ReferenceEquals(unit, _tracked) && Admissible(system, unit));
         // The step's hits and its update hooks run in the order the head reaches them: an update that destroys the line (Jayce's Shock Blast at the
         // Acceleration Gate) does not take the hits of the units the head passed before it. Reconstruction: retail's order is server-only.
-        var behind = ChampionSpellSupport.Distance(old, _position);
+        var behind = ((_position.X - old.X) * _direction.X) + ((_position.Z - old.Z) * _direction.Z);
         var struck = 0;
         void StrikeUpTo(double flown)
         {
@@ -556,6 +582,20 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
         _flight.Move(next, before: StrikeUpTo);
         StrikeUpTo(double.PositiveInfinity);
     }
+
+    /// <summary>
+    /// On its way out a line looks ahead of its head (Advance). Not a line whose speed changes by <c>MissileAccel</c> (Orb of Deception, 2 238 hits, and Whirling
+    /// Death met their units when ours did without it), nor a line that tracks a unit, comes back, or watches its way for a script
+    /// (<c>MissileUpdateDistanceInterval150</c>: Shock Blast is replaced at the Acceleration Gate before it meets what stands behind it).
+    /// </summary>
+    private bool LooksAhead => !_returning && _tracked is null && _accel == 0.0 && !_meetsAtUnit && !_flight.WatchesItsWay;
+
+    private Position2 Along(double distance) => _origin + new Position2(_direction.X * distance, _direction.Z * distance);
+
+    /// <summary>How far from the start the contact has looked, and the length of the current step.</summary>
+    private double _swept;
+    private bool _castByOrder;
+    private double _frame;
 
     private bool Admissible(SpellSystem system, Entity unit) =>
         BbSpellTargeting.Admits(Caster, unit, _flags) && system.Combat.IsTargetable(unit, null) &&

@@ -30,7 +30,7 @@ public static class BbRenektonChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Renekton");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(40, closure.ScriptNames.Count(), "the closure is 40 scripts (his four spells and their helpers, the passive, the system buffs)");
+        TestAssert.Equal(43, closure.ScriptNames.Count(), "the closure is 43 scripts (his four spells and their helpers, the passive, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Renekton" };
         TestAssert.Equal(["RenektonCleave", "RenektonPreExecute", "RenektonSliceAndDice", "RenektonReignOfTheTyrant"],

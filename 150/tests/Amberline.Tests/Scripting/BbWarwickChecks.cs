@@ -56,9 +56,12 @@ public static class BbWarwickChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Warwick");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(32, closure.ScriptNames.Count(), "the closure is 32 scripts: his own, the spells, the global Suppression and GlobalDrain, the bot fortify and disconnect helpers, and the 1.0.0.150 EternalThirstBuff");
+        TestAssert.Equal(35, closure.ScriptNames.Count(), "the closure is 35 scripts: his own, the spells, the global Suppression and GlobalDrain, the bot fortify and disconnect helpers, and the 1.0.0.150 EternalThirstBuff (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         // The passive's inibin name has a space ("Eternal Thirst"); the character script adds the buff EternalThirstIcon itself (the same as Zilean's passive).
-        TestAssert.Equal(["Eternal Thirst"], closure.Dangling.Select(dangling => dangling.Name).ToArray(), "one dangling name: the passive's spaced inibin name");
+        // 3.12.0.258 ships Spells/Eternal Thirst.inibin: the name is a record without a script, not a dangling name.
+        TestAssert.Equal(0, closure.Dangling.Count, "no dangling name");
+        TestAssert.True(closure.DataOnly.Contains("Eternal Thirst", StringComparer.OrdinalIgnoreCase),
+            "the passive's spaced inibin name is a record without a script (3.12 Spells/Eternal Thirst.inibin)");
 
         var hero = new Entity { ChampionName = "Warwick" };
         TestAssert.Equal(["HungeringStrike", "HuntersCall", "BloodScent", "InfiniteDuress"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),

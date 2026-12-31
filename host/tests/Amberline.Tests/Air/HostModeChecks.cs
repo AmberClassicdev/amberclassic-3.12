@@ -214,6 +214,13 @@ public static class HostModeChecks
             $"{mode} logs to the console only: {string.Join(", ", providers)}");
     }
 
+    /// <summary>
+    /// 3.12 line: the Platform's start reads the champion list of its AIR folder once, to warn about an AIR folder of an older line
+    /// (150/src/Amberline.Platform/Program.cs). It can only when the folder holds a real AirGeneratedContent.swf, not the fixture's stub.
+    /// </summary>
+    internal static bool StartReadsChampionList(string air) =>
+        new FileInfo(Path.Combine(air, "assets", "swfs", "AirGeneratedContent.swf")) is { Exists: true, Length: > 1 };
+
     internal static bool ChampionCatalogLoaded() =>
         typeof(ChampionCatalog).GetField("_loaded", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is { } lazy &&
         lazy.GetType().GetProperty("IsValueCreated")?.GetValue(lazy) is true;

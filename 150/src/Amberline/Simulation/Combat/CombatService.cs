@@ -284,7 +284,14 @@ public sealed partial class CombatService : IEndOfGameEngine
     internal bool StillClosingUnableToAttack312(Entity attacker, Entity target) =>
         AttackDisabled(attacker) && target.UnitType is not (UnitType.Turret or UnitType.Structure) &&
         !HasCommittedWindup(attacker, target) && CanAttack(attacker, target) &&
-        DistanceSquared(attacker.Position, target.Position) > Math.Pow(Math.Max(0.0, AttackReach(attacker, target) - ChaseDepth150), 2.0);
+        DistanceSquared(attacker.Position, target.Position) > Math.Pow(Math.Max(0.0, AttackReach(attacker, target) - ClosingDepth312(attacker)), 2.0);
+
+    /// <summary>
+    /// 3.12: how far inside its range such a champion walks. A charmed one goes to the charmer: AhriSeduce takes 600 off his range, but only at his
+    /// next update, up to 0.26 s after the charm. Riot's 3.11 to 3.13 replays: 321 charms with a route, and no stop at the edge of the range.
+    /// </summary>
+    internal static double ClosingDepth312(Entity attacker) =>
+        attacker.AnyBuffOrStatus(buff => buff.Type == Amberline.Core.Buffs.BuffType.Charm) ? 600.0 : ChaseDepth150;
 
     /// <summary>
     /// Restores the authoritative combat clock when a match snapshot or a

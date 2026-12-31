@@ -1,3 +1,4 @@
+using Amberline.Data;
 using Amberline.Core;
 using Amberline.Host;
 using Amberline.Platform;
@@ -79,7 +80,9 @@ public static class AirDraftChecks
 
             var bannable = ((ArrayCollection)rpc.Route("DraftA", "gameService", "getChampionsForBan", [])!).Cast<AsObject>().ToArray();
             // Batch 795: the AIR 1.52 rows of 1.0.0.132 (91 champions; 1.45 listed 84).
-            TestAssert.Equal(91, bannable.Length, "one ban entry per champion of the patch");
+            // 3.12: the 116 champions of the release, and the added OldKarma when her files are installed.
+            var served = 116 + (AddedChampions.Served(GameDataPaths.Default, AddedChampions.OldKarma) ? 1 : 0);
+            TestAssert.Equal(served, bannable.Length, "one ban entry per champion of the 3.12 release (and OldKarma with her files)");
             TestAssert.True(bannable.All(entry => entry.TypeName == "com.riotgames.platform.game.ChampionBanInfoDTO"));
             var annieInfo = bannable.Single(entry => Equals(entry["championId"], 1));
             TestAssert.True((bool)annieInfo["owned"] && (bool)annieInfo["enemyOwned"], "both teams own Annie");

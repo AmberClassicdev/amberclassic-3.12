@@ -2,13 +2,13 @@
 
 Serveur pour le client League of Legends 3.12 (jeu 3.12.0.258, AIR 3.12). Projet non officiel, sans lien avec l'éditeur du jeu, en cours.
 
-Ce dépôt contient le code de la version 0.1.14 (30/12/2026).
+Ce dépôt contient le code de la version 0.1.16 (31/12/2026).
 
 ## État
 
 - Connexion, salon, sélection des champions et parties, avec le client 3.12.
 - 116 champions et quatre cartes : Faille de l'invocateur, Twisted Treeline, Crystal Scar, Howling Abyss.
-- Bots sur les quatre cartes, pages de runes et de maîtrises par rôle : ajouts du projet, absents du jeu d'origine.
+- Bots sur les quatre cartes, pages de runes par style et de maîtrises par rôle : ajouts du projet, absents du jeu d'origine.
 - Tout n'a pas été vu dans le vrai client.
 
 ## Contenu du dépôt

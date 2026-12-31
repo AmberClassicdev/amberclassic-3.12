@@ -49,7 +49,7 @@ public static class BbGalioChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Galio");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(33, closure.ScriptNames.Count(), "the closure is 33 scripts (audit bb-coverage: his four spells, the passive, the bulwark heal, the gust's missile, haste and draft, the idol's taunt and marker, and the system buffs)");
+        TestAssert.Equal(40, closure.ScriptNames.Count(), "the closure is 40 scripts (audit bb-coverage: his four spells, the passive, the bulwark heal, the gust's missile, haste and draft, the idol's taunt and marker, and the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Galio" };
         TestAssert.Equal(["GalioResoluteSmite", "GalioBulwark", "GalioRighteousGust", "GalioIdolOfDurand"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -59,7 +59,7 @@ public static class BbGalioChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "Idol of Durand is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Galio")!;
-        TestAssert.True(info is { Playable: true, Role: "tank", DefaultIp: 6300, Id: 3, RetailBot: false }, "playable as a tank for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "tank", DefaultIp: 6300, Id: 3, RetailBot: true }, "playable as a tank for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Galio)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Galio"), "listed once");
     }
 

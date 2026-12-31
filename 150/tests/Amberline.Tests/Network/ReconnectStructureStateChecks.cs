@@ -40,7 +40,7 @@ public static class ReconnectStructureStateChecks
     public static void ReconnectReplaysEveryStructureState()
     {
         var failures = new List<string>();
-        foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline, GameMaps.CrystalScar })
+        foreach (var mapId in new[] { GameMaps.Normal, GameMaps.TwistedTreeline2012, GameMaps.CrystalScar })
         {
             try { failures.AddRange(Run(mapId).Select(failure => $"map {mapId}: {failure}")); }
             catch (Exception failure) { failures.Add($"map {mapId}: {failure.Message}"); }

@@ -60,10 +60,11 @@ public static class InibinSignChecks
                 TestAssert.True(value.AsDouble() < 0, name);
             }
         }
-        // 1.0.0.132: 55 (126: 56); Swain.inibin and SwainNoBird.inibin lose one each, the new TempMovableChar.inibin has one.
-        TestAssert.Equal(55, total, "shipped 16-bit values at or above 0x8000");
+        // 3.12 (game 0.0.0.182): 502 values in 451 files, recounted by an independent reader of the files (1.0.0.132: 55); the three of
+        // 1.0.0.132's GeneralCharacterData.inibin are in GeneralCharacterData_Legacy.inibin.
+        TestAssert.Equal(502, total, "shipped 16-bit values at or above 0x8000");
         TestAssert.Equal(14, perFile["HeroSpawnOffsets.inibin"], "facing degrees");
-        TestAssert.Equal(3, perFile["GeneralCharacterData.inibin"]);
+        TestAssert.Equal(3, perFile["GeneralCharacterData_Legacy.inibin"]);
         TestAssert.Equal(8, perFile["Janna.inibin"]);
         TestAssert.Equal(1, perFile["ChaosTurretShrine.inibin"]);
     }
@@ -75,8 +76,9 @@ public static class InibinSignChecks
         // Data*BaseStaticMPRegen is the stored 65535 on six non-hero characters; the client reads -1. That is
         // retail's data: a negative regen on a unit whose mana the server never regenerates (CombatService only
         // adds mana for positive regen), so the value is a faithful stat, not a behaviour change.
+        // 3.12: eight characters (SyndraSphere and TempMovableChar besides 1.0.0.132's six), read off the files' 16-bit segment.
         foreach (var name in new[] { "MaokaiSproutling", "OdinMinionGraveyardPortal", "OdinMinionSpawnPortal",
-            "OdinQuestIndicator", "OriannaBall", "TeemoMushroom" })
+            "OdinQuestIndicator", "OriannaBall", "SyndraSphere", "TeemoMushroom", "TempMovableChar" })
         {
             var champion = data.Champion(name);
             TestAssert.Equal(-1.0, champion.MpRegen, name + " MpRegen");
@@ -84,9 +86,10 @@ public static class InibinSignChecks
         }
         TestAssert.Near(1.38, data.Champion("Janna").MpRegen, 1e-6, "float-segment regen is unchanged");
 
-        // Data*AttackDelayOffsetPercent -1: raw period 1.6 * (1 - 1) = 0 (clamped to 0.4 s by every period helper).
-        foreach (var name in new[] { "OrderTurretShrine", "ChaosTurretShrine", "OdinOrderTurretShrine",
-            "OdinChaosTurretShrine", "Red_Minion_MechRange" })
+        // Data*AttackDelayOffsetPercent -1: raw period 1.6 * (1 - 1) = 0 (clamped to 0.4 s by every period helper). 3.12: the ten
+        // fountain turrets of the four maps store 65535 (1.0.0.132's Red_Minion_MechRange is not in the 3.12 client).
+        foreach (var name in new[] { "ARAMChaosTurretShrine", "ARAMOrderTurretShrine", "ChaosTurretShrine", "HA_AP_ChaosTurretShrine",
+            "HA_AP_OrderShrineTurret", "OdinChaosTurretShrine", "OdinOrderTurretShrine", "OrderTurretShrine", "TT_ChaosTurret4", "TT_OrderTurret4" })
             TestAssert.Equal(-1.0, data.Champion(name).Raw[InibinReader.KeyHash("Data*AttackDelayOffsetPercent")].AsDouble(),
                 name + " AttackDelayOffsetPercent");
     }
@@ -94,11 +97,11 @@ public static class InibinSignChecks
     [Check("neutral.client-signed-attack-delay-offset")]
     public static void NeutralPeriodUsesTheSignedDelayOffset()
     {
-        // Red_Minion_MechRange stores AttackDelayOffsetPercent as 65535. The unsigned decode gave
-        // 1.6 * 65536 -> clamped to the 5 s maximum; the client's -1 gives 0 -> the 0.4 s minimum.
-        var stats = NeutralStatsCalculator.Calculate(GameData.Default, "Red_Minion_MechRange");
+        // OrderTurretShrine stores AttackDelayOffsetPercent as 65535 (1.0.0.132's Red_Minion_MechRange, the unit this was found on, is not
+        // in the 3.12 client). The unsigned decode gave 1.6 * 65536 -> clamped to the 5 s maximum; the client's -1 gives 0 -> the 0.4 s minimum.
+        var stats = NeutralStatsCalculator.Calculate(GameData.Default, "OrderTurretShrine");
         TestAssert.Near(0.4, stats.AttackPeriod, 1e-12, "attack period");
-        var castOffset = GameData.Default.Champion("Red_Minion_MechRange").Raw[
+        var castOffset = GameData.Default.Champion("OrderTurretShrine").Raw[
             InibinReader.KeyHash("Data*AttackDelayCastOffsetPercent")].AsDouble();
         TestAssert.Near(0.4 * Math.Max(0.0, 0.3 + castOffset), stats.Windup, 1e-12, "windup");
     }
@@ -115,7 +118,7 @@ public static class InibinSignChecks
         var offsets = InibinReader.LoadData("Characters/HeroSpawnOffsets.inibin");
         foreach (var team in new[] { Team.Order, Team.Chaos })
         {
-            var anchor = team == Team.Order ? new Position2(25.902751922607422, 263.5519104003906) : new Position2(13933.7890625, 14170.09375);
+            var anchor = team == Team.Order ? new Position2(25.90276336669922, 263.5519104003906) : new Position2(13933.7890625, 14170.09375); // CentralPoint of the 3.12 LEVELS/Map1/Scene/__Spawn_T1.SCB (1.0.0.150: 25.902751922607422)
             for (var size = 1; size <= 5; size++)
             for (var slot = 0; slot < size; slot++)
             {

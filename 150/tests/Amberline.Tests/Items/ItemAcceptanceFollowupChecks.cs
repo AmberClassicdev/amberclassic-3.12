@@ -116,6 +116,7 @@ public static class ItemAcceptanceFollowupChecks
                 var plainRegen = hero.ManaRegen;
                 runtime.Spells.Tick(1.0 / 30);
                 runtime.Buffs.TickBuffs(hero, 0.5);
+                runtime.HeroStats.SettleStats(hero); // The next update counts the row.
                 runtime.HeroStats.Refresh(hero);
                 var scaled = plainRegen *
                     (usesMana ? 1 + (hero.MaxMana - hero.Mana) / hero.MaxMana : 1);

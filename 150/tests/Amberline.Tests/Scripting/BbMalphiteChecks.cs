@@ -65,7 +65,7 @@ public static class BbMalphiteChecks
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "ranks");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Malphite");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(35, module.ScriptNames.Count, "the Malphite closure is 35 scripts (audit bb-coverage)");
+        TestAssert.Equal(38, module.ScriptNames.Count, "the Malphite closure is 38 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var script in closure.Scripts.Where(item => !SystemBuffs.Contains(item.Name, StringComparer.OrdinalIgnoreCase)))
             foreach (var (hook, block) in script.Script.Walk())

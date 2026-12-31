@@ -63,7 +63,7 @@ public static class BbZileanChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Zilean");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(97, closure.ScriptNames.Count(), "the closure is 97 scripts on 1.0.0.150 (76 on 132): ten of his own, the system buffs and what the Chronoshift tests name (Yorick's revival tree, Tryndamere's Undying Rage, the Heimerdinger, LeBlanc, Shen and Kog'Maw buffs they reach)");
+        TestAssert.Equal(103, closure.ScriptNames.Count(), "the closure is 103 scripts on 1.0.0.150 (76 on 132): ten of his own, the system buffs and what the Chronoshift tests name (Yorick's revival tree, Tryndamere's Undying Rage, the Heimerdinger, LeBlanc, Shen and Kog'Maw buffs they reach) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Zilean" };
         TestAssert.Equal(["TimeBomb", "Rewind", "TimeWarp", "ChronoShift"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -73,7 +73,7 @@ public static class BbZileanChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Zilean")!;
-        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 1350, Id: 26, RetailBot: false }, "playable as a support for 1350 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 1350, Id: 26, RetailBot: true }, "playable as a support for 1350 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Zilean)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Zilean"), "listed once");
 
         // The tables the figures rest on, a second time as literals (the tooltips of fontconfig_en_US agree).

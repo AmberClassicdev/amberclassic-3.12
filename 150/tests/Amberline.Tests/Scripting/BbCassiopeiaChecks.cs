@@ -92,24 +92,29 @@ public static class BbCassiopeiaChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Cassiopeia");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(32, closure.ScriptNames.Count(), "the closure is 32 scripts (audit bb-coverage: 287 blocks, 46 functions, one dangling passive name)");
+        TestAssert.Equal(35, closure.ScriptNames.Count(), "the closure is 35 scripts (audit bb-coverage: 287 blocks, 46 functions, one dangling passive name) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Cassiopeia" };
-        TestAssert.Equal(["CassiopeiaNoxiousBlast", "CassiopeiaMiasma", "CassiopeiaTwinFang", "CassiopeiaPetrifyingGaze"],
+        TestAssert.Equal(["CassiopeiaNoxiousBlast", "CassiopeiaMiasma", "CassiopeiaTwinFang", "CassiopeiaPetrifyingGazeSpell"],
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Cassiopeia.inibin");
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "three spells of five ranks, the ultimate of three");
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "the ultimate is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Cassiopeia")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, Id: 69, RetailBot: false },
-            "playable as a mid laner for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, Id: 69, RetailBot: true },
+            "playable as a mid laner for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Cassiopeia)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Cassiopeia"), "listed once");
 
         // The tables the figures rest on, a second time as literals.
         var poison = Blocks(Script("CassiopeiaNoxiousBlast"), "SelfExecute").First(item => item.Text("DestVar") == "PoisonPerTick");
         TestAssert.Equal(NoxiousPerTick, Numbers(poison.Param("SrcValueByLevel")!), "Noxious Blast's poison per tick by rank (SelfExecute)");
-        var haste = Blocks(Script("CassiopeiaNoxiousBlast"), "OnBuffDeactivate").First(item => item.Text("DestVar") == "MoveSpeedMod");
-        TestAssert.Equal(NoxiousHaste, Numbers(haste.Param("SrcValueByLevel")!), "Noxious Blast's haste by rank (OnBuffDeactivate, Cassiopeia's MoveSpeedMod)");
+        // 3.12 (Patches/CassiopeiaNoxiousBlast.lua): the haste is Effect2 of the spell data, in percent (15 / 17.5 / 20 / 22.5 / 25 in the 3.12 inibin
+        // and on the LoL wiki, October 2013), read by BBGetSpellEffect and divided by 100 into MoveSpeedMod.
+        var haste = Blocks(Script("CassiopeiaNoxiousBlast"), "OnBuffDeactivate").First(item => item.Function == "BBGetSpellEffect" && item.Text("DestVar") == "Haste312");
+        TestAssert.Equal(2.0, haste.Number("Effect") ?? 0.0, "the haste is Effect2");
+        var blast = GameData.Default.Spell("CassiopeiaNoxiousBlast", 5);
+        for (var rank = 1; rank <= 5; rank++)
+            TestAssert.Near(NoxiousHaste[rank - 1], blast.EffectNumber(2, rank) / 100.0, 1e-9, $"Noxious Blast's haste at rank {rank} (3.12 Effect2)");
         // 3.12: the shipped literal, as the replays send it (161 poisons of 161).
         var poisonAdd = Blocks(Script("CassiopeiaNoxiousBlast"), "OnBuffDeactivate").First(item => item.Text("BuffName") == "CassiopeiaNoxiousBlastPoison");
         TestAssert.Equal(3.25, poisonAdd.Number("Duration")!.Value, "Noxious Blast's poison lasts 3.25 seconds (the shipped literal, 3.12 replays)");

@@ -101,9 +101,8 @@ public static class Patch312Wire
             // HandleRespawnPointUpdate: never sent in the six Dominion games recorded in 3.11 (same opcode), and the position the client reads
             // in it (three floats at 0xF, 0x9a9026) has no source.
             0xD2 => null,
-            // MusicCueCommand became InteractiveMusicCommand (an event and a parameter): the cue numbers' new meaning is not established.
             0xD5 => MinimapIcon(p),
-            0xD9 => null,
+            0xD9 => InteractiveMusic(p),
             0xE6 => CreateMonsterCamp(p, units),
             _ => (byte[])p.Clone(),
         };
@@ -111,6 +110,18 @@ public static class Patch312Wire
         output[0] = opcode == 0x47 ? (byte)0x2E : Opcode312(opcode);
         if (opcode is 0x17 or 0x83 && output.Length > 5) output[5] = SlotByte(output[5], UseSlot150, UseSlot312);
         if (opcode == 0x6D && output.Length > 13) output[13] = SlotByte(output[13], UseSlot150, UseSlot312);
+        return output;
+    }
+
+    /// <summary>
+    /// MusicCueCommand (command u8 @5, cue u32 @6) became S2C_InteractiveMusicCommand, 14 bytes, with a parameter u32 @0xA after them. The
+    /// 3.12.0.258 handler passes commands 0, 1 and 2 to Prepare, Begin and End of that cue, and reads the parameter for command 3 only (the
+    /// 3.11 replays leave it uninitialised for the others).
+    /// </summary>
+    private static byte[] InteractiveMusic(byte[] p)
+    {
+        var output = new byte[14];
+        p.AsSpan(0, 10).CopyTo(output);
         return output;
     }
 

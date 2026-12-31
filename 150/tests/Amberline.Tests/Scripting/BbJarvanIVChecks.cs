@@ -53,7 +53,7 @@ public static class BbJarvanIVChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("JarvanIV");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         // 132: APBonusDamageToTowers.luaobj pulls OdinPlayerBuff and MasterySiegeCommanderDebuff into most closures (+10; batch 779).
-        TestAssert.Equal(43, closure.ScriptNames.Count(), "the closure is 43 scripts on 132 (the four spells, the passive and their buffs)");
+        TestAssert.Equal(46, closure.ScriptNames.Count(), "the closure is 46 scripts on 132 (the four spells, the passive and their buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "JarvanIV" };
         TestAssert.Equal(["JarvanIVDragonStrike", "JarvanIVGoldenAegis", "JarvanIVDemacianStandard", "JarvanIVCataclysm"],
@@ -62,7 +62,7 @@ public static class BbJarvanIVChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "Cataclysm is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("JarvanIV")!;
-        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 4800, RetailBot: false }, "playable as a jungler for 4800 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 4800, RetailBot: true }, "playable as a jungler for 4800 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_JarvanIV)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "JarvanIV"), "listed once");
     }
 

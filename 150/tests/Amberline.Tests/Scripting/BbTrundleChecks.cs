@@ -29,7 +29,7 @@ public static class BbTrundleChecks
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         // 132 closure: 33 scripts (126: 23). APBonusDamageToTowers.luaobj now pulls in OdinPlayerBuff, the Odin score buffs,
         // CallForHelp and MasterySiegeCommanderDebuff (+10 for every champion), and the pillar runs GlobalWallPush.
-        TestAssert.Equal(33, closure.ScriptNames.Count(), "the closure is 33 scripts (bb-coverage: his four spells, the passive, the pillar's wall unit's scripts and the system buffs)");
+        TestAssert.Equal(43, closure.ScriptNames.Count(), "the closure is 43 scripts (bb-coverage: his four spells, the passive, the pillar's wall unit's scripts and the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Trundle" };
         TestAssert.Equal(["TrundleTrollSmash", "trundledesecrate", "TrundleCircle", "TrundlePain"],

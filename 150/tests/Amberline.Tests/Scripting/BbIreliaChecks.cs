@@ -25,7 +25,7 @@ public static class BbIreliaChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Irelia");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(34, closure.ScriptNames.Count(), "the closure is 34 scripts");
+        TestAssert.Equal(37, closure.ScriptNames.Count(), "the closure is 37 scripts (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Irelia" };
         TestAssert.Equal(["IreliaGatotsu", "IreliaHitenStyle", "IreliaEquilibriumStrike", "IreliaTranscendentBlades"],
@@ -35,7 +35,7 @@ public static class BbIreliaChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "Transcendent Blades is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Irelia")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 6300, RetailBot: false }, "playable as a top laner for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 6300, RetailBot: true }, "playable as a top laner for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Irelia)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Irelia"), "listed once");
     }
 

@@ -141,6 +141,7 @@ BuffOnHitUnitBuildingBlocks = {
         } },
         { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Wait", Src2Value = 0, DestVar = "ViPassiveReady",
             DestVarTable = "CharVars", MathOp = MO_ADD } },
+        { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "Wait" } },
         { Function = BBGetPAROrHealth, Params = { DestVar = "MaxHealth", OwnerVar = "Owner", Function = GetMaxHealth, PARType = PAR_MANA } },
         { Function = BBMath, Params = { Src1Var = "MaxHealth", Src1Value = 0, Src2Value = 0.1, DestVar = "Shield",
             DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },
@@ -175,30 +176,28 @@ BuffOnHitUnitBuildingBlocks = {
         UpdateAutoAttackTimer = false } },
     { Function = BBGetSpellEffect, Params = { DestVar = "ConeLength", DataField = "CastConeDistance", SpellName = "ViEArea" } },
     { Function = BBGetSpellEffect, Params = { DestVar = "ConeAngle", DataField = "CastConeAngle", SpellName = "ViEArea" } },
-    { Function = BBMath, Params = { Src1Var = "ConeAngle", Src1Value = 0, Src2Value = -1, DestVar = "ConeLeft", MathOp = MO_MULTIPLY } },
-    { Function = BBForEachUnitInTargetArea, Params = { AttackerVar = "Owner", CenterVar = "Owner", Range = 0, RangeVar = "ConeLength",
-        Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ", IteratorVar = "Unit", InclusiveBuffFilter = true }, SubBlocks = {
+    -- 3.11 to 3.13 replays (12 games, 932 units hit beside the target): every unit within 200 of the target, whatever the side, and the units
+    -- in a cone that starts at the target and opens away from Vi, ViEArea's 600 long and 35 degrees each side, widened by half the unit's width
+    -- (none more than 592 from the target, up to 843 from Vi). The 200 is measured, no record carries it.
+    { Function = BBForEachUnitBehind312, Params = { AttackerVar = "Owner", CenterVar = "Main", FacingVar = "Behind", Radius = 200, Range = 0,
+        RangeVar = "ConeLength", Angle = 0, AngleVar = "ConeAngle", Flags = "AffectEnemies AffectNeutral AffectMinions AffectHeroes ",
+        IteratorVar = "Unit" }, SubBlocks = {
       { Function = BBIf, Params = { Src1Var = "Unit", Src2Var = "Main", CompareOp = CO_NOT_EQUAL }, SubBlocks = {
-        { Function = BBGetOffsetAngle, Params = { UnitVar = "Owner", OffsetPointVar = "Unit", OutputAngleVar = "Side" } },
-        { Function = BBIf, Params = { Src1Var = "Side", Src2Var = "ConeAngle", CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
-          { Function = BBIf, Params = { Src1Var = "Side", Src2Var = "ConeLeft", CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-            { Function = BBBreakSpellShields, Params = { TargetVar = "Unit" } },
-            { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Unit", Damage = 0,
-                DamageVar = "Punch", DamageType = PHYSICAL_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
-                SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
-            { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
-              { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_E_tar.troy", BindObjectVar = "Unit", TargetObjectVar = "Unit",
-                  Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
-                  FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
-                  FollowsGroundTilt = false, FacesTarget = false } },
-            } },
-            { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_NOT_HERO }, SubBlocks = {
-              { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_E_Minion_tar.troy", BindObjectVar = "Unit",
-                  TargetObjectVar = "Unit", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
-                  UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
-                  SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
-            } },
-          } },
+        { Function = BBBreakSpellShields, Params = { TargetVar = "Unit" } },
+        { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Unit", Damage = 0,
+            DamageVar = "Punch", DamageType = PHYSICAL_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
+            SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
+        { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
+          { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_E_tar.troy", BindObjectVar = "Unit", TargetObjectVar = "Unit",
+              Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false,
+              FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true,
+              FollowsGroundTilt = false, FacesTarget = false } },
+        } },
+        { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_NOT_HERO }, SubBlocks = {
+          { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_E_Minion_tar.troy", BindObjectVar = "Unit",
+              TargetObjectVar = "Unit", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
+              UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
+              SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
         } },
       } },
     } },

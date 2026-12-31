@@ -34,7 +34,7 @@ public static class BbTaricChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Taric");
-        TestAssert.Equal(29, module.ScriptNames.Count, "the Taric closure is 29 scripts (audit bb-coverage)");
+        TestAssert.Equal(33, module.ScriptNames.Count, "the Taric closure is 33 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var hero = new Entity { ChampionName = "Taric" };
         TestAssert.Equal(["Imbue", "Shatter", "Dazzle", "TaricHammerSmash"],
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Taric.inibin");
@@ -61,10 +61,10 @@ public static class BbTaricChecks
         var spells = GameData.Default.Champion("Taric").SpellNames;
         TestAssert.Equal(["Imbue", "Shatter", "Dazzle", "TaricHammerSmash"], spells.ToArray(), "slot names");
         var snapshot = match.Runtime.HeroStats.Snapshot(match.Hero);
-        TestAssert.Equal([80.0, 50.0, 95.0, 100.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins");
+        TestAssert.Equal([80.0, 50.0, 75.0, 100.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins");
         TestAssert.True(snapshot.CanCastBits1 == uint.MaxValue && snapshot.CanCastBits2 == uint.MaxValue, "cast bits are open");
         var expectedCooldown = new[] { 20.0, 10.0, 14.0, 60.0 };
-        var expectedCost = new[] { 80.0, 50.0, 95.0, 100.0 };
+        var expectedCost = new[] { 80.0, 50.0, 75.0, 100.0 };
         var targets = new Entity?[] { match.Ally, null, match.Foe, null };
         // Imbue is CastType 0 (the client runs its effect at once, no obj_SpellMissile although the inibin lists a MissileSpeed);
         // Dazzle is CastType 1.
@@ -560,7 +560,7 @@ public static class BbTaricChecks
         TestAssert.Equal([5, 5, 5, 3], taric.SpellRanks.ToArray(), "all ranks reachable at level 18");
 
         var cooldowns = new[] { new[] { 20.0, 19, 18, 17, 16 }, new[] { 10.0, 10, 10, 10, 10 }, new[] { 14.0, 13, 12, 11, 10 }, new[] { 60.0, 60, 60 } };
-        var manaCosts = new[] { new[] { 80.0, 95, 110, 125, 140 }, new[] { 50.0, 60, 70, 80, 90 }, new[] { 95.0, 95, 95, 95, 95 }, new[] { 100.0, 100, 100 } };
+        var manaCosts = new[] { new[] { 80.0, 95, 110, 125, 140 }, new[] { 50.0, 50, 50, 50, 50 }, new[] { 75.0, 75, 75, 75, 75 }, new[] { 100.0, 100, 100 } };
         for (var slot = 0; slot < 4; slot++)
         {
             var data = GameData.Default.Spell(GameData.Default.Champion("Taric").SpellNames[slot], slot == 3 ? 3 : 5);

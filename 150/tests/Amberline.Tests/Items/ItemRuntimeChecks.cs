@@ -213,11 +213,13 @@ public static class ItemRuntimeChecks
             production.Tick(0.3);
             TestAssert.True(production.Combat.ApplyHit(attacker.NetId, holder.NetId, 10,
                 DamageType.Physical, DamageSourceKind.Basic), $"{item}: the hit lands");
-            // 3.11 to 3.13 replays: 15 % of the whole attack speed (Patches/Cripple.lua).
+            // 3.11 to 3.13 replays: 15 % of the whole attack speed (Patches/Cripple.lua), from the attacker's next update.
+            production.HeroStats.SettleStats(attacker);
             TestAssert.Near(2 * 0.85, attacker.AttackSpeedMod, 1e-6, $"{item}: the passive takes 15 % of the whole attack speed");
             TestAssert.Equal(item == 3143, attacker.Buffs.Any(buff => buff.Name == "CrippleSlow"), $"{item}: the movement part");
             for (var step = 0; step < 14; step++) production.Tick(0.1);
             TestAssert.Near(2, attacker.AttackSpeedMod, 1e-6, $"{item}: it lasts one second");
+            for (var step = 0; step < 4; step++) production.Tick(0.1); // The slow counts until the update after its end.
         }
 
         var speed = attacker.Speed;
@@ -227,6 +229,7 @@ public static class ItemRuntimeChecks
         BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(1), holder.NetId);
         TestAssert.True(production.Dependencies.Gameplay(new SessionGameplayContext(
             production.Session.Participants[1], holder, 1, request, null, null)), "the Randuin active is accepted");
+        production.HeroStats.SettleStats(attacker);
         // Under 220 the client's speed curve keeps half of the rest.
         TestAssert.Near(0.5 * 0.65 * speed + 110, attacker.Speed, 1e-3, "the active slows by 35%");
         TestAssert.Near(2, attacker.AttackSpeedMod, 1e-6, "the active leaves the attack speed alone");

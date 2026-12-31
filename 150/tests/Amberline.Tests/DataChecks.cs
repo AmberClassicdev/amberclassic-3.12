@@ -157,14 +157,12 @@ public static class DataChecks
         TestAssert.Equal(5, q.Effects[1].Count);
         TestAssert.Near(0.7, q.Coefficient, 0.0001);
         TestAssert.Near(85, q.EffectNumber(1, 1), 0.001);
-        var gatling = data.Spell("GatlingGun");
-        TestAssert.Equal(InibinValueKind.String, gatling.Effects[1][1].Kind);
-        // The shipped text "4.5.0000": the client's float getter reads the numeric prefix (atof), so the amount is 4.5.
-        TestAssert.Equal(4.5, gatling.EffectNumber(1, 2), "GatlingGun effect 1 rank 2 is the atof prefix of 4.5.0000");
+        // 1.0.0.150's GatlingGun shipped an effect "4.5.0000" read by its numeric prefix; no spell of the 3.12 client has an effect that is not a
+        // plain number (every SpellData*Effect*Level*Amount of DATA/Spells scanned), so that case has nothing to check here.
         TestAssert.Equal(3, data.Spell("InfernalGuardian").MaxRank);
 
         var levelOne = data.StatsAtLevel(annie, 1);
-        TestAssert.Near(424, levelOne.MaxHp, 0.001);
+        TestAssert.Near(460, levelOne.MaxHp, 0.001, "3.12 Annie.inibin: BaseHP 384 + HPPerLevel 76");
         TestAssert.Near(300, levelOne.MaxMp, 0.001);
         TestAssert.Equal(1.5, data.NseaiValue("Collision", "MinionMaxCollisionAvoidanceRatio").AsDouble());
         TestAssert.Equal(new System.Numerics.BigInteger(200), data.NseaiValue("Collision", "StuckDelayInMS").AsInteger());

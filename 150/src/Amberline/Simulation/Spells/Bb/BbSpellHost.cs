@@ -720,7 +720,7 @@ internal sealed class BbSpellHost : IBbHost
         };
     }
 
-    private static IEnumerable<BuffState> StatBuffs(Entity entity) =>
+    internal static IEnumerable<BuffState> StatBuffs(Entity entity) =>
         entity.UnitType == UnitType.Hero ? Amberline.Simulation.Stats.HeroStatsService.StatBuffs(entity) : entity.Buffs;
 
     /// <summary>

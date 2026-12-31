@@ -151,6 +151,7 @@ public sealed partial class BehaviorTreeQuestHost : IDominionControl
         if (Replicate is { } replicate)
             foreach (var removal in _beams.Removals(DominionProps.FromEnvironment(), NexusFallen))
                 replicate(removal);
+        if (NexusFallen(Team.Order) || NexusFallen(Team.Chaos)) Score?.EndMusic();
         if (Context.Capture?.Send is not { } send) return;
         foreach (var packet in _nexusDeath.Due(now, DominionProps.FromEnvironment(), NexusFallen))
             SendProp(send, packet);

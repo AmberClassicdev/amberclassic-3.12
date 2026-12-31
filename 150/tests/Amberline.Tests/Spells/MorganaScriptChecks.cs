@@ -61,7 +61,10 @@ public static partial class ChampionLiveRegressionChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Morgana");
         // The passive name Empathize has no script of its own (EmpathizeAura is the passive's buff); it is the one dangling reference.
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(["Empathize"], closure.Dangling.Select(item => item.Name).ToArray(), "only the passive's name has no script");
+        // 3.12.0.258 ships Spells/Empathize.inibin: the name is a record without a script, not a dangling name.
+        TestAssert.Equal(0, closure.Dangling.Count, "no dangling name");
+        TestAssert.True(closure.DataOnly.Contains("Empathize", StringComparer.OrdinalIgnoreCase),
+            "the passive's name is a record without a script (3.12 Spells/Empathize.inibin)");
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var script in closure.Scripts.Where(item => needed.Contains(item.Name, StringComparer.OrdinalIgnoreCase)))
             foreach (var (hook, block) in script.Script.Walk())
@@ -118,7 +121,7 @@ public static partial class ChampionLiveRegressionChecks
             var net = enemy.Buffs.FirstOrDefault(buff => buff.Name == "DarkBindingMissile");
             TestAssert.True(net is { Type: BuffType.Net }, $"{team}: the target is netted");
             TestAssert.True(net!.ExpiresAt is > 2.0 and <= 3.0, $"{team}: the net lasts 3 s at rank 5 (DurationByLevel 2, 2.25, 2.5, 2.75, 3), {net.ExpiresAt} s left");
-            TestAssert.Near(120.0, mana - morgana.Mana, 4.0, $"{team}: the cast cost 120 mana (less the regeneration of the 1.4 s)");
+            TestAssert.Near(90.0, mana - morgana.Mana, 4.0, $"{team}: the rank 5 cast cost 90 mana (3.12 inibin, LoL wiki October 2013: 50 to 90; less the regeneration of the 1.4 s)");
             TestAssert.Near(morganaHealth + 0.1 * (health - enemy.Health), morgana.Health, 3.0, $"{team}: Soul Siphon heals a tenth of a spell's damage at level 1");
             match.Runtime.Tick(3.5);
             TestAssert.False(enemy.Buffs.Any(buff => buff.Name == "DarkBindingMissile"), $"{team}: the net ended");

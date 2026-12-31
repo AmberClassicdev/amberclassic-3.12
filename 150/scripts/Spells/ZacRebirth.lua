@@ -26,6 +26,8 @@ BuffOnPreDamageBuildingBlocks = {
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ZacRebirthCooldown",
           BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 1, NumberOfStacks = 1,
           Duration = 300, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
+      -- The passive icon's timer, set by Riot's 3.12 server with ZacRebirthCooldown (12 of 12 in 2 games); ZacRebirthCooldown clears it.
+      { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 300 } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ZacRebirthReady",
           ResetDuration = 0 } },
     } },

@@ -187,7 +187,7 @@ public static class HostDashboardChecks
         TestAssert.Equal(5, router.Count("DeletePortMapping"));
         foreach (var call in router.Snapshot(router.Calls))
             TestAssert.True(call.StartsWith("127.0.0.1 ", StringComparison.Ordinal), "every router request went to the fake router: " + call);
-        TestAssert.Equal(catalogLoaded, ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded");
+        TestAssert.Equal(catalogLoaded || StartReadsChampionList(home.Air), ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded, except the one read of a real AIR folder's list at the start");
         Delete(home.Root);
     }
 
@@ -613,7 +613,7 @@ public static class HostDashboardChecks
         }
         TestAssert.True(new HostFriendLight(home.Loop.Paths.Data).FromInternet is not null, "the next start still knows a friend reached it");
         TestAssert.False(File.ReadAllText(HostFriendLight.StateFile(home.Loop.Paths.Data)).Contains("203.0.113", StringComparison.Ordinal), "no address on disk");
-        TestAssert.Equal(catalogLoaded, ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded");
+        TestAssert.Equal(catalogLoaded || StartReadsChampionList(home.Air), ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded, except the one read of a real AIR folder's list at the start");
         Delete(home.Root);
     }
 

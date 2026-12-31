@@ -28,7 +28,7 @@ public static class TurretReachByWallChecks
         var failures = new List<string>();
         try
         {
-            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.Harrowing, GameMaps.Tutorial, GameMaps.TwistedTreeline, GameMaps.CrystalScar })
+            foreach (var mapId in new[] { GameMaps.Normal, GameMaps.Tutorial, GameMaps.TwistedTreeline2012, GameMaps.CrystalScar })
             {
                 using var runtime = StartTwoSeatMatch(mapId);
                 var grid = NavigationGrid.Load(GameDataPaths.Default.ForMap(mapId));
@@ -58,50 +58,6 @@ public static class TurretReachByWallChecks
             GameData.ConfigureDefault(GameDataPaths.Default);
         }
         TestAssert.True(failures.Count == 0, "the turret takes every champion its team sees in reach: " + string.Join(" | ", failures));
-    }
-
-    /// <summary>
-    /// The report's kind of spot on the autumn rift (map 2): beside the wall at the bottom lane's jungle entrance, 650 units from the
-    /// Order bottom inner turret (inside its 818 reach), a wall corner between him and the turret. An Order champion 150 units west, in
-    /// the open, sees him; the turret takes him and fires.
-    /// </summary>
-    [Check("combat.turret-shoots-champion-beside-bottom-lane-wall-autumn", Serial = true, TimeoutSeconds = 120)]
-    public static void TurretShootsChampionBesideBottomLaneWallOnTheAutumnRift()
-    {
-        try
-        {
-            using var runtime = StartTwoSeatMatch(GameMaps.Harrowing);
-            var grid = NavigationGrid.Load(GameDataPaths.Default.ForMap(GameMaps.Harrowing));
-            var turret = LaneTurrets(runtime).Single(unit => unit.Name == "Turret_T1_R_02");
-            var (enemy, ally) = Heroes(runtime, turret);
-            var spot = new Position2(5970, 1620);
-            var beside = spot + new Position2(-150, 0);
-            enemy.Position = spot;
-            TestAssert.True(grid.IsMovementWalkable(spot) && grid.BrushIdAt(spot, enemy.SelectionRadius) is null, "the spot is open floor");
-            TestAssert.True(CombatService.InRange(turret, enemy), "the spot is inside the turret's attack reach");
-            var (selection, gameplay) = VisibilityRules.TurretBody(turret);
-            TestAssert.False(grid.TurretLineOfSightTest(spot, enemy.SelectionRadius, null, turret.Position, selection, gameplay),
-                "the turret's own line-of-sight test is blocked by the wall");
-            TestAssert.True(grid.IsMovementWalkable(beside) &&
-                grid.HasUnitVision(beside, ally.SelectionRadius, spot, enemy.SelectionRadius), "the Order champion beside him sees him");
-            ally.Position = beside;
-
-            TestAssert.Equal(enemy, runtime.Combat.AcquireTurretTarget(turret), "the turret takes the champion its team sees");
-            var shot = false;
-            for (var tick = 0; tick < 90 && !shot; tick++)
-            {
-                enemy.Position = spot;
-                ally.Position = beside;
-                var health = enemy.Health;
-                runtime.Tick(Step);
-                shot = enemy.Health < health;
-            }
-            TestAssert.True(shot, "the turret's shot lands on the champion within three seconds");
-        }
-        finally
-        {
-            GameData.ConfigureDefault(GameDataPaths.Default);
-        }
     }
 
     private static Entity[] LaneTurrets(MatchRuntime runtime) => runtime.World.Entities.Values

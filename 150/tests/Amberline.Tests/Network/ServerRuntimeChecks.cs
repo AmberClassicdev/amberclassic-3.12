@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -144,41 +145,22 @@ public static class ServerRuntimeChecks
         }
     }
 
-    // 1.0.0.150: the Twisted Treeline is map 10 (LEVELS/Map10) at every gate; the old one, map 4, is refused (its LEVELS/Map4 files still
-    // ship and are read by the checks, but no game is played on it), and so are maps 2 and 6, which the 150 data does not ship.
-    // NOT RETAIL (owner, 20 December 2026): the old Twisted Treeline (map 4) is played too.
-    [Check("server.options-map-id-10-and-4-twisted-treelines-are-accepted")]
-    public static void MapIdTenIsAcceptedAtTheGates()
+    // 3.12: the client ships LEVELS Map1, Map8, Map10 and Map12 and no other map folder; AIR 3.12's GameMap lists Summoner's Rift (1), The
+    // Crystal Scar (8), the Twisted Treeline (10) and the Howling Abyss (12). Every other id is refused at the gates, the 1.0.0.150 line's
+    // old Twisted Treeline (4), Proving Grounds (3) and the autumn and winter rifts (2, 6) included.
+    [Check("server.options-map-id-gates-are-the-four-maps-of-3-12")]
+    public static void MapIdGatesAreTheFourMapsOf312()
     {
-        TestAssert.Equal(GameMaps.TwistedTreeline2012, ServerOptions.Parse(["--map-id", "10"]).MapId, "--map-id 10 names the Twisted Treeline");
-        TestAssert.Equal("Map10", GameDataPaths.MapFolder(GameMaps.TwistedTreeline2012), "map 10 reads LEVELS/Map10");
-        TestAssert.Equal(GameMaps.TwistedTreeline, ServerOptions.Parse(["--map-id", "4"]).MapId, "--map-id 4 names the old Twisted Treeline");
-        TestAssert.Equal(GameMaps.TwistedTreeline, BitConverter.ToInt32(LoadingPackets.SynchVersionS2C(mapId: GameMaps.TwistedTreeline).Plaintext.Span.Slice(6, 4)),
-            "SynchVersion carries map 4");
-        // NOT RETAIL (owner, 22 December 2026): Summoner's Rift's autumn (2) and winter (6) sceneries.
-        TestAssert.Equal(GameMaps.Harrowing, ServerOptions.Parse(["--map-id", "2"]).MapId, "--map-id 2 names the autumn rift");
-        TestAssert.Equal(GameMaps.Winter, ServerOptions.Parse(["--map-id", "6"]).MapId, "--map-id 6 names the winter rift");
-        TestAssert.Throws<ArgumentException>(() => ServerOptions.Parse(["--map-id", "5"]), "--map-id 5 is refused");
-        TestAssert.Throws<ArgumentOutOfRangeException>(() => GameDataPaths.MapFolder(5), "map 5 is refused");
-        var synch = LoadingPackets.SynchVersionS2C(mapId: GameMaps.TwistedTreeline2012).Plaintext.Span;
-        TestAssert.Equal(GameMaps.TwistedTreeline2012, BitConverter.ToInt32(synch.Slice(6, 4)), "SynchVersion carries map 10");
-    }
-
-    // Batch 563: the Basic Tutorial (LEVELS/Map3) at the server's gates, played in AIR's GameMode.TUTORIAL.
-    [Check("server.options-map-id-3-tutorial-is-accepted")]
-    public static void MapIdThreeIsAcceptedAtTheGates()
-    {
-        TestAssert.Equal(GameMaps.Tutorial, ServerOptions.Parse(["--map-id", "3"]).MapId, "--map-id 3 names the Basic Tutorial");
-        TestAssert.Equal("Map3", GameDataPaths.MapFolder(GameMaps.Tutorial), "map 3 reads LEVELS/Map3");
-        TestAssert.Equal("TUTORIAL", GameMaps.ModeOf(GameMaps.Tutorial), "the Platform's mode (AIR GameMode.TUTORIAL)");
+        foreach (var (id, folder) in new[] { (GameMaps.Normal, "Map1"), (GameMaps.CrystalScar, "Map8"), (GameMaps.TwistedTreeline2012, "Map10"), (GameMaps.HowlingAbyss, "Map12") })
+        {
+            TestAssert.Equal(id, ServerOptions.Parse(["--map-id", id.ToString(CultureInfo.InvariantCulture)]).MapId, $"--map-id {id} is accepted");
+            TestAssert.Equal(folder, GameDataPaths.MapFolder(id), $"map {id} reads LEVELS/{folder}");
+            TestAssert.True(Directory.Exists(Path.Combine(GameDataPaths.Default.Root, "LEVELS", folder)), $"the client ships LEVELS/{folder}");
+            TestAssert.Equal(id, BitConverter.ToInt32(LoadingPackets.SynchVersionS2C(mapId: id).Plaintext.Span.Slice(6, 4)), $"SynchVersion carries map {id}");
+        }
+        foreach (var id in new[] { 2, 3, 4, 5, 6, 7 })
+            TestAssert.Throws<ArgumentException>(() => ServerOptions.Parse(["--map-id", id.ToString(CultureInfo.InvariantCulture)]), $"--map-id {id} is refused");
         TestAssert.Equal("CLASSIC", GameMaps.ModeOf(GameMaps.TwistedTreeline2012), "the Twisted Treeline stays CLASSIC");
-        var synch = LoadingPackets.SynchVersionS2C(mapId: GameMaps.Tutorial).Plaintext.Span;
-        TestAssert.Equal(GameMaps.Tutorial, BitConverter.ToInt32(synch.Slice(6, 4)), "SynchVersion carries map 3");
-        // Batch 674 (restated): the client is told CLASSIC, not TUTORIAL. A mode equal to "Tutorial" loads Battle Training's
-        // TutorialModeSettings.ini; any other reads Map3's Mission.ini LoadScreen "Tutorial", the Basic Tutorial's own screen
-        // (GameMaps.ClientModeOf).
-        TestAssert.Equal("CLASSIC", System.Text.Encoding.ASCII.GetString(synch.Slice(0x87E, 128)).TrimEnd('\0'),
-            "the Basic Tutorial's SynchVersion mode");
     }
 
     [Check("server.simulation-speed-policy")]

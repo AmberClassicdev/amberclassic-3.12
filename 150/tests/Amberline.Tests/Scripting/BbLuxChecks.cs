@@ -45,7 +45,7 @@ public static class BbLuxChecks
                      "LuxIlluminatingFraulein", "LuxLightBindingMis", "LuxPrismaticWaveShield", "LuxPrismaticWaveShieldSelf", "LuxMaliceCannonBeam", "LuxMaliceCannonBall" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Lux");
-        TestAssert.Equal(43, closure.ScriptNames.Count(), "the closure is 43 scripts (her own, the four spells and their missiles, dummies and cubes, the passive and its mark, the system buffs)");
+        TestAssert.Equal(46, closure.ScriptNames.Count(), "the closure is 46 scripts (her own, the four spells and their missiles, dummies and cubes, the passive and its mark, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Lux" };
         TestAssert.Equal(["LuxLightBinding", "LuxPrismaticWave", "LuxLightStrikeKugel", "LuxMaliceCannon"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -55,7 +55,7 @@ public static class BbLuxChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Lux")!;
-        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 3150, Id: 99, RetailBot: false }, "playable as a support for 3150 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "support", DefaultIp: 3150, Id: 99, RetailBot: true }, "playable as a support for 3150 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Lux)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Lux"), "listed once");
     }
 

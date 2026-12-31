@@ -312,7 +312,7 @@ public static class HostStepsChecks
             foreach (var pair in saved) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
         }
         TestAssert.True(certificate.AsSpan().SequenceEqual(File.ReadAllBytes(pfx)), "the --home start replaced an existing host.pfx");
-        TestAssert.Equal(catalogLoaded, ChampionCatalogLoaded(), "the address step leaves the champion list unloaded");
+        TestAssert.Equal(catalogLoaded || StartReadsChampionList(home.Air), ChampionCatalogLoaded(), "the address step leaves the champion list unloaded, except the one read of a real AIR folder's list at the start");
         Delete(home.Root);
     }
 

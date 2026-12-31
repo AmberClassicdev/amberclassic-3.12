@@ -82,7 +82,7 @@ public static class BbMalzaharChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Malzahar");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(38, closure.ScriptNames.Count(), "the closure is 38 scripts: his character script, four spells, the passive, the voidling's buffs and the shared system buffs");
+        TestAssert.Equal(48, closure.ScriptNames.Count(), "the closure is 48 scripts: his character script, four spells, the passive, the voidling's buffs and the shared system buffs (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Malzahar" };
         TestAssert.Equal(new[] { "AlZaharCalloftheVoid", "AlZaharNullZone", "AlZaharMaleficVisions", "AlZaharNetherGrasp" },
@@ -95,13 +95,15 @@ public static class BbMalzaharChecks
             "Nether Grasp is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Malzahar")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, RetailBot: false }, "playable as a mid for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, RetailBot: true }, "playable as a mid for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Malzahar)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Malzahar"), "listed once");
 
         // The tables the figures rest on, a second time as literals read from the scripts.
         var call = GameData.Default.Spell("AlZaharCalloftheVoid", 5);
         TestAssert.Equal(CallDamage, Enumerable.Range(1, 5).Select(rank => call.EffectNumber(1, rank)).ToArray(), "Call of the Void damage by rank (150 data, read by the written missile)");
-        TestAssert.Equal(CallSilence, Enumerable.Range(1, 5).Select(rank => call.EffectNumber(2, rank)).ToArray(), "Call of the Void silence by rank (150 data)");
+        // 3.12.0.258 stores the first four as 32-bit floats (1.4 reads 1.39999998): the value the client reads too.
+        for (var rank = 1; rank <= 5; rank++)
+            TestAssert.Near(CallSilence[rank - 1], call.EffectNumber(2, rank), 1e-6, $"Call of the Void silence at rank {rank} (3.12 inibin, LoL wiki October 2013)");
         TestAssert.Equal(ZonePercent, ByLevel("AlZaharNullZone", "SelfExecute", "HealthPercent"), "Null Zone percent of maximum health by rank");
         TestAssert.Equal(CurseDamage, ByLevel("AlZaharMaleficVisions", "BuffOnUpdateActions", "DamagePerTick"), "Malefic Visions tick by rank");
         TestAssert.Equal(CurseRefund, ByLevel("AlZaharMaleficVisions", "BuffOnDeath", "ManaRestore"), "Malefic Visions mana refund by rank");

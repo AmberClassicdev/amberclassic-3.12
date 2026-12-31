@@ -62,7 +62,7 @@ public static class BbLeonaChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Leona");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(34, closure.ScriptNames.Count(), "the closure is 34 scripts (coverage audit: bb-coverage.json, Leona)");
+        TestAssert.Equal(37, closure.ScriptNames.Count(), "the closure is 37 scripts (coverage audit: bb-coverage.json, Leona) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
     }
 
     // Shield of Daybreak is an instant self spell (its flags): its SelfExecute arms the buff, seals the slot and holds the cooldown at zero

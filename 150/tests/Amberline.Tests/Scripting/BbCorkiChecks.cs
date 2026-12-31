@@ -51,7 +51,7 @@ public static class BbCorkiChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Corki");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(36, closure.ScriptNames.Count(), "the closure is 36 scripts (the audit's count): his own, the zone and missile children, the system buffs");
+        TestAssert.Equal(40, closure.ScriptNames.Count(), "the closure is 40 scripts (the audit's count): his own, the zone and missile children, the system buffs (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Corki" };
         TestAssert.Equal(["PhosphorusBomb", "CarpetBomb", "GGun", "MissileBarrage"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),

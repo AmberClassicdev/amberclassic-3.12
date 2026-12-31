@@ -206,6 +206,9 @@ public static class BaronBuffLiveChecks
             $"{winningTeam} the script's own particle is the only Baron visual");
         TestAssert.True((uint)(double)baronInstance.InstanceVars["buffParticle"]! != 0,
             $"{winningTeam} Baron buff binds the shipped persistent nashor_rune_buf effect through its script");
+        // The next update counts the buff.
+        runtime.HeroStats.SettleStats(manaHero);
+        runtime.HeroStats.SettleStats(lee);
         var afterMana = runtime.HeroStats.Calculate(manaHero);
         var afterLee = runtime.HeroStats.Calculate(lee);
         TestAssert.Equal(beforeManaLevel, manaHero.Level,

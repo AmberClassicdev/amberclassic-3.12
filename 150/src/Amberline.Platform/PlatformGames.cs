@@ -1391,9 +1391,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             var seat = result[mine[jungler]] with { SummonerSpell1 = "SummonerSmite", SummonerSpell2 = "SummonerFlash" };
             if (seat is { RedRunes: null, YellowRunes: null, BlueRunes: null, BlackRunes: null })
             {
-                var page = PlatformRolePresets.Runes.Single(preset => preset.Name == PlatformRolePresets.Jungle);
-                static int[] Of(int rune, int count) => Enumerable.Repeat(rune, count).ToArray();
-                seat = seat with { RedRunes = Of(page.Mark, 9), YellowRunes = Of(page.Seal, 9), BlueRunes = Of(page.Glyph, 9), BlackRunes = Of(page.Quintessence, 3) };
+                var page = PlatformRolePresets.BotJungle;
+                seat = seat with { RedRunes = page.Marks, YellowRunes = page.Seals, BlueRunes = page.Glyphs, BlackRunes = page.Quintessences };
             }
             if (seat.Masteries is null)
                 seat = seat with { Masteries = new Dictionary<int, int>(PlatformRolePresets.Masteries.Single(preset => preset.Name == PlatformRolePresets.Jungle).Talents) };

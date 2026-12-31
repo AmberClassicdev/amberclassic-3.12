@@ -169,10 +169,10 @@ public static class AirRankedChecks
             var leader = host.SignIn("rankedlead");
             var queues = ((ArrayCollection)host.Rpc.Route(leader.Username, "matchmakerService", "getAvailableQueues", [])!)
                 .Cast<AsObject>().ToDictionary(queue => (double)queue["id"]);
-            // The menu's Ranked leaves: SR 5v5 solo 4 / party 6, TT 3v3 party 9 (ChooseGameFlowViewLayoutDefinition); the sizes the arranged
+            // The menu's Ranked leaves: SR 5v5 solo 4 / party 6, TT 3v3 party 9 on map 10, the 3.12 Twisted Treeline (ChooseGameFlowViewLayoutDefinition); the sizes the arranged
             // lobby's Start Game button reads (CreateNormalArrangedGame.as:1201) and the level the menu enables a ranked leaf from.
             foreach (var (id, type, map, size, min, max) in new[]
-                     { (4d, "RANKED_SOLO_5x5", 1d, 5d, 1, 2), (6d, "RANKED_PREMADE_5x5", 1d, 5d, 5, 5), (9d, "RANKED_PREMADE_3x3", 4d, 3d, 3, 3) })
+                     { (4d, "RANKED_SOLO_5x5", 1d, 5d, 1, 2), (6d, "RANKED_PREMADE_5x5", 1d, 5d, 5, 5), (9d, "RANKED_PREMADE_3x3", 10d, 3d, 3, 3) })
             {
                 var queue = queues[id];
                 TestAssert.Equal(true, queue["ranked"], $"queue {id} is ranked");
@@ -271,7 +271,7 @@ public static class AirRankedChecks
             TestAssert.Equal(teams[..5].Select(player => player.Id).ToArray(), Accounts(team5, "teamOne"));
             TestAssert.Equal(teams[5..].Select(player => player.Id).ToArray(), Accounts(team5, "teamTwo"));
             var team3 = (AsObject)host.Games.Current(three[0].Id)!;
-            TestAssert.Equal(4, team3["mapId"]);
+            TestAssert.Equal(10, team3["mapId"], "3.12: ranked 3v3 plays the Twisted Treeline of map 10");
             TestAssert.Equal("RANKED_PREMADE_3x3", team3["queueTypeName"]);
             TestAssert.Equal(three[..3].Select(player => player.Id).ToArray(), Accounts(team3, "teamOne"));
         }

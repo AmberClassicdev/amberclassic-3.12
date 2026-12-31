@@ -34,6 +34,11 @@ TargetExecuteBuildingBlocks = {
           BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Stun, MaxStack = 1, NumberOfStacks = 1,
           Duration = 1.5, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = false } },
       { Function = BBSetVarInTable, Params = { DestVar = "ThreshQPrey", DestVarTable = "CharVars", SrcVar = "Target" } },
+      -- A unit that refuses the stun (Baron Nashor, Dragon, a unit immune to crowd control) is still marked: he can leap to it (wiki).
+      { Function = BBSetVarInTable, Params = { DestVar = "ThreshQRefused", DestVarTable = "CharVars", SrcValue = 1 } },
+      { Function = BBIfHasBuff, Params = { OwnerVar = "Target", AttackerVar = "Owner", BuffName = "ThreshQ" }, SubBlocks = {
+        { Function = BBSetVarInTable, Params = { DestVar = "ThreshQRefused", DestVarTable = "CharVars", SrcValue = 0 } },
+      } },
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ThreshQHeld",
           BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
           Duration = 1.5, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },

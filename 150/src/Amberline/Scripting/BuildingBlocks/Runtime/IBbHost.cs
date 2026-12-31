@@ -351,7 +351,7 @@ public static class BbNativeCatalog
         ["BBSetUnit"] = BbNativeOwner.Script,
         // NOT RETAIL: natives only the scripts written for Amberline call (BbNativeHandlers.Authored150.cs).
         ["BBSetSlotRange312"] = BbNativeOwner.Spells,
-        ["BBGetSpellEffect"] = BbNativeOwner.Spells, ["BBGetAttackTarget"] = BbNativeOwner.Spells, ["BBGetSpellCoefficient"] = BbNativeOwner.Spells,
+        ["BBGetSpellEffect"] = BbNativeOwner.Spells, ["BBGetBuffAttackDamage312"] = BbNativeOwner.Spells, ["BBGetAttackTarget"] = BbNativeOwner.Spells, ["BBGetSpellCoefficient"] = BbNativeOwner.Spells,
         ["BBMissileEffect312"] = BbNativeOwner.Effects, ["BBTurnLineMissile"] = BbNativeOwner.Effects, ["BBGateCrossing150"] = BbNativeOwner.Spells, ["BBIsLargeMinion"] = BbNativeOwner.Spells, ["BBIsLargeUnit"] = BbNativeOwner.Spells, ["BBSetSpellsFree312"] = BbNativeOwner.Spells, ["BBGetAttacksPerSecond312"] = BbNativeOwner.Combat, ["BBUnitInBox312"] = BbNativeOwner.Queries, ["BBChangeMissileSpeed312"] = BbNativeOwner.Effects, ["BBOffsetPosition312"] = BbNativeOwner.Spells, ["BBSetResourceState312"] = BbNativeOwner.Effects, ["BBGetCreepSize312"] = BbNativeOwner.Spells, ["BBGetOrbitCenter150"] = BbNativeOwner.Spells, ["BBPredictUnitPosition"] = BbNativeOwner.Spells, ["BBGetAttackRange150"] = BbNativeOwner.Spells, ["BBGetMapID150"] = BbNativeOwner.Spells,
         ["BBAddEvolvePoints"] = BbNativeOwner.Spells, ["BBIsSpellEvolved"] = BbNativeOwner.Spells, ["BBSetAttackSlots150"] = BbNativeOwner.Spells,
         ["BBSpotSeenByTeam150"] = BbNativeOwner.Units, ["BBEndChargeCast150"] = BbNativeOwner.Effects, ["BBLeapAttack150"] = BbNativeOwner.Spells,
@@ -361,14 +361,14 @@ public static class BbNativeCatalog
         ["BBReplaceItem312"] = BbNativeOwner.Spells, ["BBConsumeItem312"] = BbNativeOwner.Spells,
         ["BBIsCountedCopy312"] = BbNativeOwner.Spells, ["BBIsNearShop312"] = BbNativeOwner.Units,
         ["BBKeepNewestWards312"] = BbNativeOwner.Units,
-        ["BBSetSpellAmmo312"] = BbNativeOwner.Effects, ["BBSetBuffCounter312"] = BbNativeOwner.Effects, ["BBSpellOffsetUnit312"] = BbNativeOwner.Spells,
+        ["BBSetSpellAmmo312"] = BbNativeOwner.Effects, ["BBSetPassiveCooldown312"] = BbNativeOwner.Effects, ["BBForEachUnitBehind312"] = BbNativeOwner.Queries, ["BBSetBuffCounter312"] = BbNativeOwner.Effects, ["BBSpellOffsetUnit312"] = BbNativeOwner.Spells,
     };
 
     /// <summary>NOT RETAIL: the natives of <see cref="Names"/> no shipped script calls, only the scripts written for Amberline (150/scripts).</summary>
     public static IReadOnlyCollection<string> AuthoredOnly { get; } = [
         "BBSetItemCooldown312", "BBGetItemCooldown312", "BBGetItemCharges312", "BBSetItemCharges312", "BBReplaceItem312", "BBConsumeItem312",
         "BBIsCountedCopy312", "BBIsNearShop312", "BBKeepNewestWards312",
-        "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBGetAttacksPerSecond312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBAddEvolvePoints", "BBIsSpellEvolved", "BBSetAttackSlots150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150", "BBSetSpellAmmo312", "BBSetBuffCounter312", "BBSpellOffsetUnit312"];
+        "BBGetBuffAttackDamage312", "BBSetSlotRange312", "BBMissileEffect312", "BBChangeMissileSpeed312", "BBUnitInBox312", "BBGetAttacksPerSecond312", "BBOffsetPosition312", "BBSetSpellsFree312", "BBSetResourceState312", "BBGetSpellEffect", "BBGetSpellCoefficient", "BBTurnLineMissile", "BBGetAttackTarget", "BBGateCrossing150", "BBIsLargeMinion", "BBIsLargeUnit", "BBGetCreepSize312", "BBPredictUnitPosition", "BBGetAttackRange150", "BBGetMapID150", "BBGetOrbitCenter150", "BBAddEvolvePoints", "BBIsSpellEvolved", "BBSetAttackSlots150", "BBSpotSeenByTeam150", "BBEndChargeCast150", "BBLeapAttack150", "BBSetSpellAmmo312", "BBSetPassiveCooldown312", "BBForEachUnitBehind312", "BBSetBuffCounter312", "BBSpellOffsetUnit312"];
 
     /// <summary>The owner of a native block function, or null when the name is not a native (or base) function of the shipped corpus.</summary>
     public static BbNativeOwner? OwnerOf(string function) => Owners.TryGetValue(function, out var owner) ? owner : null;

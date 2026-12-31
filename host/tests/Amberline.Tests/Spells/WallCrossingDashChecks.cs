@@ -27,8 +27,6 @@ public static class WallCrossingDashChecks
     /// </summary>
     private sealed record Crossing(int MapId, int Column, int Row, double WallFrom, double WallTo);
 
-    // Map 4: the wall between the top-left jungle and the path west of the centre (LEVELS/Map4/AIPath.aimesh_ngrid).
-    private static readonly Crossing TwistedTreeline = new(GameMaps.TwistedTreeline, 22, 115, 275, 525);
     // Map 1: the wall west of the dragon's pit (LEVELS/Map1/AIPath.aimesh_ngrid).
     private static readonly Crossing SummonersRift = new(GameMaps.Normal, 174, 88, 275, 525);
 
@@ -137,35 +135,7 @@ public static class WallCrossingDashChecks
             "no script failed: " + string.Join(" | ", match.Module.ScriptFailures.Select(failure => failure.Message)));
     });
 
-    [Check("spells-live-resonating-strike-crosses-a-thick-wall-on-twisted-treeline", Serial = true)] // Serial: the match reads the process's map.
-    public static void ResonatingStrikeCrossesTwistedTreeline() => ResonatingStrikeAcross(TwistedTreeline);
-
     [Check("spells-live-resonating-strike-crosses-a-thick-wall-on-summoners-rift", Serial = true)]
     public static void ResonatingStrikeCrossesSummonersRift() => ResonatingStrikeAcross(SummonersRift);
 
-    /// <summary>Safeguard to an ally across the same wall of map 4: the <c>BBMove</c> lands on the ally's point (it already did).</summary>
-    [Check("spells-live-safeguard-crosses-a-thick-wall-on-twisted-treeline", Serial = true)]
-    public static void SafeguardCrossesTwistedTreeline() => OnMap(GameMaps.TwistedTreeline, paths =>
-    {
-        using var match = new Match("LeeSin", navigation: NavigationGrid.Load(paths), mapId: GameMaps.TwistedTreeline);
-        var grid = match.Runtime.Navigation;
-        var hero = match.Hero;
-        var ally = match.Ally;
-        var (from, to) = Ends(grid, TwistedTreeline);
-        AssertWall(grid, TwistedTreeline, from, match.Runtime.Movement.MovementRadius(hero));
-        var parked = FarFloor(grid, from);
-        match.Foe.Position = parked;
-        match.FarFoe.Position = parked;
-        hero.Position = from;
-        ally.Position = to;
-        match.Learn(5);
-        match.Refill();
-        match.Advance(0.1);
-        TestAssert.True(CastsDuringDashChecks.WireCast(match, 1, to, ally), "Safeguard on the ally is accepted");
-        match.Advance(1.0);
-        TestAssert.True(Distance(hero.Position, to) <= 5.0, $"Lee Sin lands on the ally past the wall ({Distance(hero.Position, to):0.0} from it)");
-        TestAssert.True(ally.Buffs.Any(buff => buff.Name == "BlindMonkWOneShield"), "and shields it");
-        TestAssert.Equal(0, match.Module.ScriptFailures.Count,
-            "no script failed: " + string.Join(" | ", match.Module.ScriptFailures.Select(failure => failure.Message)));
-    });
 }

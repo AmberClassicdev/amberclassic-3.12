@@ -103,7 +103,7 @@ CharOnDisconnectBuildingBlocks = {
       OverrideCastPosition = false, SlotNumber = 6, SlotType = InventorySlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
       FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
 }
--- Riot, 3.12 replays: a shadow stands on Zed, faces him and answers when he dances, taunts or jokes (9 times), not when he laughs (14).
+-- Riot, 3.12 replays: a shadow stands on Zed and answers when he dances, taunts or jokes (9 times), not when he laughs (14).
 -- None within 3 s of the last one (3.003 s is enough), and none while a shadow of his spells stands (seen once).
 CharOnEmoteBuildingBlocks = {
   { Function = BBIf, Params = { Src1Var = "EmoteId", Value2 = 2, CompareOp = CO_NOT_EQUAL }, SubBlocks = {

@@ -4,6 +4,7 @@
 -- 3.12 replays (6 games with Vi). Two charges of Excessive Force at most (record: MaxAmmo), one back every AmmoRechargeTime s, shortened by
 -- cooldown reduction (Riot: 14 becomes 12.6 or 11.2); the first point gives both.
 CharOnActivateBuildingBlocks = {
+  { Function = BBSetVarInTable, Params = { DestVar = "ViPass", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViPassiveMarker",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Aura, MaxStack = 1, NumberOfStacks = 1,
       Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0.25, CanMitigateDuration = false, IsHiddenOnClient = false } },
@@ -42,4 +43,9 @@ CharOnDisconnectBuildingBlocks = {
   { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Owner", PosVar = "Owner", EndPosVar = "Owner",
       OverrideCastPosition = false, SlotNumber = 6, SlotType = InventorySlots, OverrideForceLevel = 1, OverrideCoolDownCheck = true,
       FireWithoutCasting = false, UseAutoAttackSpell = false, ForceCastingOrChannelling = false, UpdateAutoAttackTimer = false } },
+}
+-- Her quarter second passes, counted for the speed of Assault and Battery (ViR.lua).
+UpdateSelfBuffActionsBuildingBlocks = {
+  { Function = BBMath, Params = { Src1Var = "ViPass", Src1VarTable = "CharVars", Src1Value = 0, Src2Value = 1, DestVar = "ViPass",
+      DestVarTable = "CharVars", MathOp = MO_ADD } },
 }

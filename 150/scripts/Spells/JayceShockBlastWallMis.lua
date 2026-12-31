@@ -12,6 +12,8 @@
 -- explosions through a gate; none of 150 has this spell). No stealth reveal: the packet does not say.
 -- Full Metal Jayce (skin 1) gets the _skn1 twin of an effect where the 150 files have one (the 150 file of the spell preloads both).
 -- 3.12: Debonair Jayce (skin 2) gets its _skn2 twin the same way (the 3.12 file of the spell preloads it).
+-- 3.11 to 3.13 replays: this orb hits 0.04 s later than ours did without looking ahead (21 hits), so it does not look ahead (BbLineMissile).
+LineMissileMeetsAtUnit312 = 1
 TargetExecuteBuildingBlocks = {
   {Function = BBIf, Params = {Src1Var = "Target", Src2Var = "Owner", CompareOp = CO_DIFFERENT_TEAM}, SubBlocks = {
     {Function = BBGetMissilePosFromID, Params = {TargetID = 0, TargetIDVar = "MissileNetworkID", ResultVar = "BlastPos"}},

@@ -278,6 +278,8 @@ internal sealed class PlaytestDiagnostics
             {
                 ["unit"] = unit.NetId, ["unit_type"] = UnitTypeName(unit),
                 ["team"] = unit.Team.ToString(), ["champion"] = Champion(unit),
+                // The model, so a unit a spell made (it reports as "monster") can be told from a camp member.
+                ["name"] = unit.Name,
                 ["pos"] = Point(sample.Position), ["value"] = sample.Value,
                 ["limit"] = sample.Limit, ["detail"] = detail,
             });

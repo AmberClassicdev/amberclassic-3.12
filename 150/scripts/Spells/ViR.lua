@@ -1,6 +1,9 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Assault and Battery (R), 3.12.0.258. Vi runs the target down at 800, faster at
 -- each quarter second (921, 1050, 1188, 1333: Riot), cannot be stopped or slowed, and pushes aside the enemies on her way, who take 75
--- percent (tooltip). She reaches it 135 short (RiotZed, 4.17 replays: 134 to 136) and strikes it up for 1.25 s: see ViRDunkTargetSelf.
+-- percent (tooltip). She strikes it up for 1.25 s: see ViRDunkTargetSelf.
+-- 3.11 to 3.13 replays (96 runs): every dash is sent to the target itself (158 of 158 with no distance kept; the 135 of the 4.17 replays is
+-- later), 0.03 s after the run begins; she gets faster at each quarter second pass of her own, so the first time comes 0.02 to 0.26 s after
+-- the start; she strikes as soon as the target is within 165 (134 to 165 between them in the 36 runs measured at the strike).
 TargetExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 3, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -20,6 +23,7 @@ TargetExecuteBuildingBlocks = {
       BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = true } },
 }
 OnBuffActivateBuildingBlocks = {
+  { Function = BBSetVarInTable, Params = { DestVar = "ViRTrailAt", DestVarTable = "CharVars", SrcValue = 0 } },
   { Function = BBRequireVar, Params = { RequiredVar = "Rank", RequiredVarTable = "InstanceVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "ViRTarget", SrcVarTable = "CharVars" } },
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
@@ -31,6 +35,10 @@ OnBuffActivateBuildingBlocks = {
       BubbleIDVarTable = "InstanceVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Runs", DestVarTable = "InstanceVars", SrcValue = 0 } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Next", SecondsVarTable = "InstanceVars" } },
+  { Function = BBMath, Params = { Src1Var = "Next", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 0.03, DestVar = "Next",
+      DestVarTable = "InstanceVars", MathOp = MO_ADD } },
+  { Function = BBSetVarInTable, Params = { DestVar = "FirstPass", DestVarTable = "InstanceVars", SrcVar = "ViPass", SrcVarTable = "CharVars" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "LastPass", DestVarTable = "InstanceVars", SrcValue = -1 } },
   { Function = BBSpellBuffRemoveType, Params = { TargetVar = "Owner", Type = BUFF_Slow } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetGhosted } },
@@ -130,6 +138,7 @@ BuffOnUpdateActionsBuildingBlocks = {
             } },
             { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Wait", Src2Value = 0, DestVar = "ViPassiveReady",
                 DestVarTable = "CharVars", MathOp = MO_ADD } },
+            { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "Wait" } },
             { Function = BBGetPAROrHealth, Params = { DestVar = "MaxHealth", OwnerVar = "Owner", Function = GetMaxHealth,
                 PARType = PAR_MANA } },
             { Function = BBMath, Params = { Src1Var = "MaxHealth", Src1Value = 0, Src2Value = 0.1, DestVar = "Shield",
@@ -173,10 +182,12 @@ BuffOnUpdateActionsBuildingBlocks = {
     } },
     { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "FromHere" } },
     { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Prey", PointVar = "FromHere", DestVar = "Distance" } },
-    { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 145, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
+    { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 165, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
       { Function = BBSetVarInTable, Params = { DestVar = "Rank", DestVarTable = "NextBuffVars", SrcVar = "Rank",
           SrcVarTable = "InstanceVars" } },
       { Function = BBSetVarInTable, Params = { DestVar = "Done", DestVarTable = "InstanceVars", SrcValue = 1 } },
+      -- The run's animation stops before the blow's one starts (3.11 to 3.13 replays): stopped after it, Vi threw no punch.
+      { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = true } },
       { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViRDunkTargetSelf",
           BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
           Duration = 1, BuffVarsTable = "NextBuffVars", TickRate = 0.03, CanMitigateDuration = false, IsHiddenOnClient = false } },
@@ -184,8 +195,21 @@ BuffOnUpdateActionsBuildingBlocks = {
     } },
     { Function = BBElseIf, Params = { Src1Var = "Now", Src2Var = "Next", Src2VarTable = "InstanceVars",
         CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
-      { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Value = 0.25, DestVar = "Next", DestVarTable = "InstanceVars",
-          MathOp = MO_ADD } },
+     { Function = BBIf, Params = { Src1Var = "ViPass", Src1VarTable = "CharVars", Src2Var = "LastPass", Src2VarTable = "InstanceVars",
+        CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+      { Function = BBSetVarInTable, Params = { DestVar = "LastPass", DestVarTable = "InstanceVars", SrcVar = "ViPass", SrcVarTable = "CharVars" } },
+      { Function = BBMath, Params = { Src1Var = "ViPass", Src1VarTable = "CharVars", Src1Value = 0, Src2Var = "FirstPass",
+          Src2VarTable = "InstanceVars", Src2Value = 0, DestVar = "Runs", DestVarTable = "InstanceVars", MathOp = MO_SUBTRACT } },
+      -- The run's trail, once at each of her passes, 100 ahead of her (80 of 80 in the 3.11 to 3.13 replays, 0.25 to 0.27 s apart).
+      { Function = BBIf, Params = { Src1Var = "Runs", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+        { Function = BBSetVarInTable, Params = { DestVar = "ViRTrailAt", DestVarTable = "CharVars", SrcVar = "Now" } },
+        { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 100, OffsetAngle = 0, PositionVar = "Trail" } },
+        { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
+        { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_R_ChargedRun_impact.troy", BindObjectVar = "Nothing", PosVar = "Trail",
+            BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+            SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+            FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+      } },
       { Function = BBSetVarInTable, Params = { DestVar = "Speed", SrcValue = 800 } },
       { Function = BBIf, Params = { Src1Var = "Runs", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Speed", SrcValue = 921 } },
@@ -199,10 +223,9 @@ BuffOnUpdateActionsBuildingBlocks = {
       { Function = BBIf, Params = { Src1Var = "Runs", Src1VarTable = "InstanceVars", Value2 = 4, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
         { Function = BBSetVarInTable, Params = { DestVar = "Speed", SrcValue = 1333 } },
       } },
-      { Function = BBMath, Params = { Src1Var = "Runs", Src1VarTable = "InstanceVars", Src1Value = 0, Src2Value = 1, DestVar = "Runs",
-          DestVarTable = "InstanceVars", MathOp = MO_ADD } },
       { Function = BBMoveToUnit, Params = { UnitVar = "Owner", TargetVar = "Prey", Speed = 0, SpeedVar = "Speed", Gravity = 0,
-          MoveBackBy = 135, MaxTrackDistance = 1500, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER } },
+          MoveBackBy = 0, MaxTrackDistance = 1500, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER } },
+     } },
     } },
   } },
 }
@@ -210,7 +233,9 @@ OnBuffDeactivateBuildingBlocks = {
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = true, Status = SetCanAttack } },
   { Function = BBSetStatus, Params = { TargetVar = "Owner", SrcValue = false, Status = SetGhosted } },
   { Function = BBClearOverrideAnimation, Params = { ToOverrideAnim = "Run", OwnerVar = "Owner" } },
-  { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = true } },
+  { Function = BBIf, Params = { Src1Var = "Done", Src1VarTable = "InstanceVars", Value2 = 1, CompareOp = CO_NOT_EQUAL }, SubBlocks = {
+    { Function = BBUnlockAnimation, Params = { OwnerVar = "Owner", Blend = true } },
+  } },
   -- Neon Strike Vi: her glasses again, which the ultimate took away (3.11 and 3.12 replays; what puts them down is not proven).
   { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
   { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {

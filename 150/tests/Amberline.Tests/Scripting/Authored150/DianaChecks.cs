@@ -102,7 +102,7 @@ public static class Authored150DianaChecks
         match.Advance(2.0);
         var hits = HitsOn(match, "Foe");
         TestAssert.Equal(1, hits.Count, $"the bolt strikes the foe once ({Hits(match)})");
-        TestAssert.Near(230, hits[0].Raw, 1.0, "230 at rank 5, no ability power");
+        TestAssert.Near(200, hits[0].Raw, 1.0, "200 at rank 5, no ability power (3.12 DianaArc Effect1, LoL wiki October 2013: 60 to 200)");
         TestAssert.True(Buff(match.Foe, "DianaMoonlight") is not null, "the foe is lit by Moonlight");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
@@ -119,7 +119,7 @@ public static class Authored150DianaChecks
         match.Advance(3.5);
         var hits = HitsOn(match, "Foe");
         TestAssert.True(hits.Count >= 1, $"an orb bursts on the foe beside her ({Hits(match)})");
-        TestAssert.Near(76, hits[0].Raw, 1.0, "an orb deals 76 at rank 5");
+        TestAssert.Near(70, hits[0].Raw, 1.0, "an orb deals 70 at rank 5 (3.12 DianaOrbs Effect2, LoL wiki October 2013: 22 to 70)");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
 

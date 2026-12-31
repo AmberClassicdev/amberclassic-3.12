@@ -731,7 +731,10 @@ public static class WirePacketDecoder
             [(1, 20)] = ("mPercentCooldownMod", true), [(1, 21)] = ("mFlatArmorPenetrationMod", true),
             [(1, 22)] = ("mPercentArmorPenetrationMod", true), [(1, 23)] = ("mFlatMagicPenetrationMod", true),
             [(1, 24)] = ("mPercentMagicPenetrationMod", true), [(1, 25)] = ("mPercentLifeStealMod", true),
-            [(1, 26)] = ("mPercentSpellVampMod", true), [(3, 0)] = ("mHP", true), [(3, 1)] = ("mMP", true),
+            [(1, 26)] = ("mPercentSpellVampMod", true),
+            // mPassiveCooldownEndTime and mPassiveCooldownTotalTime ride on the unused 132 bits 27 and 28 (CombatPackets.HeroPassiveCooldown).
+            [(1, 27)] = ("mPassiveCooldownEndTime", true), [(1, 28)] = ("mPassiveCooldownTotalTime", true),
+            [(3, 0)] = ("mHP", true), [(3, 1)] = ("mMP", true),
             [(3, 2)] = ("mMaxHP", true), [(3, 3)] = ("mMaxMP", true), [(3, 4)] = ("mExp", true), [(3, 7)] = ("mMoveSpeed", true),
             [(3, 9)] = ("mLevelRef", false),
             [(3, 10)] = ("mNumNeutralMinionsKilled", false),

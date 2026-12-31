@@ -44,7 +44,8 @@ public static class BbRyzeChecks
         TestAssert.Equal(module.ScriptNames.Count, closure.ScriptNames.Count(), "the module loads the whole closure");
         // Port 150: 27 on the merged 1.0.0.150 data (26 on the 1.0.0.132 files; the count was already 27 before Ryze's 150 values). The list holds
         // SpellFluxMissile, the release's own Spell Flux bounce (Spells/SpellFluxMissile.lua, written for 150).
-        TestAssert.Equal(27, closure.ScriptNames.Count(), "the Ryze closure is 27 scripts: " + string.Join(",", closure.ScriptNames.Order(StringComparer.Ordinal)));
+        // 3.12 files (client, 0.0.0.68 scripts, 150/scripts): 30, recounted outside the server.
+        TestAssert.Equal(30, closure.ScriptNames.Count(), "the Ryze closure is 30 scripts: " + string.Join(",", closure.ScriptNames.Order(StringComparer.Ordinal)));
         TestAssert.Equal(8, closure.ScriptNames.Count(name => SystemBuffs.Contains(name, StringComparer.OrdinalIgnoreCase)),
             "eight of the 16 scripts are the shared system buffs (batch 203: the engine runs APBonusDamageToTowers and DisconnectTarget from their shipped scripts)");
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
@@ -112,6 +113,20 @@ public static class BbRyzeChecks
     /// hit lands, as Riot's 1.0.0.151 server sent them (653 SpellFluxMissile replications at speed 1000); no chain list (ChainMissileSync) is sent.
     /// A lone enemy 300 from Ryze: Foe, Ryze, Foe, Ryze, Foe, four bounces.
     /// </summary>
+    [Check("scripting.bb-ryze-e-bounces-are-no-casts-for-arcane-mastery")]
+    public static void SpellFluxBouncesDoNotTrimCooldowns()
+    {
+        using var match = new Match("Ryze");
+        match.Learn(1);
+        match.Advance(0.3);
+        match.Refill();
+        TestAssert.True(match.Cast(2, match.Foe), "E cast");
+        match.Hero.SpellCooldowns[1] = 20.0; // Set after the press, which trims it by one second itself.
+        match.Advance(3.0);
+        TestAssert.Equal(3, HitsOn(match, "Foe").Count, "the orb bounced");
+        TestAssert.True(match.Hero.SpellCooldowns[1] > 20.0 - 3.0 * 1.5, "only time runs W's cooldown down, not the four bounces");
+    }
+
     [Check("scripting.bb-ryze-e-bounces-are-spell-flux-missiles-from-the-unit-hit")]
     public static void SpellFluxBouncesAreMissilesOfTheirOwn()
     {
@@ -183,10 +198,10 @@ public static class BbRyzeChecks
         TestAssert.Equal(["Overload", "RunePrison", "SpellFlux", "DesperatePower"], spells.ToArray(), "slot names");
         var snapshot = match.Runtime.HeroStats.Snapshot(match.Hero);
         // Port 150: the 1.0.0.150 records (Overload 60, V1.0.0.139 "Mana cost reduced to 60 from 70.").
-        TestAssert.Equal([60.0, 80.0, 60.0, 0.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins");
+        TestAssert.Equal([60.0, 60.0, 60.0, 0.0], snapshot.ManaCosts.ToArray(), "rank-one mana costs from the spell inibins");
         TestAssert.True(snapshot.CanCastBits1 == uint.MaxValue && snapshot.CanCastBits2 == uint.MaxValue, "cast bits are open");
         var expectedCooldown = new[] { 3.5, 14.0, 14.0, 70.0 };
-        var expectedCost = new[] { 60.0, 80.0, 60.0, 0.0 };
+        var expectedCost = new[] { 60.0, 60.0, 60.0, 0.0 };
         var targets = new Entity?[] { match.Foe, match.Foe, match.Foe, null };
         // Overload and Spell Flux (CastType 1) fly a missile; Rune Prison (0) and Desperate Power (0) do not.
         var missile = new[] { true, false, true, false };
@@ -241,9 +256,9 @@ public static class BbRyzeChecks
         for (var rank = 1; rank <= 5; rank++) TestAssert.Equal(damage[rank - 1], data.EffectNumber(1, rank), $"Overload.inibin Effect1 rank {rank}");
         TestAssert.Equal([3.5, 3.5, 3.5, 3.5, 3.5], data.Cooldowns.ToArray(), "Overload cooldowns");
         TestAssert.Equal([60.0, 60.0, 60.0, 60.0, 60.0], data.ManaCosts.ToArray(), "Overload mana costs");
-        TestAssert.Near(650.0, data.CastRange, 1e-9, "Overload.inibin CastRange (the base entry)");
+        TestAssert.Near(600.0, data.CastRange, 1e-9, "Overload.inibin CastRange (the base entry; 600 in 3.12)");
         for (var rank = 1; rank <= 5; rank++)
-            TestAssert.Near(650.0, data.CastRangeAt(rank), 1e-9, $"Overload.inibin CastRange{rank} is what the client reaches at rank {rank}");
+            TestAssert.Near(600.0, data.CastRangeAt(rank), 1e-9, $"Overload.inibin CastRange{rank} is what the client reaches at rank {rank}");
 
         using var match = new Match("Ryze");
         match.GiveAbilityPower();
@@ -336,8 +351,8 @@ public static class BbRyzeChecks
                 $"RunePrison.inibin Effect2 rank {rank} is the damage");
         }
         TestAssert.Near(0.6, data.Coefficient, 1e-6, "RunePrison.inibin Coefficient");
-        TestAssert.Equal([80.0, 90.0, 100.0, 110.0, 120.0], data.ManaCosts.ToArray(), "RunePrison mana costs");
-        TestAssert.Near(625.0, data.CastRange, 1e-9, "RunePrison range");
+        TestAssert.Equal([60.0, 70.0, 80.0, 90.0, 100.0], data.ManaCosts.ToArray(), "RunePrison mana costs (3.12 inibin)");
+        TestAssert.Near(600.0, data.CastRange, 1e-9, "RunePrison range (3.12 inibin, LoL wiki October 2013: 600)");
 
         using var match = new Match("Ryze");
         match.GiveAbilityPower();
@@ -663,8 +678,8 @@ public static class BbRyzeChecks
         TestAssert.Equal([5, 5, 5, 3], ryze.SpellRanks.ToArray(), "all ranks reachable at level 18");
 
         var cooldowns = new[] { new[] { 3.5, 3.5, 3.5, 3.5, 3.5 }, new[] { 14.0, 14, 14, 14, 14 }, new[] { 14.0, 14, 14, 14, 14 }, new[] { 70.0, 60, 50 } };
-        // Port 150: the 1.0.0.150 records (V1.0.0.139: Overload 60, Rune Prison 80 / 90 / 100 / 110 / 120; Spell Flux 60 / 70 / 80 / 90 / 100).
-        var manaCosts = new[] { new[] { 60.0, 60, 60, 60, 60 }, new[] { 80.0, 90, 100, 110, 120 }, new[] { 60.0, 70, 80, 90, 100 }, new[] { 0.0, 0, 0 } };
+        // 3.12 records (RunePrison.inibin: Rune Prison 60 / 70 / 80 / 90 / 100; Overload 60; Spell Flux 60 / 70 / 80 / 90 / 100).
+        var manaCosts = new[] { new[] { 60.0, 60, 60, 60, 60 }, new[] { 60.0, 70, 80, 90, 100 }, new[] { 60.0, 70, 80, 90, 100 }, new[] { 0.0, 0, 0 } };
         for (var slot = 0; slot < 4; slot++)
         {
             var data = GameData.Default.Spell(GameData.Default.Champion("Ryze").SpellNames[slot], slot == 3 ? 3 : 5);

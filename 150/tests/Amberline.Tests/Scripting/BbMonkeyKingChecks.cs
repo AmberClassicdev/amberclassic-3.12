@@ -54,7 +54,7 @@ public static class BbMonkeyKingChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("MonkeyKing");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(46, closure.ScriptNames.Count(), "the closure is 46 scripts: his own, the system buffs and the clones");
+        TestAssert.Equal(49, closure.ScriptNames.Count(), "the closure is 49 scripts: his own, the system buffs and the clones (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "MonkeyKing" };
         TestAssert.Equal(["MonkeyKingDoubleAttack", "MonkeyKingDecoy", "MonkeyKingNimbus", "MonkeyKingSpinToWin"],
@@ -64,7 +64,7 @@ public static class BbMonkeyKingChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("MonkeyKing")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 6300, Id: 62, RetailBot: false }, "playable as a top laner for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 6300, Id: 62, RetailBot: true }, "playable as a top laner for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_MonkeyKing)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "MonkeyKing"), "listed once");
 
         // The tables the figures rest on, read back from the shipped scripts (the second witness is the spell inibins, decoded in the audit entry).

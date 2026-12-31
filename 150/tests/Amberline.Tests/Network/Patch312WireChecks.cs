@@ -352,9 +352,23 @@ public static class Patch312WireChecks
             var wire = Patch312Wire.ToClient(probe.Packet.Channel, plain, units);
             if (wire is null) dropped.Add(probe.Builder);
         }
-        TestAssert.Equal("CombatPackets.MusicCueCommand CombatPackets.OnEventWorld CombatPackets.UnitApplyHeal " +
+        TestAssert.Equal("CombatPackets.OnEventWorld CombatPackets.UnitApplyHeal " +
             "DominionPackets.CreateRespawnPoint DominionPackets.SetRespawnPointState SpellPackets.ChangeParColorOverride",
             string.Join(" ", dropped), "the probes with no 3.12 packet (the world event is the probe's: its number has no 1.0.0.150 name)");
+    }
+
+    /// <summary>The music cue packet goes out as S2C_InteractiveMusicCommand, byte for byte the Prepare of cue 15 of the 3.11 replays.</summary>
+    [Check("protocol.312-music-cue-is-the-interactive-music-command")]
+    public static void MusicCueIsTheInteractiveMusicCommand()
+    {
+        var packet = CombatPackets.MusicCueCommand(Hero, MusicCueAction.Begin, 15);
+        var wire = Patch312Wire.ToClient(packet.Channel, packet.Plaintext.Span, new Patch150Units())!;
+        TestAssert.Equal(14, wire.Length);
+        TestAssert.Equal((byte)0xDC, wire[0]);
+        TestAssert.Equal(Hero, BinaryPrimitives.ReadUInt32LittleEndian(wire.AsSpan(1)));
+        TestAssert.Equal((byte)1, wire[5]);
+        TestAssert.Equal(15u, BinaryPrimitives.ReadUInt32LittleEndian(wire.AsSpan(6)));
+        TestAssert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(wire.AsSpan(10)));
     }
 
     /// <summary>

@@ -59,7 +59,7 @@ public static class BbFiddleSticksChecks
         foreach (var name in new[] { "CharScriptFiddleSticks", "Terrify", "Drain", "DrainChannel", "DrainCheck", "FiddlesticksDarkWind",
                      "FiddleSticksDarkWindMissile", "DarkWind", "Crowstorm", "Paranoia", "ParanoiaMissChance", "GlobalDrain", "Fearmonger_marker" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
-        TestAssert.Equal(31, closure.ScriptNames.Count(), "the closure is 31 scripts: the character, four spells, the passive and the scripts they reference");
+        TestAssert.Equal(34, closure.ScriptNames.Count(), "the closure is 34 scripts: the character, four spells, the passive and the scripts they reference (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         TestAssert.Equal(8, closure.ScriptNames.Count(name => SystemBuffs.Contains(name, StringComparer.OrdinalIgnoreCase)),
             "eight of them are the shared system buffs");
 

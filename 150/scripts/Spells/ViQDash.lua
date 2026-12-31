@@ -39,6 +39,7 @@ OnBuffDeactivateBuildingBlocks = {
           } },
           { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Wait", Src2Value = 0, DestVar = "ViPassiveReady",
               DestVarTable = "CharVars", MathOp = MO_ADD } },
+          { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "Wait" } },
           { Function = BBGetPAROrHealth, Params = { DestVar = "MaxHealth", OwnerVar = "Owner", Function = GetMaxHealth, PARType = PAR_MANA } },
           { Function = BBMath, Params = { Src1Var = "MaxHealth", Src1Value = 0, Src2Value = 0.1, DestVar = "Shield",
               DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },
@@ -82,11 +83,9 @@ OnBuffDeactivateBuildingBlocks = {
                     { Function = BBSetVarInTable, Params = { DestVar = "Epic", SrcValue = 1 } },
                   } },
                   { Function = BBIf, Params = { Src1Var = "Epic", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-                    { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-                    { Function = BBSpellEffectCreate, Params = { EffectName = "VI_ArmorShred_Dragon.troy", BindObjectVar = "Unit",
-                        TargetObjectVar = "Unit", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
-                        UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
-                        SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+                    { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "ViWShredEpic",
+                        BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+                        Duration = 4, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
                   } },
                   { Function = BBElse, Params = {}, SubBlocks = {
                     { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "ViWShred",
@@ -139,6 +138,29 @@ OnBuffDeactivateBuildingBlocks = {
         { Function = BBApplyDamage, Params = { AttackerVar = "Owner", CallForHelpAttackerVar = "Owner", TargetVar = "Unit", Damage = 0,
             DamageVar = "Hit", DamageType = PHYSICAL_DAMAGE, SourceDamageType = DAMAGESOURCE_SPELLAOE, PercentOfAttack = 1,
             SpellDamageRatio = 0, PhysicalDamageRatio = 0, IgnoreDamageIncreaseMods = false, IgnoreDamageCrit = false } },
+        -- Minions and monsters are thrown to where she is, in half a second (3.11 to 3.13 replays: 548 of 556 that lived).
+        { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_NOT_HERO }, SubBlocks = {
+          { Function = BBSetVarInTable, Params = { DestVar = "Pulled", SrcValue = 1 } },
+          { Function = BBGetUnitSkinName, Params = { TargetVar = "Unit", DestVar = "Who" } },
+          { Function = BBIf, Params = { Src1Var = "Who", Value2 = "Dragon", CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBSetVarInTable, Params = { DestVar = "Pulled", SrcValue = 0 } },
+          } },
+          { Function = BBIf, Params = { Src1Var = "Who", Value2 = "Worm", CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBSetVarInTable, Params = { DestVar = "Pulled", SrcValue = 0 } },
+          } },
+          { Function = BBIf, Params = { Src1Var = "Who", Value2 = "TT_Spiderboss", CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBSetVarInTable, Params = { DestVar = "Pulled", SrcValue = 0 } },
+          } },
+          { Function = BBIf, Params = { Src1Var = "Pulled", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+            { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, OffsetAngle = 0, PositionVar = "Pull" } },
+            { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Unit", PointVar = "Pull", DestVar = "PullLength" } },
+            { Function = BBMath, Params = { Src1Var = "PullLength", Src1Value = 0, Src2Value = 0.5, DestVar = "PullSpeed", MathOp = MO_DIVIDE } },
+            { Function = BBMath, Params = { Src1Var = "PullSpeed", Src1Value = 0, Src2Value = 1, DestVar = "PullSpeed", MathOp = MO_MAX } },
+            { Function = BBMove, Params = { UnitVar = "Unit", TargetVar = "Pull", Speed = 0, SpeedVar = "PullSpeed", Gravity = 20,
+                MoveBackBy = 0, MovementType = FURTHEST_WITHIN_RANGE, MovementOrdersType = CANCEL_ORDER,
+                MovementOrdersFacing = FACE_MOVEMENT_DIRECTION, IdealDistance = 0, IdealDistanceVar = "PullLength" } },
+          } },
+        } },
         { Function = BBIf, Params = { Src1Var = "Unit", CompareOp = CO_IS_TYPE_HERO }, SubBlocks = {
           { Function = BBSpellBuffAdd, Params = { TargetVar = "Unit", AttackerVar = "Owner", BuffName = "ViQKnockback",
               BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Knockback, MaxStack = 1, NumberOfStacks = 1,

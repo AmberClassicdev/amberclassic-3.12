@@ -47,7 +47,7 @@ public static class BbVayneChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Vayne");
-        TestAssert.Equal(35, module.ScriptNames.Count, "the Vayne closure is 35 scripts (audit bb-coverage)");
+        TestAssert.Equal(38, module.ScriptNames.Count, "the Vayne closure is 38 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptVayne", "VayneTumble", "VayneTumbleBonus", "VayneTumbleAttack", "VayneTumbleUltAttack", "VayneTumbleFade",
                      "VayneSilveredBolts", "VayneSilveredDebuff", "VayneSilverParticle1", "VayneCondemn", "VayneCondemnMissile", "VayneInquisition",
                      "VayneInquisitionSpeedPart", "VayneInquisitionSpeedPartNormal", "VayneHunted" })
@@ -257,7 +257,7 @@ public static class BbVayneChecks
         var start = match.Hero.Position;
         var mana = match.Hero.Mana;
         TestAssert.True(match.Cast(0, at: new Position2(7000, 7600)), "Tumble toward the north");
-        TestAssert.Near(mana - 40.0, match.Hero.Mana, 1.0, "40 mana at every rank");
+        TestAssert.Near(mana - 30.0, match.Hero.Mana, 1.0, "30 mana at every rank (VayneTumble.inibin 3.12)");
         match.Advance(0.1);
         TestAssert.True(match.Hero.SpellSeals.IsSealed(false, 0), "the cast seals the Q slot");
         TestAssert.True(Of(match.Hero, "VayneTumble") is not null && Of(match.Hero, "VayneTumbleBonus") is not null, "the dash buff and the bonus");

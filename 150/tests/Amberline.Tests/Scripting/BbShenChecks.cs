@@ -28,7 +28,7 @@ public static class BbShenChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Shen");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(35, closure.ScriptNames.Count(), "the closure is 35 scripts (his four spells and their helpers, Ki Strike's marker, aura and timer, Vorpal Blade's mark, Shadow Dash's ShenShadowDashPassive, the system buffs)");
+        TestAssert.Equal(38, closure.ScriptNames.Count(), "the closure is 38 scripts (his four spells and their helpers, Ki Strike's marker, aura and timer, Vorpal Blade's mark, Shadow Dash's ShenShadowDashPassive, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Shen" };
         TestAssert.Equal(["ShenVorpalStar", "ShenFeint", "ShenShadowDash", "ShenStandUnited"],

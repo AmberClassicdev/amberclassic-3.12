@@ -40,7 +40,7 @@ public static class BbKennenChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Kennen");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(41, closure.ScriptNames.Count(), "the closure is 41 scripts (the character script, four spells, the extra spells, the passive's marks and procs, the system buffs)");
+        TestAssert.Equal(44, closure.ScriptNames.Count(), "the closure is 44 scripts (the character script, four spells, the extra spells, the passive's marks and procs, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         // The passive's data name ("KennenMarkOfStorm.lua") names no file: the mark is the buff the spells add (KennenMarkofStorm), as in Zilean's Heightened Learning.
         TestAssert.Equal(["KennenMarkOfStorm.lua"], closure.Dangling.Select(item => item.Name).ToArray(), "the one dangling name is the passive's data name");
 
@@ -65,7 +65,7 @@ public static class BbKennenChecks
         TestAssert.Equal([10.0, 9.0, 8.0, 7.0, 6.0], ByLevel("KennenLightningRush", "OnBuffDeactivate", "SpellCD"), "Lightning Rush cooldown by rank");
 
         var q = GameData.Default.Spell("KennenShurikenHurlMissile1", 5);
-        TestAssert.Equal([7.0, 6.0, 5.0, 4.0, 3.0], q.Cooldowns.ToArray(), "Thundering Shuriken cooldowns from the inibin");
+        TestAssert.Equal([8.0, 7.0, 6.0, 5.0, 4.0], q.Cooldowns.ToArray(), "Thundering Shuriken cooldowns from the 3.12 inibin (LoL wiki, Kennen, October 2013: 8 / 7 / 6 / 5 / 4)");
         TestAssert.Equal([65.0, 60.0, 55.0, 50.0, 45.0], q.ManaCosts.ToArray(), "Thundering Shuriken costs from the inibin");
         TestAssert.Equal(1050.0, q.CastRange, "Thundering Shuriken range");
         TestAssert.Equal(14.0, GameData.Default.Spell("KennenBringTheLight", 5).Cooldowns[0], "Electrical Surge cooldown at rank one");
@@ -98,7 +98,7 @@ public static class BbKennenChecks
         TestAssert.Near(Mitigated(75.0, 30.0), hits[0].Dealt, 0.05, "75 magic after 30 resistance");
         // The cast takes 0.175 s and the missile flies at 1700 (the target is 300 away: about 0.35 s after the press).
         TestAssert.Near(0.175 + 300.0 / 1700.0, hits[0].At - castAt, 0.05, "the throw lands 0.175 s after the press plus the flight");
-        TestAssert.Near(7.0, Cooldown(match, 0) + 1.2 - match.CastFrameOf(0), 0.1, "cooldown 7 s at rank one, from the cast frame");
+        TestAssert.Near(8.0, Cooldown(match, 0) + 1.2 - match.CastFrameOf(0), 0.1, "cooldown 8 s at rank one, from the cast frame (3.12 inibin, LoL wiki October 2013)");
         TestAssert.Equal(1, Stacks(match.Foe, "KennenMarkofStorm"), "the hit leaves one mark");
         TestAssert.Equal("", Failures(match), "no script failure");
     }
@@ -265,9 +265,9 @@ public static class BbKennenChecks
         var speed = match.Hero.Speed;
         TestAssert.True(match.Cast(2, match.Hero), "Lightning Rush casts");
         match.Advance(0.5);
-        // 310 doubled is 620, which the movement soft cap of the client brings to 540 (475 + half of the excess over 490).
-        TestAssert.Near(540.0, match.Hero.Speed, 0.5, "movement speed 540 under Lightning Rush");
-        TestAssert.Near(speed, 310.0, 0.01, "310 before the rush");
+        // 335 (Kennen.inibin 3.12) doubled is 670, which the movement soft cap of the client brings to 565 (475 + half of the excess over 490).
+        TestAssert.Near(565.0, match.Hero.Speed, 0.5, "movement speed 565 under Lightning Rush");
+        TestAssert.Near(speed, 335.0, 0.01, "335 before the rush (Kennen.inibin 3.12)");
         TestAssert.Near(10.0, match.Hero.Armor - armor, 0.01, "10 bonus armour at rank one");
         TestAssert.Near(10.0, match.Hero.SpellBlock - magicResist, 0.01, "10 bonus magic resistance at rank one");
         TestAssert.True(Buff(match.Hero, "KennenLightningRush") is not null, "the rush is on");

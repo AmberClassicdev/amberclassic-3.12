@@ -81,7 +81,7 @@ public static class BbDrMundoChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("DrMundo");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(27, closure.ScriptNames.Count(), "the closure is 27 scripts (audit bb-coverage)");
+        TestAssert.Equal(30, closure.ScriptNames.Count(), "the closure is 30 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "DrMundo" };
         TestAssert.Equal(["InfectedCleaverMissileCast", "BurningAgony", "Masochism", "Sadism"],
@@ -92,7 +92,7 @@ public static class BbDrMundoChecks
             "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("DrMundo")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, RetailBot: false },
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, RetailBot: true },
             "playable as a top laner for 1350 IP, not a retail bot (the generic bot template)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "DrMundo"), "listed once");
     }

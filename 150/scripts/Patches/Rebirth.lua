@@ -4,6 +4,7 @@
 -- In the same replay (aaa5b1e0) she plays her "Revive" clip as she hatches, and an AniviaEgg of hers spawns there and dies at once: the shell that breaks.
 -- Here it dies a step later: a client is not told of a unit that comes and goes in one step.
 -- The two replays of the base skin have neither.
+-- 3.12 replays: Riot's server set the passive icon's timer (mPassiveCooldownEndTime and TotalTime) as this wait began: with RebirthCooldown, 240 s (4 of 4 in 2 games).
 Patches = {
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "RebirthCooldown" }, Set = { BuffType = BUFF_Aura } },
   { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellEffectCreate", Where = { EffectName = "Rebirth_cas.troy" }, Count = 1, Blocks = {
@@ -26,5 +27,10 @@ Patches = {
             CanMitigateDuration = false, IsHiddenOnClient = false } },
       } },
     } },
+  } },
+  { Global = "OnBuffDeactivateBuildingBlocks", Function = "BBSpellBuffAdd", Where = { BuffName = "RebirthCooldown" }, Count = 1, Blocks = {
+    { Function = "Matched" },
+    { Function = BBGetBuffRemainingDuration, Params = { TargetVar = "Owner", BuffName = "RebirthCooldown", DestVar = "PassiveWait312" } },
+    { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "PassiveWait312" } },
   } },
 }

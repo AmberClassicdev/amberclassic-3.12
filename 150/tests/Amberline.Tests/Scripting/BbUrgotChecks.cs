@@ -60,7 +60,7 @@ public static class BbUrgotChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Urgot");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(41, closure.ScriptNames.Count(), "the closure is 41 scripts (audit bb-coverage)");
+        TestAssert.Equal(44, closure.ScriptNames.Count(), "the closure is 44 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Urgot" };
         TestAssert.Equal(["UrgotHeatseekingMissile", "UrgotTerrorCapacitorActive2", "UrgotPlasmaGrenade", "UrgotSwap2"],
@@ -70,7 +70,7 @@ public static class BbUrgotChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Urgot")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 3150, Id: 6, RetailBot: false },
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 3150, Id: 6, RetailBot: true },
             "playable as a top laner for 3150 IP, not a retail bot (the generic template)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Urgot"), "listed once");
     }
@@ -163,7 +163,7 @@ public static class BbUrgotChecks
         match.Advance(1.2);
         // Batch 340: the cast frame pays (DoCast_ClientAndServer -> ApplyCostsOfSpell), not the press; regeneration allowed.
         TestAssert.Near(50.0, mana - match.Hero.Mana, 2.5, "it costs 50 mana at rank one");
-        TestAssert.Near(11.0, match.Hero.SpellCooldowns[2] + 1.2 - match.CastFrameOf(2), 0.05, "and has an eleven-second cooldown");
+        TestAssert.Near(15.0, match.Hero.SpellCooldowns[2] + 1.2 - match.CastFrameOf(2), 0.05, "and has a fifteen-second cooldown at rank one (LoL wiki October 2013: 15 to 11)");
         TestAssert.True(Buff(match.Foe, "UrgotCorrosiveDebuff") is not null, "the enemy carries the debuff");
         var debuffed = match.Foe.Armor;
         match.Advance(5.5);

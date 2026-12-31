@@ -70,7 +70,7 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "ranks");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("XinZhao");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(35, closure.Scripts.Count, "the Xin Zhao closure is 35 scripts (1.0.0.150: XenZhaoIntimidate in; XenZhaoBattleCryPH and XenZhaoSweepArmor out)");
+        TestAssert.Equal(38, closure.Scripts.Count, "the Xin Zhao closure is 38 scripts (1.0.0.150: XenZhaoIntimidate in; XenZhaoBattleCryPH and XenZhaoSweepArmor out) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         // Batch 203: the engine runs APBonusDamageToTowers and DisconnectTarget from their shipped scripts now; they are skipped here as shared system buffs of the closure.
         var system = new[] { "APBonusDamageToTowers", "ChampionChampionDelta", "PositiveChampionDelta", "NegativeChampionDelta", "DisconnectTimer", "DisconnectTarget", "FortifyCheck", "FortifyBuff" };
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
@@ -386,7 +386,7 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.True(target.Buffs.Any(buff => buff.Name == "Slow") && near.Buffs.Any(buff => buff.Name == "Slow"), $"{team}: both are slowed");
             TestAssert.True(Math.Sqrt(Math.Pow(xin.Position.X - target.Position.X, 2) + Math.Pow(xin.Position.Z - target.Position.Z, 2)) < 100.0, $"{team}: Xin Zhao ended on the target");
             TestAssert.Equal(target.NetId, xin.AttackTarget, $"{team}: and was ordered to attack it");
-            TestAssert.Near(16.0, xin.SpellCooldowns[2] + 0.6, 0.2, $"{team}: rank 1 cooldown 16 s");
+            TestAssert.Near(14.0, xin.SpellCooldowns[2] + 0.6, 0.2, $"{team}: rank 1 cooldown 14 s (XenZhaoSweep.inibin 3.12)");
             TestAssert.Near(xin.MaxMana - 70.0, xin.Mana, 12.0, $"{team}: 70 mana");
         }
     }

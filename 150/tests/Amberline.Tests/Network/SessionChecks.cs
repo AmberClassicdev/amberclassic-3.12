@@ -29,8 +29,8 @@ public static class SessionChecks
             session.CreateWorld();
             // Order seats: the exact __Spawn_T1.SCB point plus the HeroSpawnOffsets Order2 slots (-100,120) and (120,-100)
             // (owner decision, 18 October 2026: the anchor is no longer the rounded (26, 264)).
-            Position2[] positions = [new(25.902751922607422 - 100, 263.5519104003906 + 120), new(13933.7890625 - 120, 14170.09375 + 110),
-                new(25.902751922607422 + 120, 263.5519104003906 - 100), new(13933.7890625 + 100, 14170.09375 - 110)];
+            Position2[] positions = [new(25.90276336669922 - 100, 263.5519104003906 + 120), new(13933.7890625 - 120, 14170.09375 + 110),
+                new(25.90276336669922 + 120, 263.5519104003906 - 100), new(13933.7890625 + 100, 14170.09375 - 110)];
             byte[] slots = [0, 0, 1, 1];
             var production = new ProductionServices(session.World, GameData.Default,
                 navigation, new ReplicationSyncCounter()) { Session = session };
@@ -170,7 +170,7 @@ public static class SessionChecks
                     TestAssert.Equal(teamSize, teamCreates.Length);
                     TestAssert.Equal(Enumerable.Range(0, teamSize).Select(index => (byte)index).ToArray(),
                         teamCreates.Select(packet => packet.Plaintext.Span[18]).OrderBy(index => index).ToArray());
-                    var anchor = order ? new Position2(25.902751922607422, 263.5519104003906) : new Position2(13933.7890625, 14170.09375);
+                    var anchor = order ? new Position2(25.90276336669922, 263.5519104003906) : new Position2(13933.7890625, 14170.09375);
                     foreach (var packet in teamCreates)
                     {
                         var create = packet.Plaintext.Span;
@@ -212,7 +212,7 @@ public static class SessionChecks
         for (var row = 0; row < expected.Length; row++)
         {
             var team = row < 5 ? Team.Order : Team.Chaos;
-            var anchor = row < 5 ? new Position2(25.902751922607422, 263.5519104003906) : new Position2(13933.7890625, 14170.09375);
+            var anchor = row < 5 ? new Position2(25.90276336669922, 263.5519104003906) : new Position2(13933.7890625, 14170.09375);
             var size = row % 5 + 1;
             var participants = Enumerable.Range(0, size).Select(index => new SessionParticipant(
                 new SessionParticipantDefinition((ulong)index + 1, (uint)index, $"Seat{index}", "Annie", team))).ToArray();
@@ -282,10 +282,10 @@ public static class SessionChecks
         session.World.Clock.SetVirtual();
         session.CreateWorld();
         var hero = session.Participants.Single().Hero!;
-        TestAssert.Near(25.902751922607422 + beam[0], hero.Position.X, 1e-6, "hero x is the beam x");
+        TestAssert.Near(25.90276336669922 + beam[0], hero.Position.X, 1e-6, "hero x is the beam x");
         TestAssert.Near(263.5519104003906 + beam[2], hero.Position.Z, 1e-6, "hero z is the beam z");
         // The Order spawn point (__Spawn_T1.SCB central point) is (25.9, 263.55): the beam is on the fountain middle.
-        var spawnPoint = new Position2(25.902751922607422, 263.5519104003906);
+        var spawnPoint = new Position2(25.90276336669922, 263.5519104003906);
         TestAssert.True(Math.Sqrt(Math.Pow(hero.Position.X - spawnPoint.X, 2) + Math.Pow(hero.Position.Z - spawnPoint.Z, 2)) < 15.0,
             $"the lone Order hero stands in the middle of the fountain ({hero.Position})");
     }

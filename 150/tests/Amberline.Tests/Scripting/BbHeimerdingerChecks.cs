@@ -60,7 +60,7 @@ public static class BbHeimerdingerChecks
                      "TechmaturgicalRepairBots", "HeimerdingerTurretReady", "HeimerdingerTurretTimer", "UpgradeBuff", "ExplosiveCartridges", "UrAniumRounds" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Heimerdinger");
-        TestAssert.Equal(76, closure.ScriptNames.Count(), "the closure is 76 scripts (the character, the four spells and their turrets, missiles and dummies, the passive, the upgrade and the system buffs)");
+        TestAssert.Equal(99, closure.ScriptNames.Count(), "the closure is 99 scripts (the character, the four spells and their turrets, missiles and dummies, the passive, the upgrade and the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Heimerdinger" };
         TestAssert.Equal(["H28GEvolutionTurret", "HextechMicroRockets", "CH1ConcussionGrenade", "UPGRADE!!!"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),

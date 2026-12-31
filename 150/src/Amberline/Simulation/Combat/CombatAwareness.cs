@@ -82,7 +82,11 @@ public sealed partial class CombatService
     {
         // Batch 664: a scripted minion (Minion.lua, Aggro.lua) calls for help as a lane minion does (MinionAiSystem.IsMinionUnit).
         if (!victim.Alive || victim.UnitType != UnitType.Hero && !Minions.MinionAiSystem.IsMinionUnit(victim) ||
-            sourceKind == DamageSourceKind.Spell || victim.LaneHelpCallRemaining > 0.0 ||
+            // 3.12: only an attack calls lane minions, or a spell that deals its damage as one (DAMAGESOURCE_ATTACK: Parley, Mystic Shot).
+            // 3.11 to 3.13 replays, a nearby minion leaving a living target within 2.5 s of a champion's hit on a champion: attacks 475/618,
+            // Parley 15/21, other targeted spells 5/95, ground and line spells 4/52, no hit at all 12/345. The 2012 wiki says the same
+            // of single-target spells and on-hit spells. Turrets answer any damage (CallForHelp above).
+            sourceKind != DamageSourceKind.Basic || victim.LaneHelpCallRemaining > 0.0 ||
             !WorldState.IsEnemy(victim, attacker) ||
             victim.Buffs.Any(buff => buff.Name == "GuardianAngel")) return;
         // A pet's hit calls for help on its hero owner (HallucinateFull's BuffOnHitUnit names Shaco as CallForHelpAttacker too). Batch 886:

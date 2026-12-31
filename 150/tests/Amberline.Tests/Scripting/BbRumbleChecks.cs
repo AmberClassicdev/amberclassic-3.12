@@ -27,7 +27,7 @@ public static class BbRumbleChecks
                  })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Rumble");
-        TestAssert.Equal(57, closure.ScriptNames.Count(), "the closure is 57 scripts (four spells and their helpers, the passive, the system buffs)");
+        TestAssert.Equal(61, closure.ScriptNames.Count(), "the closure is 61 scripts (four spells and their helpers, the passive, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Rumble" };
         TestAssert.Equal(["RumbleFlameThrower", "RumbleShield", "RumbleGrenade", "RumbleCarpetBomb"],
@@ -148,10 +148,10 @@ public static class BbRumbleChecks
         TestAssert.True(match.Cast(1, match.Hero), "Scrap Shield is cast");
         match.Advance(0.4);
         TestAssert.True(Buff(match.Hero, "RumbleShield") is not null, "the shield buff is on for two seconds");
-        TestAssert.Near(352.0, match.Hero.Speed, 1.5, "the speed boost is ten percent of 320 (RumbleShieldBuff, rank one)");
+        TestAssert.Near(379.5, match.Hero.Speed, 1.5, "the speed boost is ten percent of 345 (RumbleShieldBuff, rank one; Rumble.inibin 3.12 MoveSpeed 345)");
         match.Advance(2.0);
         TestAssert.True(Buff(match.Hero, "RumbleShield") is null, "the shield is gone after two seconds");
-        TestAssert.Near(320.0, match.Hero.Speed, 1.5, "the boost ends with its buff");
+        TestAssert.Near(345.0, match.Hero.Speed, 1.5, "the boost ends with its buff");
     }
 
     /// <summary>
@@ -167,7 +167,7 @@ public static class BbRumbleChecks
         SetHeat(match, 50.0);
         TestAssert.True(match.Cast(1, match.Hero), "Scrap Shield is cast at fifty heat");
         match.Advance(0.4);
-        TestAssert.Near(360.0, match.Hero.Speed, 1.5, "the speed boost is twelve and a half percent at fifty heat");
+        TestAssert.Near(345.0 * 1.125, match.Hero.Speed, 1.5, "the speed boost is twelve and a half percent of 345 at fifty heat");
     }
 
     /// <summary>Electro-Harpoon's second cast is free (SecondCost 0) and ends the first cast's window; its real cooldown then runs (RumbleGrenadeCD).</summary>

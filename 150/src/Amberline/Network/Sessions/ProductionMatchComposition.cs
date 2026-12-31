@@ -731,6 +731,7 @@ internal static class ProductionMatchComposition
         chat.MapId = mapId;
         chat.Mode = gameMode ?? GameMaps.ModeOf(mapId);
         holder.Session = session;
+        effects.HudOrigin = () => session.HudOrigin;
         // NOT RETAIL: production safety (the same contract as BbHookRouter.Fail). A script that raises loses that one
         // hook run and writes an ERROR record; the match keeps going.
         void LogScriptException(BbScriptFailure failure) => sessionLog?.Write("GAMEPLAY", "ERROR", "script.exception",

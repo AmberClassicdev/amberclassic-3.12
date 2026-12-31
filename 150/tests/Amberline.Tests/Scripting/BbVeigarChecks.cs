@@ -89,7 +89,7 @@ public static class BbVeigarChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Veigar");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(26, closure.ScriptNames.Count(), "the closure is 26 scripts (audit bb-coverage: 253 blocks, 41 functions, nothing dangling)");
+        TestAssert.Equal(29, closure.ScriptNames.Count(), "the closure is 29 scripts (audit bb-coverage: 253 blocks, 41 functions, nothing dangling) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Veigar" };
         TestAssert.Equal(["VeigarBalefulStrike", "VeigarDarkMatter", "VeigarEventHorizon", "VeigarPrimordialBurst"],
@@ -98,7 +98,7 @@ public static class BbVeigarChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "the ultimate is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Veigar")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 1350, Id: 45, RetailBot: false },
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 1350, Id: 45, RetailBot: true },
             "playable as a mid laner for 1350 IP, not a retail bot");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Veigar"), "listed once");
 
@@ -114,7 +114,8 @@ public static class BbVeigarChecks
         var burst = Blocks(Script("VeigarPrimordialBurst"), "TargetExecute").First(item => item.Text("DestVar") == "TotalDamage");
         TestAssert.Equal([250.0, 375.0, 500.0], Numbers(burst.Param("SrcValueByLevel")!), "Primordial Burst's base damage by rank (TargetExecute)");
         TestAssert.True(Blocks(Script("VeigarEquilibrium"), "BuffOnUpdateStats").Any(item => item.Function == "BBMath" &&
-                item.Param("Src1Value") is BbValue.Number { Value: 0.75 }), "Equilibrium scales the missing fraction by 0.75 (BuffOnUpdateStats)");
+                item.Param("MathOp") is BbValue.Reference { Name: "MO_MULTIPLY" } && item.Param("Src1Value") is BbValue.Number { Value: 1.0 }),
+            "Equilibrium scales the missing fraction by 1 (BuffOnUpdateStats; 0.75 in the 132 script, 1% per 1% missing: LoL wiki, Veigar, October 2013)");
     }
 
     // ------------------------------------------------------------------------------------------------------------

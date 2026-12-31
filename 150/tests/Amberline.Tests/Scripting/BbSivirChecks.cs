@@ -41,7 +41,7 @@ public static class BbSivirChecks
 
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Sivir");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(28, closure.ScriptNames.Count(), "the Sivir closure is 28 scripts (audit bb-coverage)");
+        TestAssert.Equal(31, closure.ScriptNames.Count(), "the Sivir closure is 31 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         TestAssert.Equal(8, closure.ScriptNames.Count(name => SystemBuffs.Contains(name, StringComparer.OrdinalIgnoreCase)),
             "eight of the 17 scripts are the shared system buffs (batch 203: the engine runs APBonusDamageToTowers and DisconnectTarget from their shipped scripts)");
         var unbound = new SortedSet<string>(StringComparer.Ordinal);

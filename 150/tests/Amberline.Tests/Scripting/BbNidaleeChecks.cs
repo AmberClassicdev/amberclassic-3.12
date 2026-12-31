@@ -79,7 +79,7 @@ public static class BbNidaleeChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Nidalee");
-        TestAssert.Equal(37, module.ScriptNames.Count, "the Nidalee closure is 37 scripts (the form's Takedown, Pounce and Swipe included)");
+        TestAssert.Equal(33, module.ScriptNames.Count, "the Nidalee closure is 33 scripts (the form's Takedown, Pounce and Swipe included) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptNidalee", "JavelinToss", "Bushwhack", "BushwhackDebuff", "PrimalSurge", "AspectOfTheCougar", "Prowl", "Takedown",
                      "Pounce", "Swipe", "NidaleeTakedownAttack" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");

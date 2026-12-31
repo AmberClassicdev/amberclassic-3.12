@@ -384,7 +384,7 @@ public static class PlatformChecks
                 TestAssert.True(sessions.AuthenticateChannel("late-masteries", players[0].Username, session.Token));
                 var rpc = new PlatformServices(accounts, sessions, games);
                 var talents = (AsObject)rpc.Route("late-masteries", "summonerService", "changeTalentRankings",
-                    [(double)players[0].SummonerId, new Dictionary<string, object> { ["212"] = 1, ["213"] = 1 }])!;
+                    [(double)players[0].SummonerId, new Dictionary<string, object> { ["512"] = 1, ["513"] = 1 }])!;
                 TestAssert.Equal("com.riotgames.platform.summoner.SummonerTalentsAndPoints", talents.TypeName,
                     "the stock handler casts the reply, so a save after the countdown answers the talent record");
                 TestAssert.Equal(1, accounts.Get(players[0].Id).Loadout.Masteries![513]);

@@ -43,7 +43,7 @@ public static class BbSkarnerChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Skarner");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(32, closure.ScriptNames.Count(), "the closure is 32 scripts (two names it dangles: SkarnerLurk, SkarnerVirulentSlashEnergy2)");
+        TestAssert.Equal(36, closure.ScriptNames.Count(), "the closure is 36 scripts (two names it dangles: SkarnerLurk, SkarnerVirulentSlashEnergy2) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Skarner" };
         TestAssert.Equal(["SkarnerVirulentSlash", "SkarnerExoskeleton", "SkarnerFracture", "SkarnerImpale"],

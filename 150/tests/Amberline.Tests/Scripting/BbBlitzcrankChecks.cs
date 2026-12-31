@@ -83,7 +83,7 @@ public static class BbBlitzcrankChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Blitzcrank");
-        TestAssert.Equal(31, module.ScriptNames.Count, "the Blitzcrank closure is 31 scripts (audit bb-coverage)");
+        TestAssert.Equal(34, module.ScriptNames.Count, "the Blitzcrank closure is 34 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptBlitzcrank", "RocketGrab", "RocketGrabMissile", "RocketGrab2", "Overdrive", "PowerFist", "PowerFistSlow",
                      "StaticField", "ManaBarrierIcon", "ManaBarrier", "ManaBarrierCooldown", "Root" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");

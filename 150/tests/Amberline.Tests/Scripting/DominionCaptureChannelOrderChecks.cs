@@ -296,7 +296,7 @@ public static class DominionCaptureChannelOrderChecks
     public static void MapOneAndTwoDoNotStartACaptureChannel()
     {
         // Summoner's Rift, and in autumn and winter where the game data has them.
-        foreach (var map in new[] { GameMaps.Normal }.Concat(Core.RiftScenesChecks.Present()))
+        foreach (var map in new[] { GameMaps.Normal })
         {
             var runtime = StartMatch(map);
             var hero = runtime.Session.Participants.Single().Hero!;

@@ -34,7 +34,7 @@ public static class BbKayleChecks
     public static void ModuleReadsTheClosureAndRunsEveryNativeOfItsHooks()
     {
         var module = new BbChampionModule("Kayle");
-        TestAssert.Equal(29, module.ScriptNames.Count, "the Kayle closure is 29 scripts (audit bb-coverage)");
+        TestAssert.Equal(33, module.ScriptNames.Count, "the Kayle closure is 33 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var hero = new Entity { ChampionName = "Kayle" };
         TestAssert.Equal(["JudicatorReckoning", "JudicatorDivineBlessing", "JudicatorRighteousFury", "JudicatorIntervention"],
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Kayle.inibin");
@@ -199,7 +199,7 @@ public static class BbKayleChecks
         TestAssert.Near(0.35, data.Coefficient, 1e-6, "JudicatorDivineBlessing.inibin Coefficient");
         TestAssert.Equal([60.0, 70.0, 80.0, 90.0, 100.0], data.ManaCosts.ToArray(), "Divine Blessing mana costs (150 data, 1.0.0.138)");
         TestAssert.Equal([15.0, 15.0, 15.0, 15.0, 15.0], data.Cooldowns.ToArray(), "Divine Blessing cooldowns");
-        TestAssert.Near(1000.0, data.CastRange, 1e-9, "Divine Blessing range");
+        TestAssert.Near(900.0, data.CastRange, 1e-9, "Divine Blessing range (3.12 inibin, LoL wiki October 2013: 900)");
         TestAssert.True(data.IsInstant, "Divine Blessing is an instacast");
 
         using var match = new Match("Kayle");
@@ -238,7 +238,9 @@ public static class BbKayleChecks
         var heroSpeed = match.Hero.Speed;
         TestAssert.True(match.Cast(1, match.Hero), "W on herself");
         TestAssert.Near(Math.Min(match.Hero.MaxHealth, 40.0 + amount), match.Hero.Health, 1.0, "the self heal");
-        TestAssert.Near(heroSpeed * 1.21, match.Hero.Speed, 1e-6, "and the speed");
+        // A hero takes a buff's stats at the start of his next 0.25 s pass (HeroStatsService.SettleStats: 0 to 0.26 s after the add in the 3.11-3.13 replays).
+        match.Advance(0.26);
+        TestAssert.Near(heroSpeed * 1.21, match.Hero.Speed, 1e-6, "and the speed, from the next stats pass");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed");
     }
 
@@ -344,7 +346,7 @@ public static class BbKayleChecks
         for (var rank = 1; rank <= 3; rank++) TestAssert.Equal(duration[rank - 1], data.EffectNumber(1, rank), $"JudicatorIntervention.inibin Effect1 rank {rank}");
         TestAssert.Equal([90.0, 75.0, 60.0], data.Cooldowns.ToArray(), "Intervention cooldowns (the inibin's, not the script's flat 90)");
         TestAssert.Equal([100.0, 75.0, 50.0], data.ManaCosts.ToArray(), "Intervention mana costs");
-        TestAssert.Near(1200.0, data.CastRange, 1e-9, "Intervention range");
+        TestAssert.Near(900.0, data.CastRange, 1e-9, "Intervention range (3.12 inibin, LoL wiki October 2013: 900)");
         TestAssert.True(data.IsInstant, "Intervention is an instacast");
 
         using var match = new Match("Kayle");

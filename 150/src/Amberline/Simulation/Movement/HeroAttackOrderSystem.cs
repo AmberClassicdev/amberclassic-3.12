@@ -206,7 +206,7 @@ public sealed class HeroAttackOrderSystem
             }
             // Patch 150: the route goes on to where a chase stops (CombatService.ChaseDepth150).
             var path = movement.ShortenHeroApproach(hero, target, target.UnitType is UnitType.Turret or UnitType.Structure
-                ? AttackReach(hero, target) : AttackReach(hero, target) - CombatService.ChaseDepth150);
+                ? AttackReach(hero, target) : Math.Max(0.0, AttackReach(hero, target) - CombatService.ClosingDepth312(hero)));
             if (path is not null && effects.IsReferenceReady(hero))
                 effects.SendWaypoints(hero, path, world.Clock.SyncId());
         }
@@ -307,7 +307,7 @@ public sealed class HeroAttackOrderSystem
         }
         var reach = AttackReach(hero, target);
         // 3.12: a route that ends at the edge of the range is not enough for a hero that goes on inside it.
-        if (combat.StillClosingUnableToAttack312(hero, target)) reach -= CombatService.ChaseDepth150;
+        if (combat.StillClosingUnableToAttack312(hero, target)) reach = Math.Max(0.0, reach - CombatService.ClosingDepth312(hero));
         // Retain only the actual live destination: a route that already ends inside reach is kept.
         IReadOnlyList<Position2> livePath = hero.Waypoints.Count == 1
             ? new[] { hero.Position, hero.Waypoints[0] }

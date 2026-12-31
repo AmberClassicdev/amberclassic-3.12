@@ -7,10 +7,12 @@ using static Amberline.Tests.Air.AirQueueChecks;
 
 namespace Amberline.Tests.Air;
 
-/// <summary>NOT RETAIL (owner's ask, 28 December 2026): a mastery page and a rune page per role in every account (PlatformRolePresets).</summary>
+/// <summary>NOT RETAIL (owner's ask, 28 December 2026): a mastery page per role and a rune page per style in every account (PlatformRolePresets).</summary>
 public static class RolePresetsChecks
 {
     private const string Names = "Preset Top,Preset Jungle,Preset Mid,Preset ADC,Preset Support";
+    private const string RuneNamesExpected = "Preset Attack,Preset Critical,Preset AD Spells,Preset Assassin,Preset Mage,Preset Mage CDR," +
+        "Preset Mage Late,Preset Hybrid,Preset Fighter,Preset Tank,Preset Jungle,Preset Gold";
 
     [Check("server.air312-role-presets-are-legal-pages")]
     public static void LegalPages()
@@ -18,7 +20,7 @@ public static class RolePresetsChecks
         var tree = new MasteryCatalog(GameData.Default.Paths);
         var runes = new RuneCatalog(GameData.Default.Paths);
         TestAssert.Equal(Names, string.Join(",", PlatformRolePresets.Masteries.Select(p => p.Name)));
-        TestAssert.Equal(Names, string.Join(",", PlatformRolePresets.Runes.Select(p => p.Name)));
+        TestAssert.Equal(RuneNamesExpected, string.Join(",", PlatformRolePresets.Runes.Select(p => p.Name)));
         foreach (var preset in PlatformRolePresets.Masteries)
             TestAssert.Equal(30, MasteryPage.Create(tree, preset.Talents).TotalPoints, preset.Name);
         foreach (var preset in PlatformRolePresets.Runes)
@@ -51,11 +53,11 @@ public static class RolePresetsChecks
 
                 var data = Login(root, accounts, directory, id);
                 var sent = ((System.Collections.IList)((AsObject)((AsObject)data["allSummonerData"])["spellBook"])["bookPages"]).Cast<AsObject>().ToArray();
-                TestAssert.Equal(Names, string.Join(",", sent.Select(p => (string)p["name"]).Where(n => n.StartsWith("Preset"))), "the login's own answer has them");
+                TestAssert.Equal(RuneNamesExpected, string.Join(",", sent.Select(p => (string)p["name"]).Where(n => n.StartsWith("Preset"))), "the login's own answer has them");
                 var pages = accounts.GetRunePages(id);
                 TestAssert.Equal(AirLine.MaximumRunePages, pages.Length, "no page is added");
                 TestAssert.Equal("Later:0:False,Mine:1:True", string.Join(",", pages.Take(2).Select(p => $"{p.Name}:{p.Slots.Count}:{p.IsCurrent}")));
-                TestAssert.True(pages.Skip(2).Take(5).All(p => p.Slots.Count == 30 && !p.IsCurrent));
+                TestAssert.True(pages.Skip(2).Take(12).All(p => p.Slots.Count == 30 && !p.IsCurrent));
                 TestAssert.Equal("5245", string.Join(",", accounts.Get(id).Loadout.RedRunes!), "the match's runes are the current page's");
                 var book = new PlatformMasteryBooks(directory).For(summoner, null);
                 TestAssert.Equal("Mine,Preset mid,Preset Top,Preset Jungle,Preset ADC,Preset Support", string.Join(",", book.Select(p => p.Name)));
@@ -71,7 +73,7 @@ public static class RolePresetsChecks
             {
                 Login(root, accounts, directory, id);
                 var pages = accounts.GetRunePages(id);
-                TestAssert.Equal("Preset Top:0,Page 4:0", string.Join(",", pages.Skip(2).Take(2).Select(p => $"{p.Name}:{p.Slots.Count}")), "not given twice");
+                TestAssert.Equal("Preset Attack:0,Page 4:0", string.Join(",", pages.Skip(2).Take(2).Select(p => $"{p.Name}:{p.Slots.Count}")), "not given twice");
                 TestAssert.False(new PlatformMasteryBooks(directory).For(summoner, null).Any(p => p.Name == "Preset Top"), "a deleted page stays deleted");
             }
         }
@@ -92,7 +94,7 @@ public static class RolePresetsChecks
 
             var full = accounts.RegisterPublic("presetsfull", "testing-password", "Presets Full").Id;
             Login(root, accounts, directory, full);
-            TestAssert.Equal((Names, Names), (RuneNames(full), Masteries(full)));
+            TestAssert.Equal((RuneNamesExpected, Names), (RuneNames(full), Masteries(full)));
             TestAssert.True(accounts.GetRunePages(full)[0] is { IsCurrent: true, Slots.Count: 0 }, "the current page is the player's");
 
             var fresh = accounts.RegisterPublic("presetsfresh", "testing-password", "Presets Fresh", maxed: false).Id;
@@ -100,7 +102,7 @@ public static class RolePresetsChecks
             TestAssert.Equal(("", ""), (RuneNames(fresh), Masteries(fresh)), "level 1 can use none");
             accounts.SetProgress(fresh, everything: true, 30);
             Login(root, accounts, directory, fresh);
-            TestAssert.Equal((Names, Names), (RuneNames(fresh), Masteries(fresh)), "given once everything is open");
+            TestAssert.Equal((RuneNamesExpected, Names), (RuneNames(fresh), Masteries(fresh)), "given once everything is open");
 
             // The host lowers the level: the pages are emptied, then given again when it is back.
             TestAssert.True(accounts.SetProgress(full, everything: false, 5));
@@ -110,7 +112,44 @@ public static class RolePresetsChecks
             TestAssert.Equal(("", ""), (RuneNames(full), Masteries(full)));
             accounts.SetProgress(full, everything: true, 30);
             Login(root, accounts, directory, full);
-            TestAssert.Equal((Names, Names), (string.Join(",", Names.Split(',').Where(RuneNames(full).Split(',').Contains)), Masteries(full)));
+            TestAssert.Equal((RuneNamesExpected, Names), (string.Join(",", RuneNamesExpected.Split(',').Where(RuneNames(full).Split(',').Contains)), Masteries(full)));
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>The earlier role pages are overwritten once, edited or not, the current one included; a page named so afterwards stays.</summary>
+    [Check("server.air312-role-presets-replace-the-earlier-pages")]
+    public static void ReplaceTheEarlierPages()
+    {
+        var root = TemporaryDirectory("league-air312-presets-replace");
+        try
+        {
+            var directory = Path.Combine(root, "accounts");
+            using var accounts = new PlatformAccounts(directory);
+            var account = accounts.RegisterPublic("presetsearlier", "testing-password", "Presets Earlier");
+            var pages = accounts.GetRunePages(account.Id);
+            pages[0] = pages[0] with { IsCurrent = false };
+            pages[1] = pages[1] with { Name = "Preset Top", Slots = new() { [1] = 5245 }, IsCurrent = true };
+            pages[2] = pages[2] with { Name = "Preset Jungle", Slots = new() { [1] = 5245 } };
+            pages[3] = pages[3] with { Name = "Preset Support" };
+            pages[4] = pages[4] with { Name = "Mine", Slots = new() { [1] = 5245 } };
+            accounts.SaveRunePages(account.Id, account.SummonerId, pages);
+            File.WriteAllText(Path.Combine(directory, "role-presets.json"),
+                $$"""{"Runes":{"{{account.Id}}":["Preset Top","Preset Jungle","Preset Support"]},"Masteries":[{{account.Id}}]}""");
+
+            Login(root, accounts, directory, account.Id);
+            pages = accounts.GetRunePages(account.Id);
+            TestAssert.Equal(RuneNamesExpected.Split(',').Length, pages.Count(p => p.Name.StartsWith("Preset ") && p.Slots.Count == 30));
+            TestAssert.False(pages.Any(p => p.Name is "Preset Top" or "Preset Support"));
+            TestAssert.True(pages[1] is { Name: "Preset Attack", IsCurrent: true });
+            TestAssert.Equal("5247,5247,5247,5247,5247,5247,5246,5246,5246", string.Join(",", accounts.Get(account.Id).Loadout.RedRunes!));
+            TestAssert.Equal((5253, "Mine", 1), (pages[2].Slots[1], pages[4].Name, pages[4].Slots.Count));
+
+            var spare = Array.FindIndex(pages, p => p.Slots.Count == 0 && !p.IsCurrent);
+            pages[spare] = pages[spare] with { Name = "Preset Top", Slots = new() { [1] = 5245 } };
+            accounts.SaveRunePages(account.Id, account.SummonerId, pages);
+            Login(root, accounts, directory, account.Id);
+            TestAssert.Equal(("Preset Top", 1), (accounts.GetRunePages(account.Id)[spare].Name, accounts.GetRunePages(account.Id)[spare].Slots.Count));
         }
         finally { DeleteDirectory(root); }
     }
@@ -131,7 +170,8 @@ public static class RolePresetsChecks
             {
                 var runes = accounts.GetRunePages(account.Id).Single(p => p.Name == PlatformRolePresets.Runes[i].Name);
                 accounts.SelectRunePage(account.Id, account.SummonerId, runes.PageId);
-                var page = new PlatformMasteryBooks(directory).For(account.SummonerId, null).Single(p => p.Name == PlatformRolePresets.Masteries[i].Name);
+                var page = new PlatformMasteryBooks(directory).For(account.SummonerId, null)
+                    .Single(p => p.Name == PlatformRolePresets.Masteries[i % PlatformRolePresets.Masteries.Length].Name);
                 rpc.Route("c", "masteryBookService", "selectDefaultMasteryBookPage", [PlatformMasteryBooks.PageDto(account.SummonerId, page)]);
                 var seated = MatchRoster.ValidateLoadout(accounts.Get(account.Id).Loadout);
                 TestAssert.Equal(30, seated.Masteries.TotalPoints, page.Name);

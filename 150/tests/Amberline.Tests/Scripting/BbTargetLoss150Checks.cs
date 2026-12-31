@@ -88,6 +88,34 @@ public static class BbTargetLoss150Checks
         TestAssert.True(again - ended < 0.15, $"the wolf takes him again as the pool ends ({again - ended:F2} s)");
     }
 
+    // The Baron and the Dragon refuse the stun of Death Sentence; Thresh still leaps to them (wiki, Death Sentence).
+    [Check("scripting.thresh312-death-leap-reaches-the-baron-and-the-dragon")]
+    public static void DeathLeapReachesEpicMonsters()
+    {
+        foreach (var name in new[] { "Dragon", "Worm" })
+        {
+            using var match = new Match("Thresh");
+            match.Learn(3);
+            match.Refill();
+            match.Runtime.Waves!.AutomaticSpawningEnabled = false;
+            match.Ally.Position = match.Foe.Position = new Position2(1000, 1000);
+            match.Runtime.Combat.RestoreClock(name == "Worm" ? 2000.0 : 200.0);
+            for (var step = 0; step < 4; step++) match.Runtime.Tick(0.1);
+            var monster = match.Runtime.World.Entities.Values.First(unit => unit.Kind == EntityKind.Neutral && unit.Alive && unit.Name == name);
+            var hero = match.Hero;
+            hero.MaxHealth = hero.Health = 30000;
+            hero.Position = monster.Position + new Position2(name == "Worm" ? 700 : -700, name == "Worm" ? -700 : 0);
+            TestAssert.True(match.Cast(0, at: monster.Position), $"Q at the {name}");
+            match.Advance(1.2);
+            var before = Math.Sqrt(Math.Pow(hero.Position.X - monster.Position.X, 2) + Math.Pow(hero.Position.Z - monster.Position.Z, 2));
+            TestAssert.True(match.Cast(0, at: monster.Position), $"the recast on the {name}");
+            match.Advance(1.0);
+            var after = Math.Sqrt(Math.Pow(hero.Position.X - monster.Position.X, 2) + Math.Pow(hero.Position.Z - monster.Position.Z, 2));
+            Console.WriteLine($"{name} before={before:0} after={after:0} buffs={string.Join(",", monster.Buffs.Select(b => b.Name))}");
+            TestAssert.True(after < before - 300, $"Thresh leapt to the {name}: {before:0} -> {after:0}");
+        }
+    }
+
     /// <summary>A champion fighting a camp's big monster, both in reach, the monster at half its health.</summary>
     private static Match CampMatch(string champion, string prefix, out Entity monster, string? other = null)
     {

@@ -1,26 +1,32 @@
 using System.Text.Json;
+using Amberline.Server;
 
 namespace Amberline.Platform;
 
 /// <summary>
-/// NOT RETAIL (owner's ask, 28 December 2026: ready-made masteries and runes per role for every account): one mastery page and one rune page per
-/// role, given at login (<see cref="Give"/>). Each page is given once per account: role-presets.json, beside the accounts, lists what was
-/// given, so a page the player renames, changes, empties or deletes stays as the player left it. A player's own page is never changed, and the
-/// current pages stay current.
+/// NOT RETAIL (owner's asks, 28 and 30 December 2026): ready-made pages for every account, given at login (<see cref="Give"/>): one mastery page per
+/// role and one rune page per style of play. Each page is given once per account: role-presets.json, beside the accounts, lists what was given, so a
+/// page the player changes, empties or deletes afterwards stays as the player left it.
 ///
-/// The pages are pages players of patch 3.12 used: the AvatarInfo packets of fifteen Summoner's Rift games recorded on 3.12.0.251 and 3.12.0.258
-/// (141 level 30 pages). The choice among them is this project's. The role is not in the packet: Smite is the jungle, the others follow the
-/// champion. Masteries: the page two or more players of the role shared, the one nearest to the role's other pages when there is a tie or none
-/// was shared. Runes: the most used rune of each colour in the role; each of the five results is also a whole page one of its players had.
+/// Mastery pages are pages players of patch 3.12 used: the AvatarInfo packets of fifteen Summoner's Rift games recorded on 3.12.0.251 and
+/// 3.12.0.258. Smite is the jungle, the others follow the champion; the page two or more players of the role shared, else the nearest to the others.
+///
+/// Rune pages are computed, not observed: for each style, the runes that raise a damage-times-survival score the most with the 3.12 client's rune
+/// values. The reference fight behind the score (level 9 for most pages, half physical and half magic damage taken, no mana limit) is this
+/// project's assumption. The gold page is chosen by hand.
+///
+/// The first time an account is given the rune pages, any page still carrying the name of an earlier role preset is overwritten, edited or not
+/// (owner's choice, 30 December 2026).
 /// </summary>
 public sealed class PlatformRolePresets
 {
     public sealed record MasteryPreset(string Name, IReadOnlyDictionary<int, int> Talents);
-    public sealed record RunePreset(string Name, int Mark, int Seal, int Glyph, int Quintessence)
+    /// <summary>A rune page: the nine marks, nine seals, nine glyphs and three quintessences.</summary>
+    public sealed record RunePreset(string Name, int[] Marks, int[] Seals, int[] Glyphs, int[] Quintessences)
     {
         /// <summary>The page's slots: marks 1 to 9, seals 10 to 18, glyphs 19 to 27, quintessences 28 to 30.</summary>
-        public Dictionary<int, int> Slots() => Enumerable.Range(1, 30)
-            .ToDictionary(slot => slot, slot => slot <= 9 ? Mark : slot <= 18 ? Seal : slot <= 27 ? Glyph : Quintessence);
+        public Dictionary<int, int> Slots() => Marks.Concat(Seals).Concat(Glyphs).Concat(Quintessences)
+            .Select((rune, index) => (rune, index)).ToDictionary(entry => entry.index + 1, entry => entry.rune);
     }
 
     /// <summary>The mastery pages spend 30 points, so they are given from this level.</summary>
@@ -28,6 +34,9 @@ public sealed class PlatformRolePresets
 
     /// <summary>The jungle pages' name, which a bot jungler's seat reads too (PlatformGames.JunglerSmite).</summary>
     internal const string Jungle = "Preset Jungle";
+
+    /// <summary>The role rune presets given before the style pages: a page with one of these names is overwritten once.</summary>
+    internal static readonly string[] EarlierRuneNames = ["Preset Top", Jungle, "Preset Mid", "Preset ADC", "Preset Support"];
 
     public static readonly MasteryPreset[] Masteries =
     [
@@ -48,19 +57,35 @@ public sealed class PlatformRolePresets
             [711] = 1, [713] = 3, [722] = 3, [724] = 1, [731] = 4, [734] = 1, [741] = 2, [744] = 1, [751] = 1 }),
     ];
 
-    // Marks: 5245 attack damage, 5273 magic penetration. Seals: 5317 armor. Glyphs: 5289 magic resist, 5290 scaling magic resist.
-    // Quintessences: 5335 attack damage, 5357 ability power. Top, jungle and marksman players used the same runes most.
+    // Marks: 5246 scaling attack damage, 5247 attack speed, 5253 armor penetration, 5256 scaling health, 5273 magic penetration, 5402 hybrid
+    // penetration. Seals: 5313 armor penetration, 5316 scaling health, 5317 armor, 5403 gold. Glyphs: 5283 armor penetration, 5287 armor,
+    // 5289 magic resist, 5290 scaling magic resist, 5295 cooldown reduction. Quintessences: 5336 scaling attack damage, 5337 attack speed,
+    // 5343 armor penetration, 5345 health, 5346 scaling health, 5347 armor, 5350 scaling magic resist, 5367 gold, 5418 hybrid penetration.
     public static readonly RunePreset[] Runes =
     [
-        new("Preset Top", 5245, 5317, 5289, 5335),
-        new(Jungle, 5245, 5317, 5289, 5335),
-        new("Preset Mid", 5273, 5317, 5289, 5357),
-        new("Preset ADC", 5245, 5317, 5289, 5335),
-        // 5289 and 5290 were used as often; 5290 makes the page differ from Mid's.
-        new("Preset Support", 5273, 5317, 5290, 5357),
+        new("Preset Attack", Mix((5247, 6), (5246, 3)), Nine(5316), Nine(5289), Mix((5337, 2), (5345, 1))),
+        new("Preset Critical", Nine(5246), Nine(5316), Nine(5290), Mix((5346, 2), (5336, 1))),
+        new("Preset AD Spells", Nine(5253), Nine(5316), Nine(5295), Three(5345)),
+        new("Preset Assassin", Nine(5253), Nine(5313), Nine(5283), Three(5343)),
+        new("Preset Mage", Nine(5273), Nine(5316), Nine(5289), Three(5345)),
+        new("Preset Mage CDR", Nine(5273), Nine(5316), Nine(5295), Three(5345)),
+        new("Preset Mage Late", Nine(5273), Nine(5316), Nine(5290), Mix((5346, 1), (5350, 2))),
+        new("Preset Hybrid", Nine(5402), Nine(5316), Nine(5289), Three(5418)),
+        new("Preset Fighter", Nine(5253), Nine(5316), Nine(5289), Three(5345)),
+        new("Preset Tank", Nine(5256), Nine(5316), Nine(5289), Three(5345)),
+        new(Jungle, Mix((5253, 7), (5247, 2)), Nine(5317), Nine(5287), Mix((5345, 1), (5347, 2))),
+        new("Preset Gold", Nine(5273), Nine(5403), Nine(5289), Three(5367)),
     ];
 
-    private sealed record State(Dictionary<long, string[]> Runes, HashSet<long> Masteries);
+    /// <summary>The runes of a bot that jungles (PlatformGames.JunglerSmite): the earlier jungle preset, unchanged by the style pages.</summary>
+    internal static readonly RunePreset BotJungle = new(Jungle, Nine(5245), Nine(5317), Nine(5289), Three(5335));
+
+    private static int[] Nine(int rune) => Mix((rune, 9));
+    private static int[] Three(int rune) => Mix((rune, 3));
+    private static int[] Mix(params (int Rune, int Count)[] parts) => parts.SelectMany(part => Enumerable.Repeat(part.Rune, part.Count)).ToArray();
+
+    // Styles: the style pages given; Replaced: the accounts whose earlier role pages are gone. A file from before them has neither.
+    private sealed record State(Dictionary<long, string[]> Styles, HashSet<long> Masteries, HashSet<long> Replaced);
 
     private readonly object _gate = new();
     private readonly string _path;
@@ -70,10 +95,14 @@ public sealed class PlatformRolePresets
     {
         Directory.CreateDirectory(directory);
         _path = Path.Combine(directory, "role-presets.json");
-        _state = new State([], []);
+        _state = new State([], [], []);
         if (!File.Exists(_path)) return;
         // Unreadable, the pages still in a book are recognised by name; at worst a page the player deleted comes back once.
-        try { _state = JsonSerializer.Deserialize<State>(File.ReadAllText(_path)) is { Runes: not null, Masteries: not null } read ? read : _state; }
+        try
+        {
+            if (JsonSerializer.Deserialize<State>(File.ReadAllText(_path)) is { Masteries: not null } read)
+                _state = new State(read.Styles ?? [], read.Masteries, read.Replaced ?? []);
+        }
         catch (JsonException error) { Console.Error.WriteLine($"Role presets: {_path} not read: {error.Message}"); }
     }
 
@@ -88,12 +117,16 @@ public sealed class PlatformRolePresets
         {
             try
             {
-                var given = _state.Runes.GetValueOrDefault(account.Id) ?? [];
-                var now = accounts.AddRunePages(account.Id, Runes.Where(preset => !given.Contains(preset.Name)));
+                var given = _state.Styles.GetValueOrDefault(account.Id) ?? [];
+                var replace = !_state.Replaced.Contains(account.Id);
+                var (now, earlierLeft) = accounts.AddRunePages(account.Id, Runes.Where(preset => !given.Contains(preset.Name)),
+                    replace ? EarlierRuneNames.Except(given) : []);
+                var replaced = replace && !earlierLeft;
                 var masteries = !_state.Masteries.Contains(account.Id) && account.Loadout.SummonerLevel >= MasteryLevel;
                 if (masteries) books.Add(account.SummonerId, AirDtos.KnownTalents(account.Loadout.Masteries), Masteries);
-                if (now.Length == 0 && !masteries) return account;
-                if (now.Length > 0) _state.Runes[account.Id] = [.. given, .. now];
+                if (now.Length == 0 && !masteries && !replaced) return account;
+                if (now.Length > 0) _state.Styles[account.Id] = [.. given, .. now];
+                if (replaced) _state.Replaced.Add(account.Id);
                 if (masteries) _state.Masteries.Add(account.Id);
                 Persist();
             }
@@ -109,7 +142,7 @@ public sealed class PlatformRolePresets
     public void Reset(long accountId)
     {
         lock (_gate)
-            if (_state.Runes.Remove(accountId) | _state.Masteries.Remove(accountId)) Persist();
+            if (_state.Styles.Remove(accountId) | _state.Masteries.Remove(accountId) | _state.Replaced.Remove(accountId)) Persist();
     }
 
     private void Persist()
@@ -123,33 +156,49 @@ public sealed class PlatformRolePresets
 public sealed partial class PlatformAccounts
 {
     /// <summary>
-    /// Puts each of <paramref name="presets"/> the account may equip on an empty page that is not current and still has a name the server gave
-    /// ("Page 2"), or the preset's own (the host emptied it). Returns the names of the presets now in the book, those already there included.
+    /// Puts each of <paramref name="presets"/> the account may equip on a page: the one already carrying its name, else one carrying a name of
+    /// <paramref name="earlier"/>, else an empty page that is not current and still has a name the server gave ("Page 2"). A page of the preset's
+    /// name with runes is left as it is, unless that name is in <paramref name="earlier"/>. Returns the names of the presets now in the book, and
+    /// whether a page of an earlier name is still there.
     /// </summary>
-    internal string[] AddRunePages(long accountId, IEnumerable<PlatformRolePresets.RunePreset> presets)
+    internal (string[] Placed, bool EarlierLeft) AddRunePages(long accountId, IEnumerable<PlatformRolePresets.RunePreset> presets,
+        IEnumerable<string> earlier)
     {
         lock (_gate)
         {
             var account = RequireAccount(accountId);
             var pages = RunePagesFor(account);
+            var wanted = presets.ToArray();
+            var old = new HashSet<string>(earlier, StringComparer.OrdinalIgnoreCase);
+            // The pages still to overwrite; one that shares its name with a wanted preset is that preset's.
+            var stale = pages.Where(page => old.Contains(page.Name)).Select(page => page.PageId).ToHashSet();
             var placed = new List<string>();
+            var loadout = account.Loadout;
             var changed = false;
-            foreach (var preset in presets)
+            foreach (var preset in wanted)
             {
                 var target = Array.FindIndex(pages, page => page.Name.Equals(preset.Name, StringComparison.OrdinalIgnoreCase));
-                if (target >= 0 && (pages[target].Slots.Count > 0 || pages[target].IsCurrent)) { placed.Add(preset.Name); continue; }
+                if (target >= 0 && !stale.Contains(pages[target].PageId) && (pages[target].Slots.Count > 0 || pages[target].IsCurrent))
+                {
+                    placed.Add(preset.Name);
+                    continue;
+                }
+                if (target < 0) target = Array.FindIndex(pages, page => stale.Contains(page.PageId) &&
+                    !wanted.Any(other => other.Name.Equals(page.Name, StringComparison.OrdinalIgnoreCase)));
                 if (target < 0) target = Array.FindIndex(pages, page => !page.IsCurrent && page.Slots.Count == 0 &&
                     System.Text.RegularExpressions.Regex.IsMatch(page.Name, @"^Page \d+( \(\d+\))?$"));
                 if (target < 0) continue;
                 var slots = preset.Slots();
                 try { ValidateSlots(account, slots, equipping: true); }
                 catch (ArgumentException) { continue; }
+                stale.Remove(pages[target].PageId);
                 pages[target] = pages[target] with { Name = preset.Name, Slots = slots };
+                if (pages[target].IsCurrent) loadout = MatchRoster.Validate([ApplyPage(loadout, pages[target], account.Summoner)])[0];
                 placed.Add(preset.Name);
                 changed = true;
             }
-            if (changed) Change(accountId, stored => stored with { RunePages = pages });
-            return [.. placed];
+            if (changed) Change(accountId, stored => stored with { RunePages = pages, Loadout = loadout });
+            return ([.. placed], stale.Count > 0);
         }
     }
 }

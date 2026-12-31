@@ -77,25 +77,33 @@ internal static class Cone
         if (length <= 1e-9) return Array.Empty<Entity>();
         var radius = ChampionSpellSupport.RawNumber(spell, "SpellData*CastConeDistance", spell.CastRange);
         var halfAngle = spell.Raw.TryGetValue(HalfAngleKey, out var value) && value.IsNumeric ? value.AsDouble() : 24.76;
+        var flags = BbSpellTargeting.Names(BbSpellTargeting.Flags(spell));
+        return system.World.Entities.Values.Where(unit =>
+            !(ReferenceEquals(unit, caster) && flags.Contains("NotAffectSelf")) &&
+            (ReferenceEquals(unit, caster) && flags.Contains("AlwaysSelf") ||
+             BbSpellTargeting.Admits(caster, unit, flags) && Contains(system.Data, unit, origin, direction, radius, halfAngle))).ToArray();
+    }
+
+    /// <summary>
+    /// The cone test of <see cref="Units"/>: the unit within <paramref name="radius"/> of <paramref name="origin"/> (the circle candidates), then on the
+    /// inner side of the two side planes, the front plane and the far plane, each widened by half the unit's width. <paramref name="halfAngle"/> in
+    /// degrees; <paramref name="direction"/> need not be of unit length (a zero direction contains nothing).
+    /// </summary>
+    internal static bool Contains(GameData data, Entity unit, Position2 origin, Position2 direction, double radius, double halfAngle)
+    {
+        var length = Math.Sqrt(direction.X * direction.X + direction.Z * direction.Z);
+        if (length <= 1e-9 || !BbSpellTargeting.InCircle(unit, origin, radius)) return false;
         var dx = direction.X / length;
         var dz = direction.Z / length;
         var yaw = Math.Atan2(dx, dz);
         var side = (90.0 - halfAngle) * Math.PI / 180.0;
-        (double X, double Z)[] sides = [(Math.Sin(yaw - side), Math.Cos(yaw - side)), (Math.Sin(yaw + side), Math.Cos(yaw + side))];
-        var flags = BbSpellTargeting.Names(BbSpellTargeting.Flags(spell));
-        return system.World.Entities.Values.Where(unit =>
-            !(ReferenceEquals(unit, caster) && flags.Contains("NotAffectSelf")) &&
-            (ReferenceEquals(unit, caster) && flags.Contains("AlwaysSelf") || BbSpellTargeting.Admits(caster, unit, flags) && InCone(unit))).ToArray();
-
-        bool InCone(Entity unit)
-        {
-            if (!BbSpellTargeting.InCircle(unit, origin, radius)) return false;
-            var ux = unit.Position.X - origin.X;
-            var uz = unit.Position.Z - origin.Z;
-            var widen = HalfWidth(system.Data, unit) + 0.001;
-            var along = ux * dx + uz * dz;
-            return sides.All(normal => normal.X * ux + normal.Z * uz + widen > 0.0) && along + widen > 0.0 && radius - along + widen > 0.0;
-        }
+        var ux = unit.Position.X - origin.X;
+        var uz = unit.Position.Z - origin.Z;
+        var widen = HalfWidth(data, unit) + 0.001;
+        var along = ux * dx + uz * dz;
+        return Math.Sin(yaw - side) * ux + Math.Cos(yaw - side) * uz + widen > 0.0 &&
+               Math.Sin(yaw + side) * ux + Math.Cos(yaw + side) * uz + widen > 0.0 &&
+               along + widen > 0.0 && radius - along + widen > 0.0;
     }
 
     /// <summary>

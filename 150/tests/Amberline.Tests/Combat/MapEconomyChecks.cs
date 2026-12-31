@@ -58,30 +58,30 @@ public static class MapEconomyChecks
     }
 
     /// <summary>
-    /// The Basic Tutorial's experience is map 3's tutorial curve: 1.0.0.150's LEVELS/Map3/ExpCurve.inibin keeps the Proving Grounds curve in
-    /// [EXP] and ships the tutorial's own in [EXPTutorial] (level 2 at 100, 3 at 6200, 4 at 20000, 5 at 70000, 6 at 80000, 7 at 90000, then
-    /// +10000 a level to 18 at 200000), which the client reads in tutorial mode. The opening kills' 300 XP leave Ashe at level 2,
-    /// EventLevelUp's <c>IncExp(playerID, 2000)</c> takes her to 2300 XP, still level 2, and OnTutorialInit's 90000 and 30000 make Nunu
-    /// level 7 and Master Yi level 4.
+    /// The Basic Tutorial's experience is its map's tutorial curve. 3.12: the tutorial is on map 12, and LEVELS/Map12/ExpCurve.inibin ships
+    /// [EXPTutorial] as level 2 at 100, 3 at 6200, 4 at 20000, 5 at 70000, 6 at 80000, 7 at 200000, then 200001, 200002 and so on (1.0.0.150's
+    /// Map3 had 90000 for level 7 and +10000 a level). The opening kills' 300 XP leave Ashe at level 2, EventLevelUp's
+    /// <c>IncExp(playerID, 2000)</c> takes her to 2300 XP, still level 2, and OnTutorialInit's 90000 and 30000 (both still in
+    /// LEVELS/Map12/Scripts/TutorialScript.luaobj) make Nunu level 6 and Master Yi level 4.
     /// </summary>
     [Check("map3.tutorial-experience-follows-its-shipped-curve")]
     public static void TutorialLevelsFromMapThreesOwnCurve()
     {
         var rules = MapProgressionRules.Load(GameDataPaths.Default.ForMap(GameMaps.Tutorial));
-        TestAssert.Equal("0,100,6200,20000,70000,80000,90000",
+        TestAssert.Equal("0,100,6200,20000,70000,80000,200000",
             string.Join(",", Enumerable.Range(1, 7).Select(level => rules.ExperienceThreshold(level).ToString(System.Globalization.CultureInfo.InvariantCulture))),
-            "map 3's [EXPTutorial] thresholds for levels 1 to 7 (1.0.0.150)");
+            "map 12's [EXPTutorial] thresholds for levels 1 to 7 (3.12)");
         var (combat, _, ashe) = CreateMatch(GameMaps.Tutorial);
         combat.AwardHeroProgress(ashe, experience: 300.0);
         TestAssert.Equal(2, ashe.Level, "the opening kills' 300 XP: level 2 (level 3 needs 6200)");
         combat.AwardHeroProgress(ashe, experience: 2000.0);
         TestAssert.Equal(2, ashe.Level, "IncExp(playerID, 2000): 2300 XP is still level 2");
-        foreach (var (experience, level) in new[] { (90000.0, 7), (30000.0, 4) })
+        foreach (var (experience, level) in new[] { (90000.0, 6), (30000.0, 4) })
         {
             var (bots, _, bot) = CreateMatch(GameMaps.Tutorial);
             var points = bot.SkillPoints;
             bots.AwardHeroProgress(bot, experience: experience);
-            TestAssert.Equal(level, bot.Level, $"{experience} XP is level {level} on map 3's tutorial curve");
+            TestAssert.Equal(level, bot.Level, $"{experience} XP is level {level} on map 12's tutorial curve");
             TestAssert.Equal(points + level - 1, bot.SkillPoints, "one skill point for each level gained");
         }
     }
@@ -150,18 +150,6 @@ public static class MapEconomyChecks
         }).ToArray();
         foreach (var hero in heroes) world.Register(hero);
         return (combat, transport, heroes);
-    }
-
-    [Check("combat.map-4-absent-ambient-experience-keys-take-the-client-defaults")]
-    public static void TwistedTreelineBuildsAndPaysNoAmbientExperience()
-    {
-        // Map4/Constants.var has no ai_AmbientXP* keys (its ai_AmbientGold* keys are present). The client's initialisers apply:
-        // Delay 0, Interval 5, Amount 0, so the combat service builds and pays no ambient experience.
-        TestAssert.Near(5.0, new GameData(GameDataPaths.Default.ForMap(4)).LevelConstants.Values["ai_AmbientXPInterval"], 1e-9,
-            "map 4's ai_AmbientXPInterval is the client default 5");
-        var (combat, _, hero) = CreateMatch(4);
-        Tick(combat, from: 0.0, to: 60.0);
-        TestAssert.Near(0.0, hero.Experience, 1e-9, "map 4 ships no ambient experience (the client default Amount is 0)");
     }
 
     [Check("combat.map-1-economy-stays-summoners-rift-values")]

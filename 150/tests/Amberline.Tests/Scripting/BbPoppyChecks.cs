@@ -107,7 +107,7 @@ public static class BbPoppyChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Poppy");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         // 37 with the two buffs of V3.8's Heroic Charge. 1.0.0.150: 35, the 132 closure's 34 and SharedWardBuff, which Patches/PoppyDevastatingBlow.lua asks a ward for (the ward fix of the 150 notes).
-        TestAssert.Equal(37, closure.ScriptNames.Count(), "the closure is 37 scripts (bb-coverage, and V3.8\'s PoppyEPushEnemy and PoppyEPushSelf): her spells, passive, buffs, the system buffs and SharedWardBuff");
+        TestAssert.Equal(40, closure.ScriptNames.Count(), "the closure is 40 scripts (bb-coverage, and V3.8\'s PoppyEPushEnemy and PoppyEPushSelf): her spells, passive, buffs, the system buffs and SharedWardBuff (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Poppy" };
         TestAssert.Equal(new[] { "PoppyDevastatingBlow", "PoppyParagonOfDemacia", "PoppyHeroicCharge", "PoppyDiplomaticImmunity" },
@@ -118,7 +118,7 @@ public static class BbPoppyChecks
         TestAssert.Equal(new[] { 6, 11, 16 }, Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Poppy")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 450, Id: 78, RetailBot: false }, "playable as a top laner for 450 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 450, Id: 78, RetailBot: true }, "playable as a top laner for 450 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Poppy)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Poppy"), "listed once");
 
         // The tables the figures rest on, a second time as literals.

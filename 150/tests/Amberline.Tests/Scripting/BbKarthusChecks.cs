@@ -45,7 +45,7 @@ public static class BbKarthusChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Karthus");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(79, closure.ScriptNames.Count(), "the closure is 79 scripts (his own, the Death Defied and Requiem trees, the system buffs, the Yorick revival tree the Death Defied tests name)");
+        TestAssert.Equal(102, closure.ScriptNames.Count(), "the closure is 102 scripts (his own, the Death Defied and Requiem trees, the system buffs, the Yorick revival tree the Death Defied tests name) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Karthus" };
         TestAssert.Equal(["LayWaste", "WallOfPain", "Defile", "FallenOne"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),
@@ -55,7 +55,7 @@ public static class BbKarthusChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Karthus")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 3150, Id: 30, RetailBot: false }, "playable as a mid for 3150 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 3150, Id: 30, RetailBot: true }, "playable as a mid for 3150 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Karthus)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Karthus"), "listed once");
     }
 

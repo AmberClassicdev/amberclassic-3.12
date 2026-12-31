@@ -63,7 +63,7 @@ public static class BbSionChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Sion");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(26, closure.ScriptNames.Count(), "the closure is 26 scripts (bb-coverage): his spells, passive, buffs and the system buffs");
+        TestAssert.Equal(29, closure.ScriptNames.Count(), "the closure is 29 scripts (bb-coverage): his spells, passive, buffs and the system buffs (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var match = Arena();
         TestAssert.True(Buff(match.Hero, "FeelNoPain") is not null, "the passive is added when he is created");
         TestAssert.Equal("", Failures(match), "no script failure at the start");

@@ -12,7 +12,7 @@ namespace Amberline.Tests;
 /// Phase 3, wave 3 (batch 273, 26 October 2026): Jax plays from his shipped scripts in a production <c>MatchRuntime</c>. Expected numbers are the
 /// literals of the shipped inibins (decoded by the batch's standalone reader, the audit entry) and the scripts; the scenario <c>S-Jax</c> shows the same
 /// facts on a headless match. Shipped names: the passive is Equipment Mastery, Relentless Assault is his passive (basic attacks) and his ultimate (the
-/// active magic-resist buff, rank three); the brief's "Grandmaster's Might" has no shipped name. Jax is not a retail bot.
+/// active magic-resist buff, rank three); the brief's "Grandmaster's Might" has no shipped name. Jax is a retail bot in 3.12 (game_bot_Jax).
 /// 1.0.0.132 (batch 789, wiki 132.22-132.28: Jax remade): the kit is JaxLeapStrike, JaxEmpowerTwo, JaxCounterStrike, JaxRelentlessAssault
 /// (Characters/Jax/Jax.inibin) with the passive JaxPassive. Each check asserts the 132 scripts' numbers and names the 126 value it replaces.
 /// </summary>
@@ -53,8 +53,8 @@ public static class BbJaxChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Jax");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        // 1.0.0.150 ships Spells/JaxEmpowerAttack.luaobj (ExtraSpell2), which the 132 files lack: 35 scripts (132: 34, batch 789; 126: 29).
-        TestAssert.Equal(35, closure.ScriptNames.Count(), $"the closure is 35 scripts (132: 34; 126: 29): {string.Join(" ", closure.ScriptNames)}");
+        // 3.12 files (client, 0.0.0.68 scripts, 150/scripts): 38 scripts, recounted outside the server (132: 34; 126: 29).
+        TestAssert.Equal(38, closure.ScriptNames.Count(), $"the closure is 38 scripts: {string.Join(" ", closure.ScriptNames)}");
 
         var hero = new Entity { ChampionName = "Jax" };
         // 132 Characters/Jax/Jax.inibin names JaxLeapStrike, JaxEmpowerTwo, JaxCounterStrike, JaxRelentlessAssault (126: LeapStrike, EmpowerTwo, ...).
@@ -64,8 +64,8 @@ public static class BbJaxChecks
             "three spells of five ranks, the ultimate of three");
 
         var info = ChampionCatalog.ByName("Jax")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, Id: 24, RetailBot: false },
-            "playable as a top laner for 1350 IP, not a retail bot (no JaxBot inibin, no game_bot_Jax)");
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, Id: 24, RetailBot: true },
+            "playable as a top laner for 1350 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Jax)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Jax"), "listed once");
     }
 

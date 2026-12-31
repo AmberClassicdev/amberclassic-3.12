@@ -29,6 +29,12 @@ internal static class CheckIsolation
 
     public static IReadOnlyList<string> Families => SerialFamilies;
 
+    /// <summary>
+    /// Checks a patch line makes serial by name, set by its module initializer before the checks are discovered: a check that needs an
+    /// environment switch read once per process (150: <c>PressCountedWindups</c>, AMBERLINE_CAST_LEAD) only gets it in its own child process.
+    /// </summary>
+    internal static Func<string, bool>? SerialByName { get; set; }
+
     public static bool IsSerial(string name, bool marked) =>
-        marked || SerialFamilies.Any(pattern => Program.Matches(name, pattern));
+        marked || SerialFamilies.Any(pattern => Program.Matches(name, pattern)) || SerialByName?.Invoke(name) == true;
 }

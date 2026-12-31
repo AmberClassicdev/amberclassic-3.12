@@ -40,7 +40,7 @@ public static class BbVladimirChecks
     public static void ModuleReadsTheClosureAndTheRegistry()
     {
         var module = new BbChampionModule("Vladimir");
-        TestAssert.Equal(35, module.ScriptNames.Count, "the Vladimir closure is 35 scripts (the gap tool of the wave plan)");
+        TestAssert.Equal(39, module.ScriptNames.Count, "the Vladimir closure is 39 scripts (the gap tool of the wave plan) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptVladimir", "VladimirTransfusion", "VladimirSanguinePool", "VladimirTidesofBlood", "VladimirTidesofBloodNuke",
                      "VladimirHemoplague", "VladimirHemoplagueDebuff", "VladimirBloodGorged" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
@@ -51,7 +51,7 @@ public static class BbVladimirChecks
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Vladimir.inibin");
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "5, 5, 5 and 3 ranks");
         var info = ChampionCatalog.ByName("Vladimir")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, RetailBot: false }, "playable as a mid laner for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, RetailBot: true }, "playable as a mid laner for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Vladimir)");
         using var match = new Match("Vladimir");
         TestAssert.True(match.Runtime.Dependencies.ChampionDispatcher.FindModule("Vladimir") is BbChampionModule, "production runs him from the script module");
     }

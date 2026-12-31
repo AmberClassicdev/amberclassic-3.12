@@ -18,14 +18,17 @@ public static class B900AhriCharmChecks
     public static void CharmWalksTheChampionToAhriWithNoSnapBack()
     {
         Row("champion 600 away", bot: false, clicks: false);
+        // 3.11 to 3.13 replays: no stop for a champion charmed inside his own attack range (321 charms).
+        Row("champion 450 away", bot: false, clicks: false, away: 450);
+        Row("champion 560 away", bot: false, clicks: false, away: 560);
         Row("champion clicking away every 0.25 s", bot: false, clicks: true);
         Row("bot champion 700 away", bot: true, clicks: false);
 
-        static void Row(string name, bool bot, bool clicks)
+        static void Row(string name, bool bot, bool clicks, double away = 600)
         {
             using var match = new Match("Ahri", foeChampion: bot ? "Annie" : "Orianna", foeIsBot: bot);
             match.Hero.Facing = new Position2(1, 0);
-            match.Foe.Position = match.Hero.Position + new Position2(bot ? 700 : 600, 0); // The bot stays out of its own attack range (625).
+            match.Foe.Position = match.Hero.Position + new Position2(bot ? 700 : away, 0); // The bot stays out of its own attack range (625).
             var wire = Observe(match, Team.Order, match.Hero);
             match.Advance(0.2);
             match.Learn(5);
@@ -58,9 +61,9 @@ public static class B900AhriCharmChecks
                 packet[0] = 0x76;
                 packet[5] = 2;
                 BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(1), match.Foe.NetId);
-                var away = match.Foe.Position + new Position2(600, 300);
-                BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(6), (float)away.X);
-                BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(14), (float)away.Z);
+                var flee = match.Foe.Position + new Position2(600, 300);
+                BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(6), (float)flee.X);
+                BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(14), (float)flee.Z);
                 match.Runtime.Session.DispatchGameplay(3, 1, packet, match.Runtime.Dependencies.Gameplay);
             });
             TestAssert.False(stunned, $"{name}: the AhriSeduce row reads as a stun (its script never takes movement)");

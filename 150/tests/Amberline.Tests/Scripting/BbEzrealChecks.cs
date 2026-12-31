@@ -53,14 +53,15 @@ public static class BbEzrealChecks
         TestAssert.Equal(["EzrealMysticShot", "EzrealEssenceFlux", "EzrealArcaneShift", "EzrealTrueshotBarrage"],
             Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(), "spell names come from Ezreal.inibin");
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "ranks");
-        // The instacast containers cast their child with a cast time of its own (BBSpellCast of an extra slot, FireWithoutCasting false): that child is
-        // the cast the player sees, so a press of Q or W is held inside another windup like a non-instant spell; E and R have no such child.
-        TestAssert.Equal(["EzrealMysticShotMissile", "EzrealEssenceFluxMissile", null, null],
+        // 3.12.0.258: EzrealMysticShot and EzrealEssenceFlux carry SpellData*Flags 347136, without the instant bit (4), so neither is an instacast
+        // container that casts a child (the 132 records were): Q and W wind up themselves, and no slot has a caster child.
+        TestAssert.Equal([null, null, null, null],
             Enumerable.Range(0, 4).Select(slot => module.CasterChildSpell(hero, slot)).ToArray(), "CasterChildSpell");
         // Batch 790 (1.0.0.132): EzrealMysticShot casts its Pulsefire child (extra slot 3) under BBIf OwnerSkinID == 5 and the default child (slot 0)
         // under the BBElse; the lookup takes the branch of the hero's skin, not the first cast in the file.
-        TestAssert.Equal("EzrealMysticShotPulseMissile", module.CasterChildSpell(new Entity { ChampionName = "Ezreal", SkinId = 5 }, 0),
-            "Pulsefire Ezreal's Q child");
+        // 3.12.0.258: Q is not instant (above), so no skin has a caster child either; the script still casts the Pulsefire missile itself.
+        TestAssert.Equal(null, module.CasterChildSpell(new Entity { ChampionName = "Ezreal", SkinId = 5 }, 0),
+            "Pulsefire Ezreal's Q has no caster child");
 
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Ezreal");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");

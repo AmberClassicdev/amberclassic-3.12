@@ -22,17 +22,21 @@ public static class ItemChecks
         var cooldowns = new Amberline.Simulation.Items.ItemCooldowns(GameData.Default, new ItemCatalog());
         var expected = new Dictionary<int, double>
         {
-            [3123] = 20.0,   // Executioner's Calling: script 20 over the inibin's Cooldown1..5 of 40
             [3140] = 90.0,   // Quicksilver Sash: script 90, inibin 0
-            [3154] = 180.0,  // Wriggle's Lantern: NewCooldown 180 through SrcVar
-            [3128] = 60.0, [3144] = 60.0, [3146] = 60.0, [3069] = 60.0, [3142] = 60.0, [3143] = 60.0, [3183] = 60.0, [3184] = 60.0, [3187] = 60.0,
-            [3157] = 90.0, [3180] = 90.0, [3131] = 40.0,
+            [3154] = 90.0,   // Wriggle's Lantern: V3.8, "Cooldown reduced to 90 seconds from 180" (wiki, October 2013)
+            [3144] = 90.0,   // Bilgewater Cutlass: V3.03, "cooldown increased to 90 seconds from 60 seconds"
+            [3142] = 45.0,   // Youmuu's Ghostblade: 45 s in the October 2013 wiki page
+            [3131] = 60.0,   // Sword of the Divine: reworked in V1.0.0.152, 60 s
+            [3128] = 60.0, [3146] = 60.0, [3069] = 60.0, [3143] = 60.0, [3183] = 60.0, [3184] = 60.0, [3187] = 60.0,
+            [3157] = 90.0, [3180] = 90.0,
             [2043] = 0.5, [2044] = 0.5,                     // wards: no script cooldown, inibin 0 in 1.0.0.132, 0.5 in 1.0.0.150
             [2003] = 1.0, [2004] = 1.0, [2037] = 1.0, [2038] = 12.0, [2039] = 12.0, [2042] = 1.0, [2047] = 1.0, // Cooldown1 of the potions
         };
         foreach (var (itemId, seconds) in expected)
             TestAssert.Near(seconds, cooldowns.Of(itemId), 1e-9, $"item {itemId} cooldown");
         TestAssert.Throws<InvalidDataException>(() => cooldowns.Of(1001));
+        // 3.12: Executioner's Calling has no active (its 3123.inibin names no spell; passive only since V1.0.0.152).
+        TestAssert.Throws<InvalidDataException>(() => cooldowns.Of(3123));
     }
 
     /// <summary>

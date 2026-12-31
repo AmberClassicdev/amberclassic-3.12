@@ -231,9 +231,11 @@ public sealed class JungleScheduler
         // (neutral.every-member-fights-back-within-2s, batch 248). Only members on blocked scripted points move; the rest spawn as scripted.
         var provisional = NeutralStatsCalculator.Calculate(_gameData, request.Name, request.HealthBonus, request.DamageBonus,
             spawnTime: elapsed);
-        var home = _navigation is not null && !_navigation.IsMovementWalkable(new Position2(request.Position.X, request.Position.Z))
-            ? ResolveNearestLegalHome(request.Camp, request.Member - 1, request.Position, provisional.Radius, _occupied)
-            : request.Position;
+        // Summoner's Rift's four members on blocked points are the exception: retail's own places are measured (RetailStands).
+        var home = RetailStand(request) ??
+            (_navigation is not null && !_navigation.IsMovementWalkable(new Position2(request.Position.X, request.Position.Z))
+                ? ResolveNearestLegalHome(request.Camp, request.Member - 1, request.Position, provisional.Radius, _occupied)
+                : request.Position);
         // Reconstruction (batches 577 and 588): a camp member stands on the terrain, not at its scripted height, on every map. The client
         // keeps the 0x66 position's Y as the unit's height (the packet's height write; the unit's SetPosition,
         // then sets X and Z only) until a move crosses its height gate, so a Y off the ground is drawn in the air.
@@ -347,6 +349,23 @@ public sealed class JungleScheduler
         Spells.Bb.PrematureNeutralEffects.Release(entity);
         return true;
     }
+
+    // Where Riot's monsters stood on Summoner's Rift when their scripted point is a blocked cell: the start of their first move and the end
+    // of their returns to camp, the same places in the recorded 3.x games (camp, member: scripted point, place).
+    private static readonly Dictionary<(int Camp, int Member), (Position2 Scripted, Position2 Stand)> RetailStands = new()
+    {
+        [(3, 1)] = (new(6523, 5427), new(6496, 5365)),
+        [(3, 3)] = (new(6300, 5300), new(6446, 5215)),
+        [(8, 2)] = (new(10652, 7916), new(10696, 7965)),
+        [(11, 1)] = (new(5810, 11925), new(5847, 11915)),
+    };
+
+    /// <summary>The measured place of this member, on the map whose script asks for the measured scripted point.</summary>
+    private Position3? RetailStand(LevelNeutralSpawn request) =>
+        _gameData.Paths.MapId == 1 && RetailStands.TryGetValue((request.Camp, request.Member), out var row) &&
+        Math.Abs(request.Position.X - row.Scripted.X) < 1.0 && Math.Abs(request.Position.Z - row.Scripted.Z) < 1.0
+            ? request.Position with { X = row.Stand.X, Z = row.Stand.Z }
+            : null;
 
     private void OpenGeneration(NeutralCampState state)
     {

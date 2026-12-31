@@ -15,43 +15,6 @@ namespace Amberline.Tests;
 /// </summary>
 public static class Map4LaneChecks
 {
-    [Check("map4.lanes-follow-scene-markers")]
-    public static void TwistedTreelineLanesAreItsSceneMarkers()
-    {
-        var layout = MapLayout.For(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline));
-        TestAssert.Equal("L,R", string.Join(",", layout.Lanes), "Map4 ships Barracks_T{1,2}_{L,R}1 only: two lanes, no centre");
-        var expected = new (string Lane, int Count, (int Index, string Marker, double X, double Z)[] Points)[]
-        {
-            ("L", 25,
-            [
-                (0, "__P_Order_Spawn_Barracks__L01", 1884.6731, 6488.0195), (1, "__NAV_L02", 1009.6252, 6841.3462),
-                (8, "__NAV_L09", 4157.1934, 7861.1562), (9, "__NAV_L010", 4572.0928, 7395.0444),
-                (23, "__NAV_L024", 11965.3555, 7103.7207), (24, "__P_Chaos_Spawn_Barracks__L01", 11611.2480, 6488.0195),
-            ]),
-            ("R", 18,
-            [
-                (0, "__P_Order_Spawn_Barracks__R01", 1883.3738, 6169.2104), (1, "__NAV_R02", 974.3170, 5768.3887),
-                (8, "__NAV_R09", 5399.9043, 3351.8975), (9, "__NAV_R010", 6655.4561, 3430.5107),
-                (14, "__NAV_R015", 12318.0605, 4138.5376), (16, "__NAV_R017", 12080.3203, 5776.8252),
-                (17, "__P_Chaos_Spawn_Barracks__R01", 11609.9492, 6169.2104),
-            ]),
-        };
-        foreach (var (lane, count, points) in expected)
-        {
-            var spine = layout.LanePaths[lane];
-            TestAssert.Equal(count, spine.Count, $"lane {lane}: the Order barracks marker, its __NAV markers, the Chaos barracks marker");
-            foreach (var (index, marker, x, z) in points)
-            {
-                TestAssert.Near(x, spine[index].X, 1e-3, $"lane {lane}[{index}] {marker} X");
-                TestAssert.Near(z, spine[index].Z, 1e-3, $"lane {lane}[{index}] {marker} Z");
-            }
-            // Both lists are numbered from the Order side: the first __NAV marker is the Order barracks' neighbour, the last the Chaos one's.
-            TestAssert.True(Distance(spine[1], spine[0]) < Distance(spine[1], spine[^1]), $"lane {lane}: __NAV_{lane}02 is on the Order side");
-            TestAssert.True(Distance(spine[^2], spine[^1]) < Distance(spine[^2], spine[0]), $"lane {lane}: the last __NAV marker is on the Chaos side");
-            TestAssert.Equal(new LaneSpawnApproach(1, 1), layout.LaneSpawnApproaches[lane], $"lane {lane}: each route ends at the last __NAV marker");
-        }
-    }
-
     [Check("map4.summoners-rift-lanes-unchanged")]
     public static void SummonersRiftLanesStayTheReviewedLiterals()
     {
@@ -128,105 +91,6 @@ public static class Map4LaneChecks
         }
     }
 
-    // Serial: it makes Map4 the process's match map, in a process of its own, so no map-1 check sees it.
-    [Check("map4.waves-walk-the-two-scene-lanes", Serial = true)]
-    public static void TwistedTreelineWavesWalkItsTwoSceneLanes()
-    {
-        GameData.ConfigureDefault(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline));
-        var layout = MapDefinitions.Layout;
-        TestAssert.Equal("L,R", string.Join(",", MapDefinitions.Lanes), "the match map's lanes are Map4's");
-        var grid = NavigationGrid.Load(GameData.Default.Paths);
-        var world = new WorldState();
-        var level = new LevelScriptHost(world, new AiScriptCatalog(GameData.Default.Paths));
-        var waves = new WaveScheduler(world, grid, new QuietPackets(), level, firstSpawnSeconds: 0.0);
-        waves.Start(0.0);
-        TestAssert.Equal("L,R", string.Join(",", waves.ActiveLanes), "no centre wave is asked for");
-        var spawned = waves.Tick(10.0);
-        foreach (var team in new[] { Team.Order, Team.Chaos })
-        foreach (var lane in layout.Lanes)
-        {
-            // Map4's LevelScript (its LEFT_LANE 2 and RIGHT_LANE 0 barracks): three melee and three casters a lane.
-            var members = spawned.Where(minion => minion.Team == team && minion.MinionLane == lane).ToArray();
-            TestAssert.Equal(3, members.Count(minion => minion.MinionType == MinionType.Melee), $"{team} {lane} first wave melee");
-            TestAssert.Equal(3, members.Count(minion => minion.MinionType == MinionType.Caster), $"{team} {lane} first wave casters");
-            TestAssert.Equal(6, members.Length, $"{team} {lane} first wave");
-
-            var spine = layout.LanePaths[lane];
-            var route = waves.LaneRoute(team, lane);
-            var (start, end) = team == Team.Order ? (spine[0], spine[^2]) : (spine[^1], spine[1]);
-            TestAssert.True(Distance(route[0], start) < 3.0, $"{team} {lane} starts at its barracks marker");
-            TestAssert.True(Distance(route[^1], end) < 3.0, $"{team} {lane} ends at the last __NAV marker before the enemy's barracks");
-            // __NAV_R015 lies 105 units from Turret_T2_R_01; the route walks the nearest pathing cell instead of the turret's footprint.
-            foreach (var point in route)
-            foreach (var turret in layout.Turrets)
-                TestAssert.True(Distance(point, turret.Position) >= MapDefinitions.TurretClientStampRadius,
-                    $"{team} {lane} route point ({point.X:0},{point.Z:0}) is outside {turret.Name}'s footprint");
-        }
-        TestAssert.Equal(24, spawned.Count, "two teams, two lanes, six each: no centre wave");
-
-        // The next wave waits the barracks table's WaveSpawnRate, Map4's 35000 (Summoner's Rift's is 30000).
-        TestAssert.Equal(0, waves.Tick(34.9).Count, "no second wave before 35 s");
-        TestAssert.Equal(1, waves.WaveIndex, "one wave so far");
-        TestAssert.True(waves.Tick(35.0).Count > 0, "the second wave comes at 35 s");
-        TestAssert.Equal(2, waves.WaveIndex, "two waves");
-    }
-
-    /// <summary>
-    /// Batch 578 (the owner's game of 1 November: "they go into the jungle sidelane through the bush" by the top towers). Each team's
-    /// planned route of each Map4 lane keeps within the lane's corridor (its __NAV spine), and nowhere along it before its end does a
-    /// minion count as past the lane's end (<see cref="MinionAiSystem.PassedLaneEnd"/>): the half-plane test alone put the centre of the
-    /// L lane past the Order end, so every Order minion that lost a target there was siege-routed straight at the next tower, through the
-    /// bush beside Turret_T2_L_02.
-    /// </summary>
-    [Check("map4.lane-routes-stay-on-the-lane", Serial = true)]
-    public static void TwistedTreelineLaneRoutesStayOnTheLane()
-    {
-        const double Corridor = 400.0;
-        GameData.ConfigureDefault(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline));
-        try
-        {
-            var layout = MapDefinitions.Layout;
-            var grid = NavigationGrid.Load(GameData.Default.Paths);
-            var world = new WorldState();
-            var waves = new WaveScheduler(world, grid, new QuietPackets(), new LevelScriptHost(world, new AiScriptCatalog(GameData.Default.Paths)),
-                firstSpawnSeconds: 0.0);
-            foreach (var team in new[] { Team.Order, Team.Chaos })
-            foreach (var lane in layout.Lanes)
-            {
-                var spine = layout.LanePaths[lane];
-                var approach = layout.LaneSpawnApproaches[lane];
-                var endIndex = team == Team.Order ? spine.Count - 1 - approach.Tail : approach.Head;
-                var route = waves.LaneRoute(team, lane);
-                var worst = 0.0;
-                for (var index = 1; index < route.Count; index++)
-                {
-                    var length = Distance(route[index - 1], route[index]);
-                    for (var along = 0.0; along < length; along += 25.0)
-                    {
-                        var point = Lerp(route[index - 1], route[index], along / length);
-                        worst = Math.Max(worst, DistanceToPolyline(point, spine));
-                        if (Distance(point, spine[endIndex]) > 50.0)
-                            TestAssert.False(MinionAiSystem.PassedLaneEnd(team, spine, endIndex, point),
-                                $"{team} {lane} ({point.X:0},{point.Z:0}) on the route is not past the lane's end");
-                    }
-                }
-                Console.WriteLine(FormattableString.Invariant($"{team} {lane}: the route keeps within {worst:0} of the __NAV spine"));
-                TestAssert.True(worst <= Corridor, $"{team} {lane} route keeps within {Corridor} of its __NAV spine (worst {worst:0})");
-                var beyond = Lerp(spine[endIndex + (team == Team.Order ? -1 : 1)], spine[endIndex], 1.5);
-                TestAssert.True(MinionAiSystem.PassedLaneEnd(team, spine, endIndex, beyond), $"{team} {lane}: half a leg beyond the end is past it");
-            }
-            // The owner's game: Order L minions lost their targets at (9316, 7608) under Turret_T2_L_02, and at (6020, 6596) in the centre.
-            var left = layout.LanePaths["L"];
-            foreach (var point in new[] { new Position2(9316, 7608), new Position2(6020, 6596) })
-                TestAssert.False(MinionAiSystem.PassedLaneEnd(Team.Order, left, left.Count - 2, point),
-                    $"Order L at ({point.X:0},{point.Z:0}) is mid-lane, not past __NAV_L024");
-        }
-        finally
-        {
-            GameData.ConfigureDefault(GameDataPaths.Default);
-        }
-    }
-
     private static double DistanceToPolyline(Position2 point, IReadOnlyList<Position2> line)
     {
         var best = double.PositiveInfinity;
@@ -241,37 +105,6 @@ public static class Map4LaneChecks
     }
 
     private static Position2 Lerp(Position2 a, Position2 b, double t) => new(a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
-
-    // Serial: InitialHeroSpawn reads the process's match map.
-    [Check("map4.hero-spawns-on-floor", Serial = true)]
-    public static void HeroSpawnSlotsLandOnFloor()
-    {
-        // Maps 1, 2 and 8: every shipped slot of every team size is on floor, so the composition's floor step leaves them where they were.
-        foreach (var mapId in new[] { GameMaps.Normal, GameMaps.CrystalScar, GameMaps.TwistedTreeline })
-        {
-            GameData.ConfigureDefault(GameDataPaths.Default.ForMap(mapId));
-            var grid = NavigationGrid.Load(GameData.Default.Paths);
-            foreach (var team in new[] { Team.Order, Team.Chaos })
-            for (var size = 1; size <= 5; size++)
-            for (var slot = 0; slot < size; slot++)
-            {
-                var spawn = MapDefinitions.InitialHeroSpawn(team, size, slot).Position;
-                // The composition's step (ProductionMatchComposition HeroCreated).
-                var placed = grid.NearestMovementFloor(spawn, maxCells: 4);
-                if (mapId == GameMaps.TwistedTreeline && team == Team.Order && size == 5 && slot == 2)
-                {
-                    // The one exception: HeroSpawnOffsets.inibin Order5 slot 3 (-42.8, -168) is on the pillar south of Map4's fountain. Retail
-                    // Twisted Treeline seats three a side; the 5v5 tools match starts it on the nearest floor cell.
-                    TestAssert.False(grid.IsMovementWalkable(spawn), "Map4 Order5 slot 3 is on the fountain pillar");
-                    TestAssert.True(placed is { } floor && grid.IsMovementWalkable(floor) && Distance(floor, spawn) < 100.0,
-                        "it starts on the nearest floor cell");
-                    continue;
-                }
-                TestAssert.True(grid.IsMovementWalkable(spawn), $"map {mapId} {team}{size} slot {slot + 1} is on floor");
-                TestAssert.True(placed == spawn, $"map {mapId} {team}{size} slot {slot + 1} keeps its exact point");
-            }
-        }
-    }
 
     private static double Distance(Position2 a, Position2 b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 

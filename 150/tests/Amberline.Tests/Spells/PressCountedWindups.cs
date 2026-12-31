@@ -81,10 +81,12 @@ internal static class PressCountedWindups
         "spells-yorick-b5-lethal-impacts-keep-transient-effects",
     };
 
-    // The runner starts one process per check ("--child", name), and the switch is read once, at the first cast.
+    // The runner starts one process per check ("--child", name), and the switch is read once, at the first cast. A --parallel run keeps
+    // long-lived workers (no --child) that would run these checks without the switch, so they are serial: each gets its own child.
     [ModuleInitializer]
     internal static void Apply()
     {
+        CheckIsolation.SerialByName = Names.Contains;
         var args = Environment.GetCommandLineArgs();
         var at = Array.IndexOf(args, "--child");
         if (at >= 0 && at + 1 < args.Length && Names.Contains(args[at + 1])) Environment.SetEnvironmentVariable("AMBERLINE_CAST_LEAD", "0");

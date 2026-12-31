@@ -101,7 +101,7 @@ public static class LauncherChecks
                          player with { Name = new string('a', 28) }, player with { Champion = "unknown" },
                          player with { Team = (Team)999 }, player with { Name = "bad\nname" },
                          player with { SkinId = -1 }, player with { SkinId = 1001 },
-                         player with { SkinId = 7 } })
+                         player with { SkinId = 9 } })   // 3.12: Annie has Base and Skin01 to Skin08
                 TestAssert.Throws<ArgumentException>(() => MatchRoster.Validate([invalid]));
             TestAssert.Throws<ArgumentException>(() => MatchRoster.Validate([]));
             TestAssert.Throws<ArgumentException>(() => MatchRoster.Validate([player, player with { Name = "alice" }]));
@@ -267,8 +267,8 @@ public static class LauncherChecks
             // Batch 890: the recipient (Human1, seat 1) gets its own hero first, then the others in roster order.
             var order = OwnFirst(1, players.Length);
             TestAssert.True(heroes.Select((packet, index) => (packet, player: players[order[index]])).Where(item => item.player.IsBot)
-                .All(item => item.packet.Plaintext.Span[16] == (item.player.Champion == "Annie" ? 1 : 0)),
-                "only Annie among these bots has a game_bot_ name in the stock client; the others are named by the server");
+                .All(item => item.packet.Plaintext.Span[16] == (item.player.Champion is "Annie" or "Ezreal" or "Yorick" ? 1 : 0)),
+                "Annie, Ezreal and Yorick among these bots have a game_bot_ name in the 3.12 client (fontconfig_en_US.txt); the others are named by the server");
             TestAssert.True(heroes.All(packet => packet.Plaintext.Span[17] == 0), "default bot rank is zero");
 
             TestAssert.True(session.Authenticate(21, session.BuildKeyCheck(4)) is not null);

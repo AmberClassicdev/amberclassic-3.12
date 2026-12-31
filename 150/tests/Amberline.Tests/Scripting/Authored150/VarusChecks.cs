@@ -63,6 +63,24 @@ public static partial class ChampionLiveRegressionChecks
         TestAssert.False(HasBuff150(varus, "VarusQ"), "the charge ended");
     }
 
+    [Check("scripting.replay-312-varus-q-flies-1525-at-most")]
+    public static void VarusQReach()
+    {
+        // The full arrow flies 1525 in the replays of 3.11 to 3.13 (426 shots), not the 1600 of the aim line.
+        foreach (var (gap, reached) in new[] { (1500.0, true), (1570.0, false) })
+        {
+            using var match = new Match("Varus", Team.Order, enemyChampion: "Annie");
+            var varus = match.Hero(0);
+            var annie = match.Hero(1);
+            annie.Position = new Position2(varus.Position.X + gap, varus.Position.Z);
+            RealHealth150(match, annie);
+            TestAssert.True(Cast150(match, varus, 0, annie.Position), "Piercing Arrow starts charging");
+            Drops150(match, annie, 1.6);
+            Charge150(match, 0, 0, annie.Position, released: true);
+            TestAssert.Equal(reached ? 1 : 0, Drops150(match, annie, 1.5).Count, $"an enemy {gap} away");
+        }
+    }
+
     [Check("scripting.authored150-varus-q-partial-charge-and-aim-from-the-update")]
     public static void VarusQPartial()
     {
@@ -81,9 +99,10 @@ public static partial class ChampionLiveRegressionChecks
         Charge150(match, 0, 0, annie.Position, released: true);
         var drops = Drops150(match, annie, 1.0);
         TestAssert.Equal(1, drops.Count, "the arrow follows the aim: " + string.Join(", ", drops));
-        var charge = Math.Min(1.0, held / 1.25);
-        TestAssert.Near(Mitigated150(VarusQDamage(varus, charge), annie.Armor), drops[0].Damage,
-            Mitigated150(VarusQDamage(varus, 0.1) - VarusQDamage(varus, 0.0), annie.Armor), $"damage for a {charge:0.00} charge");
+        // 3.11 to 3.13 replays: one step of five for each of his quarter second passes, so two or three 0.6 s after the press.
+        TestAssert.True(held is > 0.55 and < 0.75, $"held {held:0.00} s");
+        TestAssert.True(new[] { 2, 3 }.Any(step => Math.Abs(Mitigated150(VarusQDamage(varus, step / 5.0), annie.Armor) - drops[0].Damage) < 0.1),
+            $"damage of two or three steps: {drops[0].Damage}");
     }
 
     [Check("scripting.authored150-varus-q-fails-after-the-hold-and-refunds-half-the-mana")]

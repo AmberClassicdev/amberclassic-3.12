@@ -360,7 +360,7 @@ public static class HostSessionChecks
             await home.StopAsync(run);
             foreach (var pair in saved) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
         }
-        TestAssert.Equal(catalogLoaded, ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded");
+        TestAssert.Equal(catalogLoaded || StartReadsChampionList(home.Air), ChampionCatalogLoaded(), "the full Platform's start leaves the champion list unloaded, except the one read of a real AIR folder's list at the start");
         Delete(home.Root);
     }
 

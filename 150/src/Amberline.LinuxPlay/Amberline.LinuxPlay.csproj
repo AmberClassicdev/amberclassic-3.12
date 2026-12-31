@@ -24,6 +24,7 @@
     <Compile Include="..\Amberline.AirCompanion\HudChatRestore.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AudioListenerFile.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameDxvk.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\LinuxDxvk.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameFrameCap.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameAddressSpace.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameFrameLimits.cs" LinkBase="companion" />

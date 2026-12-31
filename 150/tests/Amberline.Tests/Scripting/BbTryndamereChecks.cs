@@ -61,7 +61,7 @@ public static class BbTryndamereChecks
     public static void ModuleReadsTheClosureAndTheRegistry()
     {
         var module = new BbChampionModule("Tryndamere");
-        TestAssert.Equal(31, module.ScriptNames.Count, "the Tryndamere closure is 31 scripts (the gap tool of the wave plan)");
+        TestAssert.Equal(34, module.ScriptNames.Count, "the Tryndamere closure is 34 scripts (the gap tool of the wave plan) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptTryndamere", "Bloodlust", "BloodlustMarker", "BloodlustParticle", "MockingShout", "MockingShoutSlow", "FacingMe", "slashCast",
                      "slash", "SlashBeenHit", "UndyingRage", "BattleFury", "RenektonInCombat" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
@@ -72,7 +72,7 @@ public static class BbTryndamereChecks
             "spell names come from Tryndamere.inibin");
         TestAssert.Equal([5, 5, 5, 3], Enumerable.Range(0, 4).Select(slot => module.MaxRank(hero, slot)).ToArray(), "5, 5, 5 and 3 ranks");
         var info = ChampionCatalog.ByName("Tryndamere")!;
-        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, Id: 23, RetailBot: false }, "playable as a top laner for 1350 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "top", DefaultIp: 1350, Id: 23, RetailBot: true }, "playable as a top laner for 1350 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Tryndamere)");
         using var match = new Match("Tryndamere");
         TestAssert.True(match.Runtime.Dependencies.ChampionDispatcher.FindModule("Tryndamere") is BbChampionModule, "production runs him from the script module");
     }

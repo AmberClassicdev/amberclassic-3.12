@@ -41,7 +41,7 @@ public static class BbAmumuChecks
     public static void ModuleReadsTheClosureAndTheRankRules()
     {
         var module = new BbChampionModule("Amumu");
-        TestAssert.Equal(26, module.ScriptNames.Count, "the Amumu closure is 26 scripts (audit bb-coverage)");
+        TestAssert.Equal(30, module.ScriptNames.Count, "the Amumu closure is 30 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptAmumu", "BandageToss", "SadMummyBandageToss", "AuraofDespair", "Tantrum", "CurseoftheSadMummy", "CursedTouch", "CursedTouchMarker" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Amumu");
@@ -55,7 +55,7 @@ public static class BbAmumuChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16");
 
         var info = ChampionCatalog.ByName("Amumu")!;
-        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 1350, Id: 32, RetailBot: false }, "playable as a jungler for 1350 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 1350, Id: 32, RetailBot: true }, "playable as a jungler for 1350 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Amumu)");
     }
 
     // ------------------------------------------------------------------------------------------------------------

@@ -1315,6 +1315,26 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
     public void SendEvolve(Entity unit) =>
         Enqueue(CombatPackets.HeroEvolve(unit.NetId, unit.EvolvePoints, unit.EvolveFlags, _syncIds.Next(unit.NetId)));
 
+    /// <summary>
+    /// The match clock at which the client's game clock reads 0 (the HUD origin of the session, <c>DuelSession.HudOrigin</c>); null before the
+    /// game starts, read as 0.
+    /// </summary>
+    public Func<double?>? HudOrigin { get; set; }
+
+    public void SendPassiveCooldown(Entity unit) =>
+        Enqueue(PassiveCooldownPacket(unit, HudOrigin?.Invoke() ?? 0.0, _syncIds.Next(unit.NetId)));
+
+    /// <summary>
+    /// The hero's passive timer as the client reads it: the end on the client's game clock (the match clock less <paramref name="hudOrigin"/>), and
+    /// the length. A hero whose timer was never set sends 0 and 0, as Riot's server did before the first use (3.12 replays); a cleared timer
+    /// keeps its end (the moment it was cleared) with the length 0.
+    /// </summary>
+    public static PlaintextPacket PassiveCooldownPacket(Entity unit, double hudOrigin, uint syncId)
+    {
+        var end = unit.PassiveCooldownEndTime > 0.0 ? Math.Max(0.0, unit.PassiveCooldownEndTime - hudOrigin) : 0.0;
+        return CombatPackets.HeroPassiveCooldown(unit.NetId, (float)end, (float)Math.Max(0.0, unit.PassiveCooldownTotalTime), syncId);
+    }
+
     public void SendItemUse(Entity unit, int slot, int items, int charges) =>
         Enqueue(ItemsPackets.UseItem(unit.NetId, slot, items, charges));
 

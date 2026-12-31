@@ -331,6 +331,37 @@ public static class NewChampions312Checks
         TestAssert.Near(Effect("ViR", 1), SpellHits(match).Last(), 0.05, "R deals Effect1");
     }
 
+    [Check("authored312.vi-assault-and-battery-strikes-within-165")]
+    public static void ViRStrikes()
+    {
+        // 3.11 to 3.13 replays: 134 to 165 between her and her target at the strike (36 runs measured).
+        foreach (var foeAt in new[] { 7500.0, 7600.0, 7750.0 })
+        {
+            using var match = Arena("Vi", foeAt);
+            TestAssert.True(match.Cast(3, match.Foe), "R casts on a champion");
+            for (var step = 0; step < 60 && Buff(match.Foe, "ViRDunkStun") is null; step++) match.Advance(0.0324);
+            var gap = Math.Abs(match.Foe.Position.X - match.Hero.Position.X);
+            TestAssert.True(Buff(match.Foe, "ViRDunkStun") is not null && gap is > 115 and <= 165.01, $"the strike, {gap:0} from the target");
+        }
+    }
+
+    [Check("authored312.a-line-meets-a-unit-the-step-before-its-head-passes-the-centre")]
+    public static void LineContact()
+    {
+        // 3.11 and 3.12 replays: Mystic Shot (0.25 s, 2000 a second) reaches a resting unit no later than its head would, and a step sooner at most.
+        // It leaves at the eighth step of 0.0324 s; the clock is read at the end of the step that holds the hit, one step on.
+        var late = new List<double>();
+        foreach (var gap in new[] { 500.0, 521.0, 542.0, 563.0, 584.0 })
+        {
+            using var match = Arena("Ezreal", 7000 + gap);
+            var start = match.Runtime.Spells.CurrentTime;
+            TestAssert.True(match.Cast(0, at: new Position2(8000, 7000)), "Q casts");
+            for (var step = 0; step < 40 && HitsOn(match, "Foe").Count == 0; step++) match.Advance(0.0324);
+            late.Add(match.Runtime.Spells.CurrentTime - start - 0.0324 - (8 * 0.0324) - gap / 2000.0);
+        }
+        TestAssert.True(late.All(value => value is > -0.034 and < 0.006), "after the head: " + string.Join(", ", late.Select(value => $"{value:0.000}")));
+    }
+
     [Check("authored312.thresh-death-sentence-holds-the-enemy-and-flay-hits")]
     public static void ThreshQE()
     {
@@ -736,6 +767,17 @@ public static class NewChampions312Checks
             TestAssert.Equal(0, Standing(thresh, "ThreshLantern").Count, "the lantern is used");
             TestAssert.True(Math.Abs(thresh.Ally.Position.X - thresh.Hero.Position.X) < 200, "and the ally is with Thresh");
         }
+    }
+
+    [Check("authored312.darius-pulls-over-a-wall-he-stands-against")]
+    public static void DariusPullsOverAWallHeStandsAgainst()
+    {
+        using var match = Arena("Darius", 12000);
+        match.Hero.Position = new Position2(9210, 9807);
+        match.Foe.Position = new Position2(9360, 9807); // Behind the wall; the point 50 short of Darius is inside it.
+        TestAssert.True(match.Cast(2, at: match.Foe.Position), "E casts");
+        match.Advance(1.6);
+        TestAssert.True(match.Foe.Position.X < 9270, "the enemy came over the wall");
     }
 
     [Check("authored312.sight-that-lasts-ends-with-its-buff")]
@@ -1238,12 +1280,17 @@ public static class NewChampions312Checks
         Emote(ChampionEmote.Taunt);
         TestAssert.Equal("Taunt_KG", match.Hero.ScriptAnimationOverrides.GetValueOrDefault("taunt"), "the clip of the taunt");
         var first = Shadows().Single();
+        double Along() => Shadows().Single().Facing.X * match.Hero.Facing.X + Shadows().Single().Facing.Z * match.Hero.Facing.Z;
+        TestAssert.True(Along() > 0.99, "a taunt's shadow faces the way he faces");
         match.Advance(1.0);
         TestAssert.True(!match.Hero.ScriptAnimationOverrides.ContainsKey("taunt"), "the taunt has its own clip again");
         Emote(ChampionEmote.Dance);
         TestAssert.Equal(first.NetId, Shadows().Single().NetId, "none within 3 s of the last one");
         match.Advance(2.0); Emote(ChampionEmote.Dance);
         TestAssert.True(Shadows().Single().NetId != first.NetId, "the next one takes its place");
+        TestAssert.True(Along() < -0.99, "a dance's shadow faces the other way");
+        match.Advance(3.1); Emote(ChampionEmote.Joke);
+        TestAssert.True(Along() > 0.99, "a joke's shadow faces the way he faces");
         match.Hero.Position = new Position2(match.Hero.Position.X + 50, match.Hero.Position.Z);
         match.Advance(0.4);
         TestAssert.Equal(0, Shadows().Length, "it goes when he moves");

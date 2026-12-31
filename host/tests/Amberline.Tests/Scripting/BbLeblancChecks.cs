@@ -91,7 +91,7 @@ public static class BbLeblancChecks
     [Check("scripting.bb-leblanc-distortion-second-press-returns-her-to-the-start")]
     public static void DistortionSecondPressReturnsHerToTheStart()
     {
-        // Batch 337: the return puts her back at the start of the dash, and its cooldown (20 at rank one) runs since the first press (3.12): 18.6 left 0.6 s after the return.
+        // Batch 337: the return puts her back at the start of the dash, and its cooldown (18 at rank one in 3.12: LeblancSlide.inibin, LoL wiki October 2013) runs since the first press: 16.6 left 0.6 s after the return.
         using var match = Arena();
         var hero = match.Hero;
         var start = hero.Position;
@@ -102,7 +102,7 @@ public static class BbLeblancChecks
         match.Advance(0.6);
         TestAssert.True(Math.Abs(hero.Position.X - start.X) < 40.0 && Math.Abs(hero.Position.Z - start.Z) < 40.0,
             $"the second press returns LeBlanc to the start (offset {hero.Position.X - start.X:F1}, {hero.Position.Z - start.Z:F1})");
-        TestAssert.Near(18.6, hero.SpellCooldowns[1], 0.2, "the cooldown runs since the first press: 20 at rank one, 18.6 left 1.4 s after it");
+        TestAssert.Near(16.6, hero.SpellCooldowns[1], 0.2, "the cooldown runs since the first press: 18 at rank one, 16.6 left 1.4 s after it");
     }
 
     [Check("scripting.bb-leblanc-sigil-of-silence-marks-the-foe-and-the-next-spell-detonates")]
@@ -170,7 +170,7 @@ public static class BbLeblancChecks
     public static void MimicRepeatsHerLastBasicSpell()
     {
         // CharScriptLeblanc's CharOnSpellCast stores each Q, W or E cast as lastCast; Mimic (slot 3) casts the M variant of that spell. The ultimate's
-        // cooldown is 40 at rank one (its inibin); its cost 100 (50 and 0 at the next ranks).
+        // cooldown is 40 at rank one (its inibin); 3.12 gives it no cost (LeblancChaosOrbM.inibin has no ManaCost; LoL wiki October 2013: no cost).
         using var match = Arena();
         var hero = match.Hero;
         var foe = match.Foe;
@@ -183,7 +183,7 @@ public static class BbLeblancChecks
         TestAssert.True(match.Cast(3, foe), "Mimic is cast on the foe (its copy is an enemy-targeted spell)");
         match.Advance(0.8);
         TestAssert.True(hp - foe.Health > 0.0, "the empowered copy of Sigil of Silence hits the foe");
-        TestAssert.Near(100.0, manaBefore - hero.Mana, 3.0, "Mimic costs 100 mana at rank one");
+        TestAssert.Near(0.0, manaBefore - hero.Mana, 3.0, "Mimic costs no mana in 3.12");
         TestAssert.Near(40.0, hero.SpellCooldowns[3], 1.0, "Mimic's cooldown is 40 at rank one");
         TestAssert.Equal("none", Failures(match), "no script failure");
     }

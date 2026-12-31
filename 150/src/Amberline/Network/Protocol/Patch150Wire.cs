@@ -998,7 +998,8 @@ public static class Patch150Wire
         UnitKind.Hero => set switch
         {
             0 => bit switch { <= 2 => (0, bit), <= 6 => (0, bit + 2), 7 => (0, 3), 8 => (0, 4), _ => null },
-            1 => bit <= 20 ? (1, bit) : (1, bit + 2),
+            // The unused 132 bits 27 and 28 carry the passive timer (CombatPackets.HeroPassiveCooldown): 150's 21 and 22.
+            1 => bit switch { <= 20 => (1, bit), <= 26 => (1, bit + 2), <= 28 => (1, bit - 6), _ => null },
             2 => null,
             3 => bit switch { <= 4 => (3, bit), <= 8 => (3, bit + 3), 9 => (3, 13), 10 => (3, 14), _ => null },
             _ => (set, bit),

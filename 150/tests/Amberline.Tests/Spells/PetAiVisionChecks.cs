@@ -520,11 +520,10 @@ public static partial class ChampionLiveRegressionChecks
             TestAssert.Equal((uint?)current.NetId, turret.AttackTarget, "reflection still emits no turret help");
             TestAssert.True(runtime.Combat.ApplyHit(attacker.NetId, victim.NetId, 1,
                 DamageType.Magic, kind), $"{team}/{kind}: visible damage lands");
-            // playtest B4 #3 review, 27 Sept 2026: single-target spells only (2011 wiki).
-            // AoE, persistent and proc damage reverse the earlier blanket exclusion.
+            // 3.12 replays: lane minions answer attacks only; turrets answer any damage.
             TestAssert.Equal((uint?)attacker.NetId, turret.AttackTarget,
                 $"{team}/{kind}: turret retaliation is preserved");
-            if (kind == DamageSourceKind.Spell)
+            if (kind != DamageSourceKind.Basic)
             {
                 TestAssert.Equal((uint?)null, minion.HelpTarget,
                     $"{team}/{kind}: no lane-minion help event");
@@ -533,7 +532,7 @@ public static partial class ChampionLiveRegressionChecks
                 TestAssert.Equal(1.0, victim.HelpCallRemaining, "turret cooldown is armed independently");
                 runtime.Minions!.Tick(1.0 / 30.0);
                 TestAssert.Equal((uint?)current.NetId, minion.AttackTarget,
-                    $"{team}/{kind}: visible spell damage keeps the living minion target");
+                    $"{team}/{kind}: visible non-attack damage keeps the living minion target");
                 TestAssert.True(runtime.Combat.ApplyHit(attacker.NetId, victim.NetId, 1,
                     DamageType.Physical, DamageSourceKind.Basic),
                     $"{team}: basic within one second still calls for lane help without resetting timers");

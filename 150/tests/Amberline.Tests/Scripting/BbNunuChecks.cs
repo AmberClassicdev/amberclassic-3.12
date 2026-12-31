@@ -74,7 +74,7 @@ public static class BbNunuChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Nunu");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         TestAssert.Equal(0, closure.Dangling.Count, "no reference dangles");
-        TestAssert.Equal(37, closure.ScriptNames.Count(), "the closure is 37 scripts (bb-coverage: nothing dangling, no failure)");
+        TestAssert.Equal(44, closure.ScriptNames.Count(), "the closure is 44 scripts (bb-coverage: nothing dangling, no failure) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Nunu" };
         TestAssert.Equal(["Consume", "BloodBoil", "IceBlast", "AbsoluteZero"], Enumerable.Range(0, 4).Select(slot => module.SpellName(hero, slot)).ToArray(),

@@ -63,6 +63,16 @@ def mots_cles(octets):
     return textes_inibin(octets, lambda k, t: NOUVEAU if k in cles and t == ANCIEN else t)
 
 
+def chaines_lua(octets):
+    """Un script (.luaobj) qui désigne par son nom un sort renommé : la chaîne constante devient le nouveau nom. C'est le cas du BuffName
+    de KarmaTranscendence, que le joueur lit dans son fichier (laissé à « KarmaPassive », son infobulle dit « Spell Not Found »).
+    Une chaîne Lua 5.1 : le type 4, sa longueur sur quatre octets (zéro final compris), les octets."""
+    for nom in SORTS:
+        ancienne, nouvelle = (b'\x04' + struct.pack('<I', len(t) + 1) + t.encode('ascii') + b'\0' for t in (nom, 'Old' + nom))
+        octets = octets.replace(ancienne, nouvelle)
+    return octets
+
+
 def animations(octets, manifeste, dossier, squelette):
     """Le fichier .blnd avec la table des animations que le 3.12 y attend. Avant, ces noms étaient à part, dans le .manifest.
 
@@ -153,6 +163,8 @@ def main():
                 octets = octets.replace(b'"champion":"Karma"', b'"champion":"OldKarma"')
             elif ext == '.troybin':
                 octets = mots_cles(octets)
+            elif ext == '.luaobj':
+                octets = chaines_lua(octets)
             elif ext == '.blnd':
                 octets = animations(octets, lire(os.path.join(dossier, racine + '.manifest')), 'characters/oldkarma/skins/base', racine + '.skl')
             ecrire(os.path.join(os.path.dirname(relatif), nom), octets)

@@ -59,7 +59,7 @@ public static class BbSingedChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Singed");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(31, closure.ScriptNames.Count(), "the closure is 31 scripts (audit bb-coverage)");
+        TestAssert.Equal(34, closure.ScriptNames.Count(), "the closure is 34 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Singed" };
         TestAssert.Equal(["PoisonTrail", "MegaAdhesive", "Fling", "InsanityPotion"],
@@ -83,8 +83,8 @@ public static class BbSingedChecks
     {
         using var match = Arena();
         TestAssert.True(Buff(match.Hero, "EmpoweredBulwark") is not null, "he carries the passive (his character script adds it on activation)");
-        // The base 448 at level one (his stats) plus 0.25 of his maximum mana (260): the script's BBGetPAROrHealth GetMaxPAR and HealthMod.
-        TestAssert.Near(448.0 + 0.25 * match.Hero.MaxMana, match.Hero.MaxHealth, 0.5, "health is 448 plus a quarter of the 260 mana");
+        // The base 487 at level one (Singed.inibin 3.12: BaseHP 405 + HPPerLevel 82) plus 0.25 of his maximum mana (260): the script's BBGetPAROrHealth GetMaxPAR and HealthMod.
+        TestAssert.Near(487.0 + 0.25 * match.Hero.MaxMana, match.Hero.MaxHealth, 0.5, "health is 487 plus a quarter of the 260 mana");
         match.Runtime.Combat.Kill(match.Hero, match.Foe.NetId);
         TestAssert.True(Buff(match.Hero, "EmpoweredBulwark") is not null, "the passive persists through death (PersistsThroughDeath)");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failed: " + Failures(match));

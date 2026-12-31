@@ -14,6 +14,7 @@ SelfExecuteBuildingBlocks = {
   { Function = BBGetCastSpellTargetPos, Params = { DestVar = "TargetPos" } },
   { Function = BBSetVarInTable, Params = { DestVar = "ChargePosition", DestVarTable = "CharVars", SrcVar = "TargetPos" } },
   { Function = BBGetGameTime, Params = { SecondsVar = "Start", SecondsVarTable = "NextBuffVars" } },
+  { Function = BBSetVarInTable, Params = { DestVar = "FirstPass", DestVarTable = "NextBuffVars", SrcVar = "ViPass", SrcVarTable = "CharVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Level", DestVarTable = "NextBuffVars", SrcVar = "Level" } },
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViQLaunchSound",
       BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_CombatEnchancer, MaxStack = 1, NumberOfStacks = 1,
@@ -30,6 +31,7 @@ SelfExecuteBuildingBlocks = {
 }
 OnBuffActivateBuildingBlocks = {
   { Function = BBRequireVar, Params = { RequiredVar = "Start", RequiredVarTable = "InstanceVars" } },
+  { Function = BBRequireVar, Params = { RequiredVar = "FirstPass", RequiredVarTable = "InstanceVars" } },
   { Function = BBRequireVar, Params = { RequiredVar = "Level", RequiredVarTable = "InstanceVars" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Phase", DestVarTable = "InstanceVars", SrcValue = 0 } },
   { Function = BBSetVarInTable, Params = { DestVar = "Cut", DestVarTable = "InstanceVars", SrcValue = 0 } },
@@ -77,10 +79,10 @@ BuffOnUpdateActionsBuildingBlocks = {
           MathOp = MO_MULTIPLY } },
       { Function = BBMath, Params = { Src1Var = "Damage", Src1Value = 0, Src2Var = "Extra", Src2Value = 0, DestVar = "ViQDamage",
           DestVarTable = "CharVars", MathOp = MO_ADD } },
-      -- A step counts from about 0.1 s before its quarter second (Riot: 0.13 to 0.16 s gives none, 0.22 s one, 1.13 s sometimes five).
-      { Function = BBMath, Params = { Src1Var = "Held", Src1Value = 0, Src2Value = 0.1, DestVar = "Steps", MathOp = MO_ADD } },
-      { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 0.25, DestVar = "Steps", MathOp = MO_DIVIDE } },
-      { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 0, DestVar = "Steps", MathOp = MO_ROUNDDOWN } },
+      -- A step is one of her own quarter second passes since the key was pressed (569 charges in the 3.11 to 3.13 replays: none within 0.16 s, one
+      -- between 0.13 and 0.51 s, two between 0.34 and 0.77, three between 0.59 and 1.01, four between 0.81 and 1.26).
+      { Function = BBMath, Params = { Src1Var = "ViPass", Src1VarTable = "CharVars", Src1Value = 0, Src2Var = "FirstPass",
+          Src2VarTable = "InstanceVars", Src2Value = 0, DestVar = "Steps", MathOp = MO_SUBTRACT } },
       { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 5, DestVar = "Steps", MathOp = MO_MIN } },
       { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRange", SpellName = "ViQ" } },
       { Function = BBGetSpellEffect, Params = { DestVar = "Far", DataField = "CastRangeGrowthMax", SpellName = "ViQ" } },
@@ -115,8 +117,13 @@ BuffOnUpdateActionsBuildingBlocks = {
           PositionVar = "EndPos" } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViQLaunch", ResetDuration = 0 } },
       { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ViQVFX", ResetDuration = 0 } },
+      -- ViQMissile flies further than she does, 300 and 95 more a step (465 of 465 in the 3.11 to 3.13 replays).
+      { Function = BBMath, Params = { Src1Var = "Steps", Src1Value = 0, Src2Value = 95, DestVar = "Flight", MathOp = MO_MULTIPLY } },
+      { Function = BBMath, Params = { Src1Var = "Flight", Src1Value = 0, Src2Value = 300, DestVar = "Flight", MathOp = MO_ADD } },
+      { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Flight", OffsetAngle = 0,
+          PositionVar = "FlightEnd" } },
       -- ViQMissile leaves from her feet and stays on the ground (458 of 458 in the 3.11 to 3.13 replays), as a cast from her own position does.
-      { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "EndPos", EndPosVar = "EndPos",
+      { Function = BBSpellCast, Params = { CasterVar = "Owner", TargetVar = "Nothing", PosVar = "FlightEnd", EndPosVar = "FlightEnd",
           OverrideCastPosition = true, OverrideCastPosVar = "Owner", SlotNumber = 0, SlotType = ExtraSlots, OverrideForceLevel = 0, OverrideForceLevelVar = "Level",
           OverrideCoolDownCheck = true, FireWithoutCasting = true, UseAutoAttackSpell = false, ForceCastingOrChannelling = false,
           UpdateAutoAttackTimer = false } },

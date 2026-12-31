@@ -64,7 +64,7 @@ public static class Authored150EliseChecks
         match.Advance(1.0);
         var hits = HitsOn(match, "Foe");
         TestAssert.True(hits.Count == 1, $"the foe is struck once ({string.Join(" | ", match.Log.Hits)})");
-        TestAssert.Near(230 + 0.08 * health, hits[0].Raw, 1.0, "230 + 8% of current health at rank 5");
+        TestAssert.Near(200 + 0.08 * health, hits[0].Raw, 1.0, "200 + 8% of current health at rank 5 (3.12 EliseHumanQ Effect1, LoL wiki October 2013: 40 to 200)");
         TestAssert.Equal(1, Ready(match.Hero), "a spiderling is readied");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
@@ -317,6 +317,27 @@ public static class Authored150EliseChecks
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }
 
+    [Check("scripting.replay-312-elise-venomous-bite-stops-75-short-of-contact")]
+    public static void VenomousBiteStops()
+    {
+        // 3.11 and 3.12 replays (213 leaps): 188 from the centre of a champion; closer than that, she leaps on the spot.
+        using var match = Arena();
+        TestAssert.True(match.Cast(3), "Spider Form casts");
+        match.Advance(0.5);
+        foreach (var (gap, end) in new[] { (450.0, 188.0), (150.0, 150.0) })
+        {
+            match.Refill();
+            match.Hero.Position = new Position2(6000, 7000);
+            match.Foe.Position = new Position2(6000 + gap, 7000);
+            TestAssert.True(match.Cast(0, match.Foe), "Venomous Bite casts");
+            match.Advance(0.5);
+            TestAssert.Near(end, Dist(match.Hero.Position, match.Foe.Position), 6.0, $"where she stops from {gap}");
+            TestAssert.True(Buff(match.Hero, "EliseSpiderQ") is null, "the leap is over");
+            match.Advance(8.0);
+        }
+        TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
+    }
+
     [Check("scripting.authored150-elise-venomous-bite-takes-missing-health")]
     public static void VenomousBite()
     {
@@ -328,8 +349,8 @@ public static class Authored150EliseChecks
         var missing = match.Foe.MaxHealth - match.Foe.Health;
         TestAssert.True(match.Cast(0, match.Foe), "Venomous Bite casts");
         match.Advance(1.0);
-        var bite = HitsOn(match, "Foe").Where(hit => Math.Abs(hit.Raw - (230 + 0.08 * missing)) < 1.0).ToList();
-        TestAssert.True(bite.Count == 1, $"230 + 8% of missing health at rank 5 ({string.Join(" | ", match.Log.Hits)})");
+        var bite = HitsOn(match, "Foe").Where(hit => Math.Abs(hit.Raw - (260 + 0.08 * missing)) < 1.0).ToList();
+        TestAssert.True(bite.Count == 1, $"260 + 8% of missing health at rank 5 (3.12, LoL wiki October 2013: 60 to 260; {string.Join(" | ", match.Log.Hits)})");
         TestAssert.True(Dist(match.Hero.Position, match.Foe.Position) < 250, $"Elise lunged to the foe ({Dist(match.Hero.Position, match.Foe.Position):0})");
         TestAssert.Equal(0, match.Module.ScriptFailures.Count, "no script failure");
     }

@@ -514,6 +514,23 @@ public static class CombatPackets
         return Packet(stream, LeaguePacketReliability.Reliable, Hero(heroNetId));
     }
 
+    /// <summary>
+    /// <c>mPassiveCooldownEndTime</c> and <c>mPassiveCooldownTotalTime</c>, LOCAL1 bits 21 and 22 of the 150 and 3.12 hero (the timer on the passive
+    /// icon; the end is a time of the client's game clock). The server builds 132 blocks, whose LOCAL1 ends at bit 26 (mPercentSpellVampMod), so
+    /// the two fields ride on the unused 132 bits 27 and 28 and Patch150Wire moves them to 21 and 22. 27 bytes.
+    /// </summary>
+    public static PlaintextPacket HeroPassiveCooldown(uint heroNetId, float endTime, float totalTime, uint syncId = 1)
+    {
+        using var writer = ReplicationWriter(27, out var stream, syncId, heroNetId, 0x02, PassiveCooldownBits132);
+        writer.Write(endTime);
+        writer.Write(totalTime);
+        writer.Flush();
+        return Packet(stream, LeaguePacketReliability.Reliable, Hero(heroNetId));
+    }
+
+    /// <summary>The unused 132 LOCAL1 bits 27 and 28 that carry the hero's passive timer (<see cref="HeroPassiveCooldown"/>).</summary>
+    public const uint PassiveCooldownBits132 = 0x18000000u;
+
     public static PlaintextPacket HeroNeutralKills(uint heroNetId, int kills, uint syncId = 1)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(kills);

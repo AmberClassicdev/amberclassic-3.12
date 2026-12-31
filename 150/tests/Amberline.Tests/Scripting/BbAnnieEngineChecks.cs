@@ -21,7 +21,7 @@ public static partial class BbAnnieDifferentialChecks
     public static void ModuleReadsTheClosure()
     {
         var module = new BbChampionModule("Annie");
-        TestAssert.Equal(28, module.ScriptNames.Count, "the Annie closure is 28 scripts");
+        TestAssert.Equal(34, module.ScriptNames.Count, "the Annie closure is 34 scripts (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptAnnie", "Disintegrate", "Incinerate", "MoltenShield", "InfernalGuardian", "Pyromania",
                      "Pyromania_particle", "Pyromania_marker", "InfernalGuardianBurning", "InfernalGuardianTimer" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");

@@ -1,3 +1,4 @@
+using Amberline.Data;
 using Amberline.Core;
 using Amberline.Host;
 using Amberline.Platform;
@@ -101,7 +102,9 @@ public static class AirLobbyFaultChecks
             // and each one is pickable (every champion plays since 26 October 2026, batch 341; batch 795: AIR 1.52 lists 91, 1.45 listed 84).
             var unlocked = accounts.RegisterPublic("lockedowner", "testing-password", "Locked Owner");
             var champions = AirDtos.Champions(unlocked, accounts.EconomyRules).Cast<AsObject>().ToDictionary(c => (int)c["championId"]);
-            TestAssert.Equal(91, champions.Count, "all 91 champions of the patch are listed");
+            // 3.12: the 116 champions of the release, and the added OldKarma when her files are installed.
+            var served = 116 + (AddedChampions.Served(GameDataPaths.Default, AddedChampions.OldKarma) ? 1 : 0);
+            TestAssert.Equal(served, champions.Count, "all 116 champions of the 3.12 release are listed (and OldKarma with her files)");
             TestAssert.True(champions.Values.All(champion => (bool)champion["owned"]), "none is locked in the grid");
             TestAssert.True(((ArrayCollection)champions[2]["championSkins"]).Cast<AsObject>().All(skin => (bool)skin["owned"]),
                 "Olaf's skins are owned too");

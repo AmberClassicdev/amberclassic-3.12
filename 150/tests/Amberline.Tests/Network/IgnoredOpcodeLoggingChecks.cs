@@ -91,25 +91,29 @@ public static class IgnoredOpcodeLoggingChecks
 
             var face = new byte[]
             {
-                0x54, 0, 0, 0, 0,
+                0x4F, 0, 0, 0, 0, // 3.12 S2C_FaceDirection, 0x54 in the server's numbering
                 0, 0, 0x80, 0x3F, // 1.0f
                 0, 0, 0, 0,
                 0, 0, 0, 0,
             };
-            peer.Send(1, new byte[] { 0x30, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
-            var waypointAck = new byte[15]; waypointAck[0] = 0x7B;
+            peer.Send(1, new byte[] { 0x2D, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
+            var waypointAck = new byte[15]; waypointAck[0] = 0x76; // 3.12 Waypoint_Acc, 0x7B in the server's numbering
             peer.Send(1, runtime.Cipher.Encrypt(waypointAck), LeagueEnetPacketFlags.Reliable);
-            peer.Send(1, new byte[] { 0x99, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable); // unknown in 132 too
+            peer.Send(1, new byte[] { 0x92, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable); // 0x99 in the server's numbering: no handler
             var encryptedFace = runtime.Cipher.Encrypt(face.AsSpan(0, 16))
                 .Concat(face.AsSpan(16).ToArray()).ToArray();
             peer.Send(1, encryptedFace, LeagueEnetPacketFlags.Reliable);
-            peer.Send(1, new byte[] { 0x54, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
+            peer.Send(1, new byte[] { 0x4F, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
             peer.Send(1, new byte[] { 0xAD, 0, 0, 0, 0, 1 }, LeagueEnetPacketFlags.Reliable);
             foreach (var pauseRequest in new[] { PausePackets.Pause(uint.MaxValue, 1), PausePackets.Resume(uint.MaxValue, false) })
                 peer.Send(1, [.. runtime.Cipher.Encrypt(pauseRequest.Plaintext.Span[..8]),
                     .. pauseRequest.Plaintext.Span[8..]], LeagueEnetPacketFlags.Reliable);
             peer.Send(1, new byte[] { 0x09, 0, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
             peer.Send(2, face, LeagueEnetPacketFlags.Reliable);
+            // 3.12 client bytes: C2S_OnTipEvent (0x6C, event u8 @5, tip u32 @6) and C2S_ClientFinished (0x8D).
+            var tip = new byte[] { 0x6C, 0x01, 0, 0, 0x40, 1, 1, 0, 0, 0 };
+            peer.Send(1, [.. runtime.Cipher.Encrypt(tip.AsSpan(0, 8)), .. tip.AsSpan(8)], LeagueEnetPacketFlags.Reliable);
+            peer.Send(1, new byte[] { 0x8D, 0, 0, 0, 0 }, LeagueEnetPacketFlags.Reliable);
             client.Flush();
 
             deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
@@ -190,6 +194,13 @@ public static class IgnoredOpcodeLoggingChecks
                 record.GetProperty("msg").GetString()!.StartsWith("unhandled ch1 opcode", StringComparison.Ordinal) &&
                 record.GetProperty("op").GetString() == "0x30"),
                 "known ignored camera opcode must not warn");
+            foreach (var (op, name) in new[] { ("0x71", "C2S_OnTipEvent"), ("0x92", "C2S_ClientFinished") })
+                TestAssert.True(records.Any(record =>
+                    record.GetProperty("lvl").GetString() == "DEBUG" &&
+                    record.GetProperty("msg").GetString() == "ignored ch1 opcode" &&
+                    record.GetProperty("op").GetString() == op &&
+                    record.GetProperty("name").GetString() == name),
+                    name + " must be named at DEBUG level");
             TestAssert.True(records.Any(record =>
                 record.GetProperty("lvl").GetString() == "WARN" &&
                 record.GetProperty("msg").GetString()!.StartsWith("unhandled ch1 opcode", StringComparison.Ordinal) &&

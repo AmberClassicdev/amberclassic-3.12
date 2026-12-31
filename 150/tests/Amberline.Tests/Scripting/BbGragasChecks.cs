@@ -29,7 +29,7 @@ public static class BbGragasChecks
                  })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Gragas");
-        TestAssert.Equal(38, closure.ScriptNames.Count(), "the closure is 38 scripts (four spells and their helpers, the passive, the system buffs)");
+        TestAssert.Equal(42, closure.ScriptNames.Count(), "the closure is 42 scripts (four spells and their helpers, the passive, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Gragas" };
         TestAssert.Equal(["GragasBarrelRoll", "GragasDrunkenRage", "GragasBodySlam", "GragasExplosiveCask"],

@@ -4,7 +4,11 @@
 SelfExecuteBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Prey", SrcVar = "ThreshQPrey", SrcVarTable = "CharVars" } },
   { Function = BBSpellBuffRemove, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ThreshQHeld", ResetDuration = 0 } },
+  { Function = BBSetVarInTable, Params = { DestVar = "Go", SrcVar = "ThreshQRefused", SrcVarTable = "CharVars" } },
   { Function = BBIfHasBuff, Params = { OwnerVar = "Prey", AttackerVar = "Owner", BuffName = "ThreshQ" }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Go", SrcValue = 1 } },
+  } },
+  { Function = BBIf, Params = { Src1Var = "Go", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSpellBuffAdd, Params = { TargetVar = "Owner", AttackerVar = "Owner", BuffName = "ThreshQLeap",
         BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
         Duration = 1, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },

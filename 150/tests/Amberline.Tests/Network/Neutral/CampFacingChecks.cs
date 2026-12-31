@@ -20,7 +20,7 @@ public static class CampFacingChecks
     public static void CampSpawnFacingIsNeverVertical()
     {
         var failures = new List<string>();
-        foreach (var map in new[] { GameMaps.Normal, GameMaps.TwistedTreeline }.Concat(Core.RiftScenesChecks.Present()))
+        foreach (var map in new[] { GameMaps.Normal, GameMaps.TwistedTreeline2012 })
         {
             var paths = GameDataPaths.Default.ForMap(map);
             var jungle = new JungleScheduler(new WorldState(), new GameData(paths), navigation: NavigationGrid.Load(paths));

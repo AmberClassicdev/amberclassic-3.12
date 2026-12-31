@@ -60,7 +60,7 @@ public static class BbUdyrChecks
     public static void ModuleReadsTheClosureAndTheRankRules()
     {
         var module = new BbChampionModule("Udyr");
-        TestAssert.Equal(38, module.ScriptNames.Count, "the Udyr closure is 38 scripts (audit bb-coverage)");
+        TestAssert.Equal(49, module.ScriptNames.Count, "the Udyr closure is 49 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptUdyr", "UdyrTigerStance", "UdyrTurtleStance", "UdyrBearStance", "UdyrPhoenixStance", "UdyrPhoenixBreath",
                      "UdyrTigerAttack", "UdyrTurtleAttack", "UdyrBearAttack", "UdyrPhoenixAttack", "UdyrMonkeyAgility", "UdyrMonkeyAgilityBuff",
                      "UdyrTigerPunch", "UdyrTigerShred", "UdyrTigerPunchBleed", "UdyrTurtleActivation", "UdyrBearActivation", "UdyrPhoenixActivation",
@@ -79,7 +79,7 @@ public static class BbUdyrChecks
             TestAssert.Equal([1, 3, 5, 7, 9], Enumerable.Range(1, 5).Select(rank => module.RankGate(hero, slot, rank)).ToArray(), $"slot {slot} is learnt at 1, 3, 5, 7, 9");
 
         var info = ChampionCatalog.ByName("Udyr")!;
-        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 3150, Id: 77, RetailBot: false }, "playable as a jungler for 3150 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "jungle", DefaultIp: 3150, Id: 77, RetailBot: true }, "playable as a jungler for 3150 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Udyr)");
     }
 
     [Check("scripting.bb-udyr-r-can-be-learnt-at-level-one")]
@@ -117,7 +117,7 @@ public static class BbUdyrChecks
             match.Advance(0.3);
             if (slot == 0)
             {
-                TestAssert.Near(55.0, spent, 0.05, "55 mana at rank 1");
+                TestAssert.Near(47.0, spent, 0.05, "47 mana at rank 1 (LoL wiki October 2013: 47 to 35)");
                 TestAssert.Near(6.0, hero.SpellCooldowns[0], 0.4, "6 s of its own");
                 foreach (var other in new[] { 1, 2, 3 })
                     TestAssert.Near(1.5, hero.SpellCooldowns[other], 0.4, $"slot {other} is held for 1.5 s (the stance cooldown the script writes)");

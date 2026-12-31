@@ -218,36 +218,6 @@ public static class NeutralMinionSpawnScriptChecks
         }
     }
 
-    [Check("neutral.map4-camps-keep-every-group-and-their-respawn-time")]
-    public static void TwistedTreelineCampsKeepEveryGroupAndTheirRespawnTime()
-    {
-        // Map4 names the respawn RespawnTime (no GroupsRespawnTime), and camps 1-6 list two alternative groups that the script's own
-        // GroupsChance roll picks between (the Map4 bytecode listing of NeutralMinionSpawn: proto 0.4 arms the respawn with
-        // RespawnTime; proto 0.1.0 and 0.3 roll the group).
-        var map4 = GameDataPaths.Default.ForMap(4);
-        var camps = NeutralDefinitions.CampsFor(map4);
-        TestAssert.Equal(8, camps.Count, "Twisted Treeline has eight camps");
-        TestAssert.Equal(2, camps[1].Groups.Count, "camp 1 lists two alternative groups");
-        TestAssert.Equal(2, camps[5].Groups.Count, "camp 5 lists two alternative groups");
-        TestAssert.Near(75.0, camps[1].RespawnDelay, 1e-9, "camp 1's RespawnTime is the script's default 75");
-        TestAssert.Near(180.0, camps[5].RespawnDelay, 1e-9, "camp 5's RespawnTime is 180");
-        TestAssert.Near(300.0, camps[7].RespawnDelay, 1e-9, "camp 7 (blueDragon) RespawnTime is 300");
-        TestAssert.Near(240.0, camps[8].RespawnDelay, 1e-9, "camp 8 (TwistedLizardElder) RespawnTime is 240");
-        TestAssert.Equal("blueDragon", string.Join("|", camps[7].Roster), "camp 7's roster");
-
-        // The engine's respawn is the script's: camp 8 emptied at 1000 s is due RespawnTime later, not at the death.
-        var (scheduler, errors) = Create(new GameData(map4));
-        scheduler.Start();
-        TestAssert.Equal(0, errors.Count, "Map4's chained scripts raise nothing: " + string.Join("; ", errors));
-        scheduler.Tick(130.0);
-        var members = scheduler.MembersForCamp(8);
-        TestAssert.Equal(1, members.Count, "camp 8 spawns its one TwistedLizardElder at 100 s + GroupDelaySpawnTime 30");
-        members[0].Entity.Alive = false;
-        members[0].Entity.Health = 0.0;
-        TestAssert.True(scheduler.OnDeath(members[0].Entity, 1000.0), "camp 8's only member empties the camp");
-        TestAssert.Near(1240.0, scheduler.Camps[8].NextSpawnAt ?? -1, 1e-9, "camp 8 respawns 240 s after the death");
-    }
-
     [Check("neutral.minimap-icon-follows-the-monster")]
     public static void MinimapIconFollowsTheMonsterNotTheCampNumber()
     {

@@ -1,5 +1,6 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). The shadow of Zed's emotes, in place until he moves or it is called again
--- (Riot, 9 of 9). It carries Zed_Clone_idle and ends as his other shadows do. The clips are Riot's: Dance_Overwrite for both, Taunt_KG and
+-- (Riot, 9 of 9). It carries Zed_Clone_idle and ends as his other shadows do. It faces the way he faces for a taunt or a joke, the
+-- other way for a dance (3.11 to 3.13 replays: 7 dances, 6 taunts and 2 jokes, every one). The clips are Riot's: Dance_Overwrite for both, Taunt_KG and
 -- Taunt_SH, Joke_KG_win and Joke_SH_loss. The client also has Joke_KG_loss and Joke_SH_win, never seen in a replay (one joke seen): the
 -- even chance given to the two is ours. Taunt gets its own clip back at the next update; Dance and Joke keep theirs.
 PersistsThroughDeath = true
@@ -9,12 +10,15 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "Here" } },
   { Function = BBSetVarInTable, Params = { DestVar = "From", DestVarTable = "InstanceVars", SrcVar = "Here" } },
-  { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 300, OffsetAngle = 180, PositionVar = "Behind" } },
   { Function = BBSpawnMinion, Params = { Name = "Shadow", Skin = "ZedShadow", AiScript = "idle.lua", PosVar = "Here", Team = TEAM_NEUTRAL,
       TeamVar = "TeamID", Stunned = false, Rooted = false, Silenced = false, Invulnerable = true, MagicImmune = true,
       IgnoreCollision = true, Placemarker = true, VisibilitySize = 0, DestVar = "Shadow", GoldRedirectTargetVar = "Owner" } },
   { Function = BBSetVarInTable, Params = { DestVar = "Shadow", DestVarTable = "InstanceVars", SrcVar = "Shadow" } },
-  { Function = BBFaceDirection, Params = { TargetVar = "Shadow", LocationVar = "Behind" } },
+  { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 300, OffsetAngle = 0, PositionVar = "Face" } },
+  { Function = BBIf, Params = { Src1Var = "EmoteId", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 300, OffsetAngle = 180, PositionVar = "Face" } },
+  } },
+  { Function = BBFaceDirection, Params = { TargetVar = "Shadow", LocationVar = "Face" } },
   { Function = BBIf, Params = { Src1Var = "EmoteId", Src1VarTable = "InstanceVars", Value2 = 0, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBPlayAnimation, Params = { AnimationName = "Dance_Overwrite", ScaleTime = 0, TargetVar = "Shadow", Loop = false,
         Blend = false, Lock = true } },

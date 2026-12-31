@@ -26,7 +26,7 @@ public static class BbAsheChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Ashe");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(33, closure.ScriptNames.Count(), "the closure is 33 scripts (four spells, the passive, the arrows, the helpers and the 150 run)");
+        TestAssert.Equal(38, closure.ScriptNames.Count(), "the closure is 38 scripts (four spells, the passive, the arrows, the helpers and the 150 run) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Ashe" };
         TestAssert.Equal(["FrostShot", "Volley", "AsheSpiritOfTheHawk", "EnchantedCrystalArrow"],
@@ -71,7 +71,7 @@ public static class BbAsheChecks
         // Batch 340: the cast frame pays (DoCast_ClientAndServer -> ApplyCostsOfSpell), not the press.
         match.Advance(match.CastFrameOf(1));
         TestAssert.Near(60.0, mana - match.Hero.Mana, 1.0, "Volley costs 60 mana at rank one");
-        TestAssert.Near(20.0, match.Hero.SpellCooldowns[1], 0.05, "rank one's 20-second cooldown starts at the cast frame");
+        TestAssert.Near(16.0, match.Hero.SpellCooldowns[1], 0.05, "rank one's 16-second cooldown starts at the cast frame (3.12 inibin, LoL wiki October 2013: 16 / 13 / 10 / 7 / 4)");
         match.Advance(1.5);
         TestAssert.True(before - match.Foe.Health >= 40.0, "an arrow of the cone hits the foe ahead for at least its 40 bonus damage");
     }

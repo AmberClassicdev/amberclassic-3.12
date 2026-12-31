@@ -40,6 +40,10 @@ TargetExecuteBuildingBlocks = {
   { Function = BBSpellBuffAdd, Params = { TargetVar = "Attacker", AttackerVar = "Attacker", BuffName = "ShenWayOfTheNinjaCooldown", BuffAddType = BUFF_STACKS_AND_RENEWS,
     StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 9, NumberOfStacks = 9, Duration = 25000, BuffVarsTable = "NextBuffVars", TickRate = 0,
     CanMitigateDuration = false, IsHiddenOnClient = false } },
+  -- 3.12 replays (1 game, 249 changes): the passive icon's timer starts at each Ki Strike, 9 s, and each attack that shortens the wait moves its
+  -- end (ShenWayOfTheNinjaMarker). Riot's length was 7.5 s on three of that game's Ki Strikes and 9 s on the others; why is not known,
+  -- so it is 9 here.
+  { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Attacker", Duration = 9 } },
 }
 PreLoadBuildingBlocks = {
   { Function = BBPreloadParticle, Params = { Name = "globalhit_red.troy" } },

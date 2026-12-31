@@ -72,7 +72,7 @@ public static class BbAkaliChecks
         foreach (var name in new[] { "CharScriptAkali", "AkaliMota", "AkaliSmokeBomb", "AkaliShadowSwipe", "AkaliShadowDance", "AkaliTwinDisciplines",
                      "AkaliTwinAP", "AkaliTwinDmg", "AkaliShadowDanceKick", "AkaliSBStealth", "AkaliSmokeBombInternal", "AkaliSBBuff", "AkaliSBDebuff", "AkaliHoldStealth" })
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
-        TestAssert.Equal(36, closure.ScriptNames.Count(), "the closure is 36 scripts: the character, four spells, the passive and the scripts they reference");
+        TestAssert.Equal(41, closure.ScriptNames.Count(), "the closure is 41 scripts: the character, four spells, the passive and the scripts they reference (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         TestAssert.Equal(8, closure.ScriptNames.Count(name => SystemBuffs.Contains(name, StringComparer.OrdinalIgnoreCase)),
             "eight of them are the shared system buffs");
 

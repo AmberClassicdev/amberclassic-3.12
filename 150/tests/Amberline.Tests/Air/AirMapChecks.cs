@@ -27,8 +27,8 @@ public static class AirMapChecks
     [Check("server.air150-map-table-launch-and-spells", Serial = true)] // Serial: it sets which maps the host has.
     public static void TheMapTableLaunchAndSpells()
     {
-        WithHostMaps([2, 6], () => TestAssert.Equal(new[] { 1, 8, 10 }, PlatformStoreCalendar.OpenMapIds.ToArray(),
-            "maps 1, 8 and 10; none of the 150 line's additions (2, 4, 6), not the Proving Grounds (7)"));
+        WithHostMaps([2, 6], () => TestAssert.Equal(new[] { 1, 8, 10, 12 }, PlatformStoreCalendar.OpenMapIds.ToArray(),
+            "maps 1, 8, 10 and 12, the LEVELS of the 3.12 client; none of the 150 line's additions (2, 4, 6), not the Proving Grounds (7)"));
         // 3.12 line: the Howling Abyss is offered as soon as the game server loads LEVELS/Map12, not before.
         TestAssert.Equal(Amberline.Core.GameMaps.IsSupported(12), PlatformStoreCalendar.OpenMapIds.Contains(12), "the Howling Abyss follows the game server");
         TestAssert.Equal("ARAM", Amberline.Core.GameMaps.ModeOf(12), "it is played in ARAM");
@@ -45,20 +45,15 @@ public static class AirMapChecks
             TestAssert.Equal(display, row["displayName"], $"map {map}'s display name is AIR 3.12's");
             TestAssert.Equal(players_, Convert.ToInt32(row["totalPlayers"]), $"map {map}'s size is AIR 3.12's");
         }
-        foreach (var map in new[] { 2, 6 })
-        {
-            TestAssert.True(Amberline.Core.GameMaps.IsSupported(map), $"NOT RETAIL: the game server plays map {map}");
-            TestAssert.Equal((map, (string?)null), PlatformGames.LaunchMap(new PlatformGames.Lobby(1, "Launch", "", 1, 10) { MapId = map, Mode = "CLASSIC" }),
-                $"map {map} launches as itself");
-            TestAssert.Equal("Map" + map, Amberline.Data.GameDataPaths.MapFolder(map), $"from LEVELS/Map{map}");
-            TestAssert.Equal(AirGameDtos.SpellNamesFor(1).Values.Order(StringComparer.Ordinal).ToArray(),
-                AirGameDtos.SpellNamesFor(map).Values.Order(StringComparer.Ordinal).ToArray(), $"map {map} offers Summoner's Rift's summoner spells");
-        }
-        TestAssert.True(Amberline.Core.GameMaps.IsSupported(4), "NOT RETAIL: the game server plays the old Twisted Treeline (map 4)");
+        // 3.12.0.258 ships LEVELS Map1, Map8, Map10 and Map12 only: the 150 line's additions (the autumn and winter rifts, the old Twisted
+        // Treeline) are not played.
+        foreach (var map in new[] { 2, 4, 6 })
+            TestAssert.False(Amberline.Core.GameMaps.IsSupported(map), $"the game server does not play map {map} (absent from the 3.12 client)");
 
         PlatformGames.Lobby Custom(int map, string mode) => new(1, "Launch", "", 1, 10) { MapId = map, Mode = mode };
-        TestAssert.Equal((Amberline.Core.GameMaps.Tutorial, (string?)Amberline.Core.GameMaps.AramMode), PlatformGames.LaunchMap(Custom(7, "ARAM")),
-            "the game server plays it on LEVELS/Map3 in the mode ARAM");
+        // 3.12: an ARAM lobby of AIR's map 7 launches on LEVELS/Map12 in that map's own mode, ARAM (GameMaps.ModeOf(12) above): no mode to pass.
+        TestAssert.Equal((Amberline.Core.GameMaps.Tutorial, (string?)null), PlatformGames.LaunchMap(Custom(7, "ARAM")),
+            "the game server plays it on LEVELS/Map12, in its own mode");
         TestAssert.True(PlatformGames.IsAram(Custom(7, "ARAM")), "it is an ARAM game");
         TestAssert.Equal((1, (string?)null), PlatformGames.LaunchMap(Custom(1, "CLASSIC")), "Summoner's Rift launches as itself");
         TestAssert.Equal((10, (string?)null), PlatformGames.LaunchMap(Custom(10, "CLASSIC")), "and the Twisted Treeline as map 10");
@@ -111,10 +106,10 @@ public static class AirMapChecks
                 accounts.RegisterPublic("maps" + index, "testing-password", "Maps " + index)).ToArray();
             Login(sessions, "first", players[0]);
 
-            TestAssert.Equal(new[] { 1, 8, 10 }, MapIds(rpc), "getGameMapSet offers Summoner's Rift, The Crystal Scar and the Twisted Treeline");
-            TestAssert.Equal(new[] { 1, 8, 10 }, PlatformStoreCalendar.OpenMapIds.ToArray(), "and so does gameMapEnabledDTOList");
+            TestAssert.Equal(new[] { 1, 8, 10, 12 }, MapIds(rpc), "getGameMapSet offers Summoner's Rift, The Crystal Scar, the Twisted Treeline and the Howling Abyss (3.12 LEVELS)");
+            TestAssert.Equal(new[] { 1, 8, 10, 12 }, PlatformStoreCalendar.OpenMapIds.ToArray(), "and so does gameMapEnabledDTOList");
             TestAssert.Throws<ArgumentException>(() => ServerOptions.Parse(["--map-id", "5"]), "--map-id 5 is refused");
-            TestAssert.Equal(4, ServerOptions.Parse(["--map-id", "4"]).MapId, "NOT RETAIL: --map-id 4, the old Twisted Treeline, is accepted");
+            TestAssert.Throws<ArgumentException>(() => ServerOptions.Parse(["--map-id", "4"]), "--map-id 4, the old Twisted Treeline (absent from the 3.12 client), is refused");
             foreach (var map in new[] { 2, 3, 4, 6, 7 })
                 TestAssert.Throws<ArgumentException>(() => games.Create(players[1], "Refused " + map, "", map, 2, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE"),
                     $"map {map} is not offered");
@@ -187,7 +182,7 @@ public static class AirMapChecks
                 accounts.RegisterPublic("dominion" + index, "testing-password", "Odin " + index)).ToArray();
             Login(sessions, "first", players[0]);
 
-            TestAssert.Equal(new[] { 1, 8, 10 }, MapIds(rpc), "the client is offered The Crystal Scar in custom games");
+            TestAssert.Equal(new[] { 1, 8, 10, 12 }, MapIds(rpc), "the client is offered The Crystal Scar in custom games (3.12 LEVELS: 1, 8, 10, 12)");
             var lobby = games.Create(players[0], "Crystal Scar", "", 8, 2, AirGameDtos.BlindPickConfigId, "ODIN", "NONE");
             TestAssert.Equal(8, MapIdOf(lobby), "a lobby on The Crystal Scar reports map 8");
             TestAssert.Equal("ODIN", GameModeOf(lobby), "its game DTO reports the Dominion mode");

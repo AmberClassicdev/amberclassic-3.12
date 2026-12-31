@@ -51,7 +51,7 @@ public static class BbXerathChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Xerath");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(55, closure.ScriptNames.Count(), "the closure is 55 scripts (his own, the four spells and their extended and wrapper forms, the Mage Chains root, the system buffs)");
+        TestAssert.Equal(59, closure.ScriptNames.Count(), "the closure is 59 scripts (his own, the four spells and their extended and wrapper forms, the Mage Chains root, the system buffs) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Xerath" };
         TestAssert.Equal(["XerathArcanopulse", "XerathLocusOfPower", "XerathMageChains", "XerathArcaneBarrageWrapper"],
@@ -61,7 +61,7 @@ public static class BbXerathChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("Xerath")!;
-        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, Id: 101, RetailBot: false }, "playable as a mid for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "mid", DefaultIp: 6300, Id: 101, RetailBot: true }, "playable as a mid for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_Xerath)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "Xerath"), "listed once");
     }
 

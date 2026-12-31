@@ -193,7 +193,13 @@ public static partial class MinionChecks
             TestAssert.Equal(turret.NetId, minion.HelpTarget ?? 0,
                 "basic turret damage emits the conditional lane help event");
             enemyHero.AttackTarget = minion.NetId;
-            runtime.Combat.ApplyHit(enemyHero.NetId, ally.NetId, 1.0, sourceKind: DamageSourceKind.SpellAoe);
+            // 3.12 replays: ground, line and damage-over-time hits of a champion call no lane minion.
+            foreach (var kind in new[] { DamageSourceKind.SpellAoe, DamageSourceKind.SpellPersist, DamageSourceKind.Proc })
+            {
+                runtime.Combat.ApplyHit(enemyHero.NetId, ally.NetId, 1.0, sourceKind: kind);
+                TestAssert.Equal(turret.NetId, minion.HelpTarget ?? 0, $"{kind}: champion area damage calls no lane help");
+            }
+            runtime.Combat.ApplyHit(enemyHero.NetId, ally.NetId, 1.0, sourceKind: DamageSourceKind.Basic);
             TestAssert.Equal(enemyHero.NetId, minion.HelpTarget ?? 0,
                 "champion damage to a champion nominates first-priority help even with a different attack order");
             runtime.Combat.ApplyHit(turret.NetId, minion.NetId, 1.0, sourceKind: DamageSourceKind.Basic);
@@ -206,21 +212,17 @@ public static partial class MinionChecks
             minion.LaneHelpCallRemaining = 0.0;
             runtime.Combat.ApplyHit(turret.NetId, minion.NetId, 1.0, sourceKind: DamageSourceKind.Basic);
             TestAssert.True(minion.HelpTarget is null, "accepted champion help keeps its priority for 1.5 seconds");
-            foreach (var kind in new[] { DamageSourceKind.SpellAoe, DamageSourceKind.SpellPersist,
-                         DamageSourceKind.Proc })
-            {
-                minion.HelpStickRemaining = 0.0;
-                minion.LaneHelpCallRemaining = 0.0;
-                enemyHero.AttackTarget = minion.NetId;
-                minion.AttackTarget = enemyHero.NetId;
-                runtime.Combat.ApplyHit(turret.NetId, minion.NetId, 1.0, sourceKind: kind);
-                TestAssert.Equal(turret.NetId, minion.HelpTarget ?? 0,
-                    $"{kind}: turret help replaces a current champion-on-minion target");
-                ai.Tick(.01);
-                TestAssert.Equal(turret.NetId, minion.AttackTarget ?? 0,
-                    "consumption preserves the turret's fourth priority slot");
-                TestAssert.True(minion.HelpTarget is null, "turret help is consumed once");
-            }
+            minion.HelpStickRemaining = 0.0;
+            minion.LaneHelpCallRemaining = 0.0;
+            enemyHero.AttackTarget = minion.NetId;
+            minion.AttackTarget = enemyHero.NetId;
+            runtime.Combat.ApplyHit(turret.NetId, minion.NetId, 1.0, sourceKind: DamageSourceKind.Basic);
+            TestAssert.Equal(turret.NetId, minion.HelpTarget ?? 0,
+                "turret help replaces a current champion-on-minion target");
+            ai.Tick(.01);
+            TestAssert.Equal(turret.NetId, minion.AttackTarget ?? 0,
+                "consumption preserves the turret's fourth priority slot");
+            TestAssert.True(minion.HelpTarget is null, "turret help is consumed once");
             minion.HelpStickRemaining = 0.0;
             minion.LaneHelpCallRemaining = 0.0;
             minion.AttackTarget = enemyHero.NetId;

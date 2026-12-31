@@ -107,35 +107,29 @@ public static class Map10TreelineChecks
         TestAssert.Near(85.0, NeutralDefinitions.InitialSpawnSecondsFor(75.0), 1e-9, "the camps follow the first wave by 10 s");
         TestAssert.Near(100.0, NeutralDefinitions.InitialSpawnSecondsFor(90.0), 1e-9, "Map1/Map4 camps still at 100 s");
 
-        // Map10 Constants.var differs from Map4's: 825 starting gold, 7.5 ambient gold, 14.2 % fountain regeneration, 0.6 unit-to-building.
+        // Map10 Constants.var (the 3.12 client has no Map4): 825 starting gold, 7.5 ambient gold, 14.2 % fountain regeneration, 0.6 unit-to-building.
         var constants = data.LevelConstants.Values;
         TestAssert.Near(825.0, constants["ai_StartingGold"], 1e-9, "Map10 ai_StartingGold");
         TestAssert.Near(7.5, constants["ai_AmbientGoldAmount"], 1e-9, "Map10 ai_AmbientGoldAmount");
         TestAssert.Near(0.142, constants["sp_HealthRegenPercent"], 1e-9, "Map10 sp_HealthRegenPercent");
         TestAssert.Near(3000.0, constants["bar_MaxHP"], 1e-9, "Map10 bar_MaxHP");
         TestAssert.Near(0.6, data.LevelConstants.DamageRatios.UnitToBuilding, 1e-9, "Map10 dr_UnitToBuilding");
-        TestAssert.Near(475.0, new GameData(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline)).LevelConstants.Values["ai_StartingGold"], 1e-9,
-            "Map4 keeps its own 475");
 
-        // DeathTimes, ExpCurve, Mission and Items load from LEVELS/Map10, which ships its own tables (not Map4's): death 12 s at level 1
-        // to 43 s at 18, the scaling from 17:00 capped at +50 %, the 2012 XP curve (300 to level 2), the 3v3 shares, and its own
+        // DeathTimes, ExpCurve, Mission and Items load from LEVELS/Map10, which ships its own tables (not Map4's): death 16 s at level 1
+        // to 37 s at 18 (3.12), the scaling from 17:00 capped at +50 %, the 2012 XP curve (300 to level 2), the 3v3 shares, and its own
         // unpurchasable list (the Summoner's Rift-only items, Oracle's and the pots and wards of the old tables are not sold).
         var progression = MapProgressionRules.Load(map10);
-        TestAssert.Equal("12,13,14,15,17,19,21,23,25,27,29,31,33,35,37,39,41,43",
+        TestAssert.Equal("16,17,18,19,20,21,22,23,25,27,29,31,32,33,34,35,36,37", // 3.12 LEVELS/Map10/DeathTimes.inibin
             string.Join(",", Enumerable.Range(1, 18).Select(progression.BaseDeathTime)), "Map10 DeathTimes per level");
         TestAssert.Near(1020.0, progression.ScalingStart, 1e-9, "Map10 DeathTimes scaling start");
         TestAssert.Near(1.5, progression.ScalingCap, 1e-9, "Map10 DeathTimes scaling cap");
         TestAssert.Equal("0,300,700,1300,1875,2525,3250,4050,4925,5875,6900,8015,9220,10525,12055,13935,16290,19245",
             string.Join(",", Enumerable.Range(1, 18).Select(progression.ExperienceThreshold)), "Map10 ExpCurve");
-        TestAssert.Near(75.0, progression.SharedUnitExperience(100.0, 2), 1e-9, "Map10 Mission two-way share");
-        var map4 = MapProgressionRules.Load(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline));
-        TestAssert.Near(480.0, map4.ScalingStart, 1e-9, "Map4 keeps its own DeathTimes");
+        TestAssert.Near(58.0, progression.SharedUnitExperience(100.0, 2), 1e-9, "Map10 Mission two-way share (3.12 Mission.inibin: 58 % each, audit/xp/XP-312.md)");
         var items = MapItemRules.Load(map10);
         TestAssert.False(items.UseExplicitItemInclusion, "Map10 sells by exclusion");
-        foreach (var id in new[] { 1060, 2037, 2042, 3023, 3072, 3089, 3186 })
+        foreach (var id in new[] { 2037, 2042, 3072, 3089, 3186 }) // 3.12 Map10 Items.inibin (1060 and 3023 are no longer listed)
             TestAssert.True(items.UnpurchasableItemIds.Contains(id), $"Map10 Items.inibin lists {id} as unpurchasable");
-        TestAssert.False(MapItemRules.Load(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline)).UnpurchasableItemIds.Contains(3072),
-            "Map4's list is its own");
         foreach (var file in new[] { "DeathTimes.inibin", "ExpCurve.inibin", "Mission.inibin", "Items.inibin", "Constants.var" })
             TestAssert.True(File.Exists(map10.Under("LEVELS", "Map10", file)), "Map10 ships " + file);
     }

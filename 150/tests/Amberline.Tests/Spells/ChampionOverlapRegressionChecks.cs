@@ -137,7 +137,7 @@ public static partial class ChampionLiveRegressionChecks
             runtime.Combat.Kill(hero, enemy.NetId); runtime.Combat.ScheduleRespawn(hero);
             runtime.Delivery.Flush(); match.Clear();
             match.Cast(0, slot, hero, summoner: true);
-            var spawn = team == Team.Order ? new Position2(25.902751922607422, 263.5519104003906) : new Position2(13933.7890625, 14170.09375); // Order: exact __Spawn_T1.SCB point (owner decision, 18 October 2026)
+            var spawn = team == Team.Order ? new Position2(25.90276336669922, 263.5519104003906) : new Position2(13933.7890625, 14170.09375); // Order: exact __Spawn_T1.SCB point (owner decision, 18 October 2026)
             // Restated in batch 263: the respawn's teleport goes to that point and its one-point path seats the hero on the point's lattice
             // anchor at once (the client's path install), where the Revive cast then starts.
             var fountain = runtime.Movement.ClientAnchor(spawn);

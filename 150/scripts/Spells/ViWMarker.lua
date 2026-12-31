@@ -73,11 +73,9 @@ BuffOnHitUnitBuildingBlocks = {
                 { Function = BBSetVarInTable, Params = { DestVar = "Epic", SrcValue = 1 } },
               } },
               { Function = BBIf, Params = { Src1Var = "Epic", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
-                { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
-                { Function = BBSpellEffectCreate, Params = { EffectName = "VI_ArmorShred_Dragon.troy", BindObjectVar = "Target",
-                    TargetObjectVar = "Target", Flags = 0, SpecificUnitOnlyVar = "Nothing", SpecificTeamOnly = TEAM_UNKNOWN,
-                    UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID", FOWVisibilityRadius = 10,
-                    SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+                { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "ViWShredEpic",
+                    BuffAddType = BUFF_REPLACE_EXISTING, StacksExclusive = true, BuffType = BUFF_Internal, MaxStack = 1, NumberOfStacks = 1,
+                    Duration = 4, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = true } },
               } },
               { Function = BBElse, Params = {}, SubBlocks = {
                 { Function = BBSpellBuffAdd, Params = { TargetVar = "Target", AttackerVar = "Owner", BuffName = "ViWShred",

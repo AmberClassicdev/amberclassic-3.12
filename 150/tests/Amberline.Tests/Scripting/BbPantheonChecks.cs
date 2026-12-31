@@ -76,7 +76,7 @@ public static class BbPantheonChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Pantheon");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(36, closure.ScriptNames.Count(), "the closure is 36 scripts (audit bb-coverage)");
+        TestAssert.Equal(39, closure.ScriptNames.Count(), "the closure is 39 scripts (audit bb-coverage) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Pantheon" };
         TestAssert.Equal(["Pantheon_Throw", "Pantheon_LeapBash", "Pantheon_Heartseeker", "Pantheon_GrandSkyfall_Jump"],

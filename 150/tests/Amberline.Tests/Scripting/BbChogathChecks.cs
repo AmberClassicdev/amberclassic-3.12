@@ -22,7 +22,7 @@ public static class BbChogathChecks
         var module = new BbChampionModule("Chogath", GameData.Default);
         TestAssert.Equal("Chogath", module.ChampionName, "module champion");
         // 35 with the five wider spike records of 1.0.0.150, VorpalSpikesMissle2 to 6 (150/scripts/Spells).
-        TestAssert.Equal(35, module.ScriptNames.Count, "closure script count");
+        TestAssert.Equal(38, module.ScriptNames.Count, "closure script count (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         foreach (var name in new[] { "CharScriptChogath", "Rupture", "RuptureLaunch", "FeralScream", "VorpalSpikes", "Feast", "Feast_internal", "Carnivore", "VorpalSpikesMissle6" })
             TestAssert.True(module.ScriptNames.Contains(name), name + " is in the closure");
     }

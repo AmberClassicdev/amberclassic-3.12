@@ -21,10 +21,16 @@ OnBuffActivateBuildingBlocks = {
       Duration = 1.25, BuffVarsTable = "NextBuffVars", TickRate = 0, CanMitigateDuration = false, IsHiddenOnClient = false } },
   { Function = BBPlayAnimation, Params = { AnimationName = "Spell4_hit", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = true,
       Lock = true } },
-  { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_R_ChargedRun_impact.troy", BindObjectVar = "Nothing", PosVar = "PreyPos",
-      BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing",
-      SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
-      FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  -- Riot leaves one at the blow at most: none here when the run's trail has only just left one.
+  { Function = BBGetGameTime, Params = { SecondsVar = "Now" } },
+  { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "ViRTrailAt", Src2VarTable = "CharVars", Src2Value = 0,
+      DestVar = "Since", MathOp = MO_SUBTRACT } },
+  { Function = BBIf, Params = { Src1Var = "Since", Value2 = 0.12, CompareOp = CO_GREATER_THAN_OR_EQUAL }, SubBlocks = {
+      { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_R_ChargedRun_impact.troy", BindObjectVar = "Nothing", PosVar = "PreyPos",
+          BoneName = "BUFFBONE_GLB_CHANNEL_LOC", TargetObjectVar = "Owner", Flags = 0, SpecificUnitOnlyVar = "Nothing",
+          SpecificTeamOnly = TEAM_UNKNOWN, UseSpecificUnit = false, FOWTeam = TEAM_UNKNOWN, FOWTeamOverrideVar = "TeamID",
+          FOWVisibilityRadius = 10, SendIfOnScreenOrDiscard = true, FollowsGroundTilt = false, FacesTarget = false } },
+  } },
   { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
   { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
     { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_Racer_R_Pillar.troy", BindObjectVar = "Nothing", PosVar = "PreyPos",
@@ -136,6 +142,7 @@ BuffOnUpdateActionsBuildingBlocks = {
           } },
           { Function = BBMath, Params = { Src1Var = "Now", Src1Value = 0, Src2Var = "Wait", Src2Value = 0, DestVar = "ViPassiveReady",
               DestVarTable = "CharVars", MathOp = MO_ADD } },
+          { Function = BBSetPassiveCooldown312, Params = { OwnerVar = "Owner", Duration = 0, DurationVar = "Wait" } },
           { Function = BBGetPAROrHealth, Params = { DestVar = "MaxHealth", OwnerVar = "Owner", Function = GetMaxHealth, PARType = PAR_MANA } },
           { Function = BBMath, Params = { Src1Var = "MaxHealth", Src1Value = 0, Src2Value = 0.1, DestVar = "Shield",
               DestVarTable = "NextBuffVars", MathOp = MO_MULTIPLY } },

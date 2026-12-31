@@ -61,7 +61,7 @@ public static class ServerScriptsChecks
             return;
         }
         var catalog = new MasteryCatalog(new GameDataPaths(root, scriptsRoot: " "));
-        TestAssert.True(catalog.TryGet(211, out var mastery), "the season 3 tree loads");
+        TestAssert.True(catalog.TryGet(511, out var mastery), "the 3.12 tree loads (511, the first gameCode of Talents/TalentTree.xml)");
         TestAssert.True(mastery.DisplayName.Length > 0, "a name, the English one or the fallback");
     }
 }

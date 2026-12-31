@@ -43,7 +43,7 @@ public static class BbLeeSinChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("LeeSin");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         TestAssert.True(module.ScriptNames.Contains("blindmonkpassive_cosmetic", StringComparer.OrdinalIgnoreCase), "with the buff that shows Flurry's attacks (V3.7)");
-        TestAssert.Equal(43, module.ScriptNames.Count, "the Lee Sin closure is 42 scripts (audit bb-coverage) and that one");
+        TestAssert.Equal(46, module.ScriptNames.Count, "the Lee Sin closure is 46 scripts, that one included (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var script in closure.Scripts.Where(item => !SystemBuffs.Contains(item.Name, StringComparer.OrdinalIgnoreCase)))
             foreach (var (hook, block) in script.Script.Walk())

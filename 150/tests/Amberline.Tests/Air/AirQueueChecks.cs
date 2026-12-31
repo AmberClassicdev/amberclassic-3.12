@@ -253,7 +253,7 @@ public static class AirQueueChecks
 
             var game = (AsObject)games.Current(players[0].Id)!;
             TestAssert.Equal("CHAMP_SELECT", game["gameState"]);
-            TestAssert.Equal(4, game["mapId"]);
+            TestAssert.Equal(10, game["mapId"], "3.12: the Twisted Treeline queue plays map 10 (AIR 3.12 GameMap.TWISTED_TREELINE_ID)");
             TestAssert.Equal("NORMAL_GAME", game["gameType"]);
             TestAssert.Equal("NORMAL", game["queueTypeName"]);
             TestAssert.Equal(6, game["maxNumPlayers"]);

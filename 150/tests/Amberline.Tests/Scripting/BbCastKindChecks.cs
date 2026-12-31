@@ -153,7 +153,7 @@ public static class BbCastKindChecks
         foreach (var spell in new[] { "Takedown", "Pounce", "Swipe", "AspectOfTheCougar", "NidaleeTakedownAttack" })
             TestAssert.True(nidalee.Contains(spell), $"{spell} (Nidalee_Cougar's, pushed with OverrideSpells by AspectOfTheCougar) is in her closure");
         TestAssert.True(resolver.Resolve("Shaco").ScriptNames.Contains("ShacoBoxSpell", StringComparer.OrdinalIgnoreCase), "Shaco's closure holds the spell of the ShacoBox it spawns");
-        TestAssert.Equal(26, resolver.Resolve("Soraka").ScriptNames.Count(), "a champion that spawns and pushes nothing keeps its closure");
+        TestAssert.Equal(29, resolver.Resolve("Soraka").ScriptNames.Count(), "a champion that spawns and pushes nothing keeps its closure (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
         TestAssert.Equal(0, resolver.Resolve("Nidalee").Diagnostics.Count, "and the closure stays clean");
         TestAssert.Equal(0, resolver.Resolve("Nidalee").Dangling.Count, "with nothing dangling");
     }

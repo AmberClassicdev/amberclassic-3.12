@@ -24,7 +24,7 @@ public static class BbKogMawChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("KogMaw");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         TestAssert.Equal(0, closure.Dangling.Count, "no dangling reference");
-        TestAssert.Equal(79, closure.ScriptNames.Count(), "the closure is 79 scripts (audit bb-coverage, batch 326)");
+        TestAssert.Equal(103, closure.ScriptNames.Count(), "the closure is 103 scripts (audit bb-coverage, batch 326) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "KogMaw" };
         TestAssert.Equal(["KogMawCausticSpittle", "KogMawBioArcaneBarrage", "KogMawVoidOoze", "KogMawLivingArtillery"],
@@ -34,7 +34,7 @@ public static class BbKogMawChecks
         TestAssert.Equal([6, 11, 16], Enumerable.Range(1, 3).Select(rank => module.RankGate(hero, 3, rank)).ToArray(), "R is learnt at 6, 11, 16 (the stock table)");
 
         var info = ChampionCatalog.ByName("KogMaw")!;
-        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 6300, Id: 96, RetailBot: false }, "playable as an adc for 6300 IP, not a retail bot");
+        TestAssert.True(info is { Playable: true, Role: "adc", DefaultIp: 6300, Id: 96, RetailBot: true }, "playable as an adc for 6300 IP, a retail bot (3.12 fontconfig_en_US.txt names game_bot_KogMaw)");
         TestAssert.Equal(1, ChampionCatalog.PlayableNames.Count(name => name == "KogMaw"), "listed once");
     }
 

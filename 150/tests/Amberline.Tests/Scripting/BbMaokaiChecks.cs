@@ -29,7 +29,7 @@ public static class BbMaokaiChecks
             TestAssert.True(module.ScriptNames.Contains(name, StringComparer.OrdinalIgnoreCase), $"{name} is in the closure");
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Maokai");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
-        TestAssert.Equal(38, closure.ScriptNames.Count(), "the closure is 38 scripts (his four spells and their helpers, the passive and its variants, the extra spells)");
+        TestAssert.Equal(41, closure.ScriptNames.Count(), "the closure is 41 scripts (his four spells and their helpers, the passive and its variants, the extra spells) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Maokai" };
         TestAssert.Equal(["MaokaiTrunkLine", "MaokaiUnstableGrowth", "MaokaiSapling2", "MaokaiDrain3"],

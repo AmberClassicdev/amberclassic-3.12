@@ -32,6 +32,9 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             [0x7B] = "WaypointAcc",
             [0x87] = "WorldLockCameraServer",
             [0xB8] = "SendSelectedObjID",
+            // 3.12 line: C2S_OnTipEvent (3.12 0x6C) and C2S_ClientFinished (3.12 0x8D, seen after match.ended). Neither is answered.
+            [0x71] = "C2S_OnTipEvent",
+            [0x92] = "C2S_ClientFinished",
         };
 
     // Dispatchable channel-1 input is intentionally silent here.  This set
@@ -1233,6 +1236,10 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
         // Patch 150: the evolution points and evolved slots (Kha'Zix), owner-only replicated fields.
         if (hero.EvolvePoints != 0 || hero.EvolveFlags != 0)
             packets.Add(CombatPackets.HeroEvolve(hero.NetId, hero.EvolvePoints, hero.EvolveFlags,
+                runtime.SyncIds.Next(hero.NetId)));
+        // The timer on the passive icon (Blast Shield), a LOCAL1 field the fresh client does not hold.
+        if (hero.PassiveCooldownTotalTime > 0.0)
+            packets.Add(Amberline.Simulation.Spells.ProtocolSpellEffectSink.PassiveCooldownPacket(hero, runtime.Session.HudOrigin ?? 0.0,
                 runtime.SyncIds.Next(hero.NetId)));
 
         // What BuildingBlocks scripts changed in the book (BBSetSpell on an inventory or extra slot, BBSetTargetingType): the same 0x35 and 0x1A

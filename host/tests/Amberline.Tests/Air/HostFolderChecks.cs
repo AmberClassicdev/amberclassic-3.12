@@ -32,7 +32,10 @@ public static class HostFolderChecks
 
             var good = HostFolders.Check(FolderKind.Game, game, setup);
             TestAssert.True(good.Ok && good.Folder == game, good.Problem);
-            TestAssert.True(good.Warnings.SequenceEqual(["Voices and fonts may be missing because lol_game_client_en_us is not next to lol_game_client."]),
+            // 3.12 line: the fixture has neither the language project nor the 0.0.0.68 server scripts beside it, and both are said.
+            TestAssert.True(good.Warnings.Count == 2 &&
+                good.Warnings[0] == "Voices and fonts may be missing because lol_game_client_en_us is not next to lol_game_client." &&
+                good.Warnings[1].StartsWith("The game's server scripts are not next to this folder", StringComparison.Ordinal),
                 string.Join(" | ", good.Warnings));
             Directory.CreateDirectory(Path.Combine(root, "dl", "projects", "lol_game_client_en_us", "releases", "0.0.0.20", "DATA"));
             TestAssert.Equal(0, HostFolders.Check(FolderKind.Game, game, setup).Warnings.Count, "the language folder beside the game ends the warning");
@@ -382,7 +385,7 @@ public static class HostFolderChecks
     /// and BuildingBlocks, LEVELS with the five maps.</summary>
     internal static string Game(string folder)
     {
-        foreach (var name in new[] { @"DATA\Scripts", @"DATA\BuildingBlocks", @"LEVELS\Map1", @"LEVELS\Map2", @"LEVELS\Map3", @"LEVELS\Map4", @"LEVELS\Map8" })
+        foreach (var name in new[] { @"DATA\Scripts", @"DATA\BuildingBlocks", @"LEVELS\Map1", @"LEVELS\Map2", @"LEVELS\Map3", @"LEVELS\Map4", @"LEVELS\Map8", @"LEVELS\Map10", @"LEVELS\Map12" })
             Directory.CreateDirectory(Path.Combine(folder, name.Replace('\\', Path.DirectorySeparatorChar)));
         File.WriteAllBytes(Path.Combine(folder, HostFolders.GameExecutable), RandomNumberGenerator.GetBytes(4096));
         return Path.GetFullPath(folder);
@@ -392,7 +395,11 @@ public static class HostFolderChecks
     internal static string Air(string folder)
     {
         AirStockLayoutFixture.Write(folder);
-        File.WriteAllBytes(Path.Combine(folder, "assets", "swfs", "AirGeneratedContent.swf"), [0]);
+        // The 3.12 line reads its champion list from this file (ChampionCatalog): the real one when the run has an AIR client, else a stub.
+        var list = Path.Combine(folder, "assets", "swfs", "AirGeneratedContent.swf");
+        var real = Environment.GetEnvironmentVariable("AIR_CLIENT_ROOT") is { Length: > 0 } air ? Path.Combine(air, "assets", "swfs", "AirGeneratedContent.swf") : null;
+        if (real is not null && File.Exists(real)) File.Copy(real, list, overwrite: true);
+        else File.WriteAllBytes(list, [0]);
         return Path.GetFullPath(folder);
     }
 

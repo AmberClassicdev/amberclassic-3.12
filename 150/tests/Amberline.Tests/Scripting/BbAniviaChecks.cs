@@ -86,7 +86,7 @@ public static class BbAniviaChecks
         var closure = new BbScriptResolver(GameData.Default.Paths).Resolve("Anivia");
         TestAssert.Equal(0, closure.Diagnostics.Count, "the closure resolves cleanly");
         // 132: APBonusDamageToTowers.luaobj pulls OdinPlayerBuff and MasterySiegeCommanderDebuff into most closures (+10; batch 779).
-        TestAssert.Equal(67, closure.ScriptNames.Count(), "the closure is 67 scripts on 132 (audit bb-coverage: 1370 blocks, 82 functions, one dangling passive name)");
+        TestAssert.Equal(75, closure.ScriptNames.Count(), "the closure is 75 scripts on 132 (audit bb-coverage: 1370 blocks, 82 functions, one dangling passive name) (3.12 files: client, 0.0.0.68 scripts, 150/scripts; recounted outside the server)");
 
         var hero = new Entity { ChampionName = "Anivia" };
         TestAssert.Equal(["FlashFrost", "Crystallize", "Frostbite", "GlacialStorm"],
