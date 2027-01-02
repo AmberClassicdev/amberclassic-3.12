@@ -93,6 +93,43 @@ public static partial class P1NetworkChecks
             "the session sends no other world event");
     }
 
+    /// <summary>Four 3.10 Twisted Treeline replays: 30 s, 75 s (the nexus, then "Minions have spawned!"), 150 s and 180 s.</summary>
+    [Check("session.312-treeline-announces-the-minions-with-their-wave", Serial = true)]
+    public static void TreelineAnnouncesTheMinionsWithTheirWave()
+    {
+        GameData.ConfigureDefault(GameDataPaths.Default.ForMap(GameMaps.TwistedTreeline2012));
+        try
+        {
+            var (runtime, session) = StartedThreeSeatMatch(GameMaps.TwistedTreeline2012, GameMaps.ClassicMode);
+            session.RunSchedulers();
+            runtime.Tick(1.25);
+            session.RunSchedulers();
+            TestAssert.Equal("87@30,118@75,89@75,88@150,90@180", string.Join(',', session.Announcements.Select(item => FormattableString.Invariant(
+                $"{(item.EventId == CombatPackets.NexusCrystalStart ? 118 : item.EventId)}@{item.HudTime}"))), "Riot's times");
+            byte[]? message = null;
+            double? wave = null;
+            while (session.HudTime!.Value < 77.0)
+            {
+                runtime.Tick(1.0 / 30.0);
+                foreach (var packet in session.RunSchedulers())
+                    if (message is null && WorldEventPayload(packet, CombatPackets.StartGameMessage3) is { Length: > 0 } payload)
+                    {
+                        message = payload;
+                        TestAssert.Near(75.0, session.HudTime!.Value, 0.1, "said with the wave");
+                    }
+                if (wave is null && runtime.World.Entities.Values.Any(unit => unit.Kind == EntityKind.Minion && unit.UnitType == UnitType.Minion && unit.Team != Team.Neutral))
+                    wave = session.HudTime!.Value;
+            }
+            TestAssert.True(message is not null && wave is not null, "the message and the wave");
+            TestAssert.Near(75.0, wave!.Value, 1.5, "the first minions");
+            TestAssert.Equal(GameMaps.TwistedTreeline2012, BitConverter.ToInt32(message!, 14), "with the map's number: its text is the map's own");
+        }
+        finally
+        {
+            GameData.ConfigureDefault(GameDataPaths.Default);
+        }
+    }
+
     [Check("session.world-announcement-start-carries-the-match-map-number", Serial = true)]
     public static void TheWelcomeNamesTheMatchMapNotSummonersRift()
     {

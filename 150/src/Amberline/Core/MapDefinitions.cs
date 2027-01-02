@@ -142,15 +142,31 @@ public static class MapDefinitions
 
     private static Tuple<Data.GameDataPaths, MapLayout, bool>? _layout;
 
+    /// <summary>The offset and the <c>Facing</c> of a place in a team of six to eight, in the whole numbers the client is given too (GameTeamSize).</summary>
+    public static (int X, int Z, int Facing) LargeTeamPlace(int teamSize, int index)
+    {
+        const double radius = 205.0, first = 36.0;
+        var angle = first + 360.0 * index / teamSize;
+        return ((int)Math.Round(radius * Math.Cos(angle * Math.PI / 180.0)), (int)Math.Round(radius * Math.Sin(angle * Math.PI / 180.0)),
+            (int)Math.Round(180.0 - angle));
+    }
+
     public static (Position2 Position, Position2 Facing) InitialHeroSpawn(
         Team team, int teamSize, int spawnPositionIndex)
     {
-        if (teamSize is < 1 or > 5)
+        if (teamSize is < 1 or > RosterLimits.MaxTeamPlayers)
             throw new ArgumentOutOfRangeException(nameof(teamSize));
         if (spawnPositionIndex < 0 || spawnPositionIndex >= teamSize)
             throw new ArgumentOutOfRangeException(nameof(spawnPositionIndex));
         if (team is not (Team.Order or Team.Chaos))
             throw new ArgumentOutOfRangeException(nameof(team));
+        if (teamSize > RosterLimits.PlacedTeamPlayers)
+        {
+            // NOT RETAIL (RosterLimits): the client's file has no places for six and more. Even places on the circle five stand on, facing its middle.
+            var (x, z, turn) = LargeTeamPlace(teamSize, spawnPositionIndex);
+            var middle = TeamSpawn(team);
+            return (new Position2(middle.X + x, middle.Z + z), new Position2(Math.Cos(turn * Math.PI / 180.0), -Math.Sin(turn * Math.PI / 180.0)));
+        }
         var paths = Data.GameData.Default.Paths;
         var offsets = HeroSpawnOffsets.GetOrAdd(paths.Root, _ => InibinReader.Load(paths, "Characters/HeroSpawnOffsets.inibin"));
         var section = $"{team}{teamSize}*";

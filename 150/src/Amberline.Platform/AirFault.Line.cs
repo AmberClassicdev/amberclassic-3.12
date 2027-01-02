@@ -42,9 +42,15 @@ public sealed partial class AirFault
     public static AirFault Unexpected(string message) => new(UnexpectedService, "runeCombiner_combineGenericError", message);
 
     /// <summary>
-    /// 3.12 line: the ARAM rerolls are not served. <c>RerollServiceImpl.getPointsBalance</c>, which the player's own profile asks each time it
+    /// 3.12 line: reroll points are not kept between games (<see cref="PlatformGames.RerollBalance"/>). <c>RerollServiceImpl.getPointsBalance</c>, which the player's own profile asks each time it
     /// opens, handles this class alone and then hides the reroll counter (SummonerInfoQuickView.onRerollPointsBalanceError); any other fault
     /// opens the client's error window. Reconstruction: the code, which that handler does not read.
     /// </summary>
     public static AirFault RerollUnavailable() => new(AirProtocolNames.RerollNotAvailableException, "REROLL_NOT_AVAILABLE", "Rerolls are not available.");
+
+    /// <summary>
+    /// 3.12 line: a refused reroll. useReroll registers GameException; ChampionSelectionControllerNew.onRerollError then shows
+    /// championSelection_rerollCriticalError ("Your reroll has not been used") whatever the code, and asks the balance again.
+    /// </summary>
+    public static AirFault RerollRefused(string message) => new(GameException, "championSelection_rerollCriticalError", message);
 }

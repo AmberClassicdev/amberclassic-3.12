@@ -12,13 +12,14 @@ namespace Amberline.AirCompanion;
 /// are told from names by their sign: with a table above 2 GB the handle is read as a name and the game stops while it loads (seen in the real client
 /// with the low 2 GB filled). D3DXGetShaderConstantTableEx with D3DXCONSTTABLE_LARGEADDRESSAWARE (0x20000) is Microsoft's answer. The two callers
 /// (0xdc2c58 and 0xdc2dd5) only pass handles they were given, so they take the flag, and the import takes the other name.</para>
-/// <para>The same copy carries the frame rate limits (<see cref="GameFrameLimits"/>), and is not started without their menu's file.</para>
+/// <para>The same copy carries the frame rate limits (<see cref="GameFrameLimits"/>), the windows' size on large screens
+/// (<see cref="GameInterfaceScale"/>) and the teams of eight (<see cref="GameTeamSize"/>), and is not started without the files they read.</para>
 /// </summary>
 internal static class GameAddressSpace
 {
     /// <summary>SHA-256 of the 3.12.0.258 executable, the only one that is changed.</summary>
     internal const string StockSha256 = "18523852F72A4DB43A50E2B7B9BDD1761DE3B16830C3AFC922CE5473CF94FD6A";
-    internal const string ChangedSha256 = "76CC160A8CE0BBAC05EB0BE9C92BA3712B41C97E8527D59F483114C62BB07C2C";
+    internal const string ChangedSha256 = "DB70724EBB3567B16AC5DC514C31CD2ABBD1F65D2D2E10F50EF50469EE114ECC";
     internal const string CopyName = "League of Legends 4GB.exe";
     internal const string OffFile = "amberline-4gb-off.txt";
 
@@ -28,7 +29,7 @@ internal static class GameAddressSpace
     private static readonly (int Offset, byte[] Bytes)[] Changes =
     [
         (0x18E, [0x22]),                                  // Characteristics: + IMAGE_FILE_LARGE_ADDRESS_AWARE (0x20)
-        (0x1D0, [0xDA, 0xBF, 0xF9]),                            // the header's checksum
+        (0x1D0, [0x9C, 0xB1, 0xF9]),                            // the header's checksum
         (0x210, new byte[8]),                             // no signature
         (0x2A0, [0x43]),                                  // .rdata's size, with the import's name below
         // Each caller clears its two locals through a register, which makes room for "push 0x20000" before the call.
@@ -38,6 +39,8 @@ internal static class GameAddressSpace
         (0xD6E060, [0x24, 0x8B]),
         (0xD77924, [0xA0, 0x00, .. "D3DXGetShaderConstantTableEx"u8]),
         .. GameFrameLimits.Changes,
+        .. GameInterfaceScale.Changes,
+        .. GameTeamSize.Changes,
     ];
 
     /// <summary>The executable to start for the stock one, and the words for the start's log.</summary>
@@ -55,6 +58,8 @@ internal static class GameAddressSpace
                 var changed = ready ? null : Changed(File.ReadAllBytes(stockExecutable));
                 if (!ready && changed is null) state = "2 GB, the stock game (not the 3.12.0.258 executable)";
                 else if (!GameFrameLimits.WriteMenu(folder)) state = "2 GB, the stock game (no options menu file)";
+                else if (!GameInterfaceScale.WriteShop(folder)) state = "2 GB, the stock game (no shop file)";
+                else if (!GameTeamSize.WriteInterface(folder)) state = "2 GB, the stock game (no scoreboard or interface file)";
                 else if (changed is null) return (copy, "address space: 4 GB");
                 else
                 {

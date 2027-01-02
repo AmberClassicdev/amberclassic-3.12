@@ -80,7 +80,7 @@ public static class AirLobbyBots
     internal static (byte[]? File, string State) WithIntermediateFirst(byte[] swf) => WithInPlace(swf, DefaultName, StockDefault, LevelAt, Intermediate);
 
     /// <summary>The method that is <paramref name="stock"/>, with <paramref name="put"/> over as many bytes at <paramref name="at"/>: its jumps stay right.</summary>
-    private static (byte[]? File, string State) WithInPlace(byte[] swf, string name, byte[] stock, int at, byte[] put)
+    internal static (byte[]? File, string State) WithInPlace(byte[] swf, string name, byte[] stock, int at, byte[] put)
     {
         if (SwfAbc.Holding(swf, name) is not { } abc) return (null, "left as it is (not the 3.12 file)");
         byte[] changed = [.. stock[..at], .. put, .. stock[(at + put.Length)..]];
@@ -115,6 +115,6 @@ public static class AirLobbyBots
         return [.. StockMenu[..MenuSkipAt], (byte)skip, (byte)(skip >> 8), (byte)(skip >> 16), .. StockMenu[(MenuSkipAt + 3)..PushEnd], .. more, .. StockMenu[PushEnd..]];
     }
 
-    private static SwfAbc.Body[] Find(SwfAbc abc, byte[] code) =>
+    internal static SwfAbc.Body[] Find(SwfAbc abc, byte[] code) =>
         abc.Bodies.Where(body => !body.Exceptions && abc.Abc[body.CodeStart..body.CodeEnd].SequenceEqual(code)).ToArray();
 }

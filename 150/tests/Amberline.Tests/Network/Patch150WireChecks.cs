@@ -120,6 +120,9 @@ public static class Patch150WireChecks
         TestAssert.Equal((byte)0, wire[13], "flag");
         TestAssert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(Wire(SpawnPackets.NeutralCampEmpty(7, 12), units).AsSpan(5)),
             "a camp nobody cleared names no champion");
+        var found = Wire(SpawnPackets.NeutralCampEmpty(7, 11, state: true, chaos: true), units);
+        TestAssert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(found.AsSpan(5)), "a camp found later names no champion");
+        TestAssert.Equal((byte)3, found[13], "its state");
     }
 
     [Check("protocol.150-channels-outside-the-enum")]

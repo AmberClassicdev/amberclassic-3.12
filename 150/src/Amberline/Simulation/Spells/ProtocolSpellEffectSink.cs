@@ -91,12 +91,17 @@ public sealed class ProtocolSpellEffectSink : ISpellEffectSink
         if (_queue is IReplicationIntentQueue typed)
         {
             typed.EnqueueCast(new SpellCastReplicationMessage(
-                caster.NetId, info, checked((int)casterPositionSyncId), missileOnlyForCaster));
+                caster.NetId, info, checked((int)casterPositionSyncId), missileOnlyForCaster, Channels: IsChannel(info)));
             return;
         }
         Enqueue(SpellPackets.CastSpellAnswer(caster.NetId, info,
             checked((int)casterPositionSyncId)));
     }
+
+    // A spell whose script channels. One that carries its missile in the answer is left out: the missile has its own late replication.
+    private bool IsChannel(SpellCastInfo info) =>
+        (info.Flags & 0x01) == 0 && info.MissileNetId == 0 &&
+        (_spellNamesByHash ??= SpellNamesByHash()).TryGetValue(info.SpellHash, out var name) && _data.SpellChannelDuration(name) > 0.0;
 
     /// <summary>
     /// Patch 3.12: where the caster aims, sent right before the answer (<see cref="SpellPackets.UnitSetLookAt"/>), or null. The rule is read from

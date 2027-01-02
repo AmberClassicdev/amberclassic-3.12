@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -18,7 +17,7 @@ namespace Amberline.Tests;
 /// <summary>
 /// NOT RETAIL (Amber Classic, 18 December 2026): "stay signed in" for the friends' 1.52 clients: the platform's tokens
 /// (<see cref="StaySignedIn"/>), the companion's kept token and its partner login through the real proxy (<see cref="StaySignedInFile"/>),
-/// the client's "remember" box, the usual start's arguments, and the login box's label in the locale bundles (<see cref="AirLoginLabel"/>).
+/// the client's "remember" box, the usual start's arguments, and the login box's label in the locale files (<see cref="AirLoginLabel"/>).
 /// </summary>
 public static class StaySignedInChecks
 {
@@ -133,6 +132,14 @@ public static class StaySignedInChecks
         TestAssert.Equal(true, StaySignedInFile.RememberLogin(air), "the ticked box");
         WritePrefs(air, false);
         TestAssert.Equal(false, StaySignedInFile.RememberLogin(air), "the unticked box");
+        // AIR 3.12 writes the class name without 1.52's leading ">": every kept login was forgotten at the next start.
+        const string alias312 = "com.riotgames.platform.gameclient.domain.GlobalPrefs";
+        WritePrefs(air, true, alias312);
+        TestAssert.Equal(true, StaySignedInFile.RememberLogin(air), "the ticked box of AIR 3.12");
+        WritePrefs(air, false, alias312);
+        TestAssert.Equal(false, StaySignedInFile.RememberLogin(air), "the unticked box of AIR 3.12");
+        WritePrefs(air, true, alias312 + "2");
+        TestAssert.True(StaySignedInFile.RememberLogin(air) is null, "another class: unknown");
         File.WriteAllBytes(LeaverDataRepair.GlobalPreferencesPath(air), [1, 2, 3]);
         TestAssert.True(StaySignedInFile.RememberLogin(air) is null, "a file that is not GlobalPrefs: unknown");
     }
@@ -191,84 +198,48 @@ public static class StaySignedInChecks
     public static void LoginLabel()
     {
         var root = NewRoot();
-        // 1.0.0.150 line: AIR 1.70's login bundles (assets\locale\login\login-<locale>.swf).
-        var folder = Path.Combine(root, "assets", "locale", "login");
-        Directory.CreateDirectory(folder);
-        var (file, stock, label) = AirLoginLabel.Labels.Single(entry => entry.File == "login-fr_FR.swf");
-        var original = Bundle(stock);
-        File.WriteAllBytes(Path.Combine(folder, file), original);
+        // AIR 3.12: the login form's texts are plain files, mod\lgn\locale\login\<locale>\Login2.properties (UTF-8 with a mark, CRLF).
+        const string before = "# login_checkbox_rememberUsername=a comment\r\nlogin_usernameLabel=Mémoriser nom d'utilisateur\r\nlogin_checkbox_rememberUsername=";
+        const string after = "\r\nlogin_loginFailedErrorTitle=<b>é=è</b>\n\r\nlast=1";
+        var (locale, stock, label) = AirLoginLabel.Labels.Single(entry => entry.Locale == "fr_FR");
+        var path = AirLoginLabel.PathOf(root, locale);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        void Write(string value) => File.WriteAllText(path, before + value + after, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        byte[] Expected(string value) => [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(before + value + after)];
+        Write(stock);
         TestAssert.Equal("login label: 1 changed, 0 ready, 0 left as they are", AirLoginLabel.Apply(root), "the stock text changes");
-        var changed = File.ReadAllBytes(Path.Combine(folder, file));
-        TestAssert.Equal(Inflate(Bundle(label)), Inflate(changed), "the bundle is the same one with the new text (lengths included)");
-        TestAssert.Equal(BitConverter.ToUInt32(changed, 4), (uint)(Inflate(changed).Length + 8), "the header's length follows");
+        TestAssert.Equal(Expected(label), File.ReadAllBytes(path), "and nothing else of the file");
         TestAssert.Equal("login label: 0 changed, 1 ready, 0 left as they are", AirLoginLabel.Apply(root), "a second start changes nothing");
-        File.WriteAllBytes(Path.Combine(folder, file), Bundle("Another text"));
+        Write("Another text");
         TestAssert.Equal("login label: 0 changed, 0 ready, 1 left as they are", AirLoginLabel.Apply(root), "another text is left as it is");
+        TestAssert.Equal(Expected("Another text"), File.ReadAllBytes(path), "to the byte");
     }
 
-    /// <summary>
-    /// 1.0.0.150 line (owner, 20 December 2026): with AIR_CLIENT_ROOT set to a stock 1.70 client, each of its eleven login bundles is a
-    /// copy that the label table knows: the stock text changes to the label and reads back, and a second start finds it ready.
-    /// </summary>
-    [Check("server.air170-login-label-stock-bundles")]
-    public static void LoginLabelStockBundles()
+    /// <summary>With AIR_CLIENT_ROOT set to a stock 3.12 client, the label table knows the text of each of its sixteen languages.</summary>
+    [Check("server.air312-login-label-stock-files")]
+    public static void LoginLabelStockFiles()
     {
         var air = Environment.GetEnvironmentVariable("AIR_CLIENT_ROOT");
-        var stock = string.IsNullOrEmpty(air) ? "" : Path.Combine(air, "assets", "locale", "login");
-        if (!Directory.Exists(stock)) return;
+        if (string.IsNullOrEmpty(air) || !File.Exists(AirLoginLabel.PathOf(air, "en_US"))) return;
         var root = NewRoot();
-        var folder = Path.Combine(root, "assets", "locale", "login");
-        Directory.CreateDirectory(folder);
-        // The Chinese bundles come in their language packs, not in the stock client.
-        var labels = AirLoginLabel.Labels.Where(entry => !entry.File.Contains("zh_") || File.Exists(Path.Combine(stock, entry.File))).ToArray();
-        foreach (var (file, _, _) in labels) File.Copy(Path.Combine(stock, file), Path.Combine(folder, file));
-        TestAssert.Equal($"login label: {labels.Length} changed, 0 ready, 0 left as they are", AirLoginLabel.Apply(root), "every stock 1.70 bundle changes");
-        TestAssert.Equal($"login label: 0 changed, {labels.Length} ready, 0 left as they are", AirLoginLabel.Apply(root), "a second start changes nothing");
-    }
-
-    /// <summary>A minimal compressed SWF: one DoABC whose pool is the key and <paramref name="value"/>, and code that pushes them in turn.</summary>
-    private static byte[] Bundle(string value)
-    {
-        var abc = new List<byte> { 16, 0, 46, 0, 0, 0, 0, 3 };
-        foreach (var text in new[] { "login_checkbox_rememberUsername", value })
+        // The Chinese files come in their language packs, not in the stock client.
+        var locales = AirLoginLabel.Labels.Select(entry => entry.Locale).Where(locale => !locale.StartsWith("zh_", StringComparison.Ordinal)).ToArray();
+        foreach (var locale in locales)
         {
-            var bytes = Encoding.UTF8.GetBytes(text);
-            abc.Add((byte)bytes.Length);
-            abc.AddRange(bytes);
+            Directory.CreateDirectory(Path.GetDirectoryName(AirLoginLabel.PathOf(root, locale))!);
+            File.Copy(AirLoginLabel.PathOf(air, locale), AirLoginLabel.PathOf(root, locale));
         }
-        abc.AddRange(new byte[] { 0x2C, 1, 0x2C, 2, 0x61, 0x47 });
-        var tag = new List<byte> { 0, 0, 0, 0 };
-        tag.AddRange(Encoding.ASCII.GetBytes("bundle\0"));
-        tag.AddRange(abc);
-        var body = new List<byte> { 0x00, 0, 24, 1, 0 };
-        body.AddRange(BitConverter.GetBytes((ushort)((82 << 6) | 0x3F)));
-        body.AddRange(BitConverter.GetBytes((uint)tag.Count));
-        body.AddRange(tag);
-        body.AddRange(new byte[] { 0, 0 });
-        using var stream = new MemoryStream();
-        stream.Write("CWS"u8);
-        stream.WriteByte(10);
-        stream.Write(BitConverter.GetBytes((uint)(body.Count + 8)));
-        using (var zlib = new ZLibStream(stream, CompressionLevel.Optimal, leaveOpen: true)) zlib.Write(body.ToArray());
-        return stream.ToArray();
+        TestAssert.Equal("login label: 16 changed, 0 ready, 0 left as they are", AirLoginLabel.Apply(root), "every stock 3.12 file changes");
+        TestAssert.Equal("login label: 0 changed, 16 ready, 0 left as they are", AirLoginLabel.Apply(root), "a second start changes nothing");
     }
 
-    private static byte[] Inflate(byte[] swf)
-    {
-        using var input = new MemoryStream(swf, 8, swf.Length - 8);
-        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-        using var body = new MemoryStream();
-        zlib.CopyTo(body);
-        return body.ToArray();
-    }
-
-    private static void WritePrefs(string air, bool remember)
+    private static void WritePrefs(string air, bool remember, string alias = LeaverDataRepair.GlobalPrefsAlias)
     {
         var path = LeaverDataRepair.GlobalPreferencesPath(air);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var stream = File.Create(path);
         using var writer = new AmfWriter(stream, new SerializationContext());
-        writer.WriteAmf3Item(new AsObject(LeaverDataRepair.GlobalPrefsAlias)
+        writer.WriteAmf3Item(new AsObject(alias)
         {
             ["mute"] = false, ["loginName"] = "Login", ["rememberLogin"] = remember, ["volume"] = 0.8,
         });

@@ -1924,7 +1924,13 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         owner.MissileSpeed = AttackMissileSpeed(owner);
         if (Spells.Effects.IsReferenceReady(owner)) Spells.Effects.SetAutoAttackSpellSlot(owner, -1);
         if (Flag(call, "CancelAttack", true)) Spells.Combat.InterruptBasicAttack(owner);
+        if (StopsLandedSwing(call, owner) && Spells.Effects.IsReferenceReady(owner)) Spells.Effects.SendStopAttack(owner);
     }
+
+    // The authored parameter StopSwing: the client is also told to stop a swing whose hit landed, while its attack period runs (0x03,
+    // CombatPackets.StopAttack). Riot sent it for ViE in the 3.11 to 3.13 replays, at the cast and as the buff goes.
+    private static bool StopsLandedSwing(BbCall call, Entity unit) =>
+        Flag(call, "StopSwing", false) && unit.ClientSwingMissileNetId != 0 && unit.AttackCooldown > 0.0;
 
     /// <summary>
     /// The missile speed of the unit's own basic attack: the attack spell of the character it is now (<c>{character}BasicAttack</c>), which flies a
@@ -1946,7 +1952,7 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         Spells.Combat.InterruptBasicAttack(unit);
         // Batch 899: a swing the client still plays (its 0x0D, and only an instacast since: FizzJump) is told now, or the client plays its cast
         // frame (the hit's sound and particles) mid-hop. Reconstruction: the retail native's own stop packet is server code.
-        if (unit.ClientSwingDropped && Spells.Effects.IsReferenceReady(unit)) Spells.Effects.SendStopAttack(unit);
+        if ((unit.ClientSwingDropped || StopsLandedSwing(call, unit)) && Spells.Effects.IsReferenceReady(unit)) Spells.Effects.SendStopAttack(unit);
         if (Flag(call, "Reset", false)) unit.AttackCooldown = 0.0;
     }
 
@@ -1977,7 +1983,8 @@ internal sealed partial class BbNativeHandlers : IBbNativeHandler
         Spells.Effects.PlayAnimation(unit, name, loop: loop, lockAnimation: lockAnimation,
             blend: Flag(call, "Blend", true), duration: (float)scaleTime,
             extraFlags: (Flag(call, "Riot150Standup", false) ? SpellPackets.PlayRiot150Standup : 0u) |
-                        (Flag(call, "Riot312Bit16", false) ? SpellPackets.PlayRiot312Bit16 : 0u));
+                        (Flag(call, "Riot312Bit16", false) ? SpellPackets.PlayRiot312Bit16 : 0u) |
+                        (Flag(call, "Riot312Bit8", false) ? SpellPackets.PlayRiot312Bit8 : 0u));
         if (loop && !lockAnimation && _host.Frame.Hook == "CharOnActivate" && unit.UnitType == UnitType.Hero)
             unit.ActivationLoops.Add((name, Flag(call, "Blend", true)));
         // Reconstruction (batch 476): a looped play by a channel's hook is that channel's loop (BbScriptChannels.NoteLoop).

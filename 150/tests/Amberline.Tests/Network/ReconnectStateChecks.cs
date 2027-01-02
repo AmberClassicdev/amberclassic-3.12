@@ -76,6 +76,20 @@ public static partial class P1NetworkChecks
         TestAssert.Near(elapsed, simTime - startTime, 1e-3);
     }
 
+    [Check("network.reconnect-follows-the-match-speed")]
+    public static void ReconnectSetsTheClientClockSpeedOnlyUnderTheSpeedCheat()
+    {
+        foreach (var speed in new[] { 1.0, 3.0 })
+        {
+            var runtime = CreateStartedFixture();
+            runtime.SimulationSpeed = speed;
+            runtime.Tick(1.0);
+            var sent = ReconnectOrderSeat(runtime).Where(packet => packet.Plaintext.Span[0] == SpawnPackets.SetFrequencyOpcode).ToArray();
+            TestAssert.Equal(speed == 1.0 ? 0 : 1, sent.Length, $"{speed}x");
+            foreach (var packet in sent) TestAssert.Equal((float)speed, BitConverter.ToSingle(packet.Plaintext.Span[5..]));
+        }
+    }
+
     [Check("network.reconnect-destroyed-turret-silent")]
     public static void ReconnectKillsDestroyedTurretsWithoutAnAnnouncementEvent()
     {

@@ -1,6 +1,7 @@
 -- NOT RETAIL: written for Amberline (150/scripts/README.md). Living Shadow (W), 3.12.0.258. ZedShadowDashMissile flies to the point, at
--- most CastRangeDisplayOverride away, and leaves the shadow there. The slot becomes ZedW2 for the 4.5 s of ZedWHandler; the cooldown runs
--- from this cast and is shown when the slot comes back (Riot: SetCooldown 0 with ZedW2, the rest with ZedShadowDash).
+-- most CastRange away (600: the replays reach it, not the 550 shown), and leaves the shadow there. The slot becomes ZedW2 for the 4.5 s of
+-- ZedWHandler; the cooldown runs from this cast and is shown when the slot comes back (Riot: SetCooldown 0 with ZedW2, the rest with
+-- ZedShadowDash).
 SelfExecuteBuildingBlocks = {
   { Function = BBGetSlotSpellInfo, Params = { DestVar = "Level", SpellSlotValue = 1, SpellbookType = SPELLBOOK_CHAMPION,
       SlotType = SpellSlots, OwnerVar = "Owner", Function = GetSlotSpellLevel } },
@@ -8,12 +9,38 @@ SelfExecuteBuildingBlocks = {
   { Function = BBFaceDirection, Params = { TargetVar = "Owner", LocationVar = "TargetPos" } },
   { Function = BBPlayAnimation, Params = { AnimationName = "Spell2_cast", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false,
       Lock = false } },
-  { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRangeDisplayOverride", SpellName = "ZedShadowDash" } },
+  { Function = BBGetSpellEffect, Params = { DestVar = "Reach", DataField = "CastRange1", SpellName = "ZedShadowDash" } },
   { Function = BBDistanceBetweenObjectAndPoint, Params = { ObjectVar = "Owner", PointVar = "TargetPos", DestVar = "Distance" } },
   { Function = BBIf, Params = { Src1Var = "Distance", Src2Var = "Reach", CompareOp = CO_GREATER_THAN }, SubBlocks = {
     { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Reach", OffsetAngle = 0,
         PositionVar = "TargetPos" } },
     { Function = BBSetVarInTable, Params = { DestVar = "Distance", SrcVar = "Reach" } },
+  } },
+  -- Riot, 3.12 replays (numbers in WallLandings312Checks): a point nearer than about 375 sends the shadow 400 away. A blocked point gives the
+  -- one 40 farther when that is free, else the first free one on the way back, every 10.
+  { Function = BBIf, Params = { Src1Var = "Distance", Value2 = 375, CompareOp = CO_LESS_THAN }, SubBlocks = {
+    { Function = BBSetVarInTable, Params = { DestVar = "Distance", SrcValue = 400 } },
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 400, OffsetAngle = 0, PositionVar = "TargetPos" } },
+  } },
+  { Function = BBIsPathable, Params = { DestPosVar = "TargetPos", ResultVar = "Open" } },
+  { Function = BBIf, Params = { Src1Var = "Open", Value2 = false, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBMath, Params = { Src1Var = "Distance", Src1Value = 0, Src2Value = 40, DestVar = "Step", MathOp = MO_ADD } },
+    { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Step", OffsetAngle = 0,
+        PositionVar = "TargetPos" } },
+    { Function = BBIsPathable, Params = { DestPosVar = "TargetPos", ResultVar = "Open" } },
+    { Function = BBSetVarInTable, Params = { DestVar = "Step", SrcVar = "Distance" } },
+    { Function = BBWhile, Params = { Src1Var = "Open", Value2 = false, CompareOp = CO_EQUAL }, SubBlocks = {
+      { Function = BBMath, Params = { Src1Var = "Step", Src1Value = 0, Src2Value = -10, DestVar = "Step", MathOp = MO_ADD } },
+      { Function = BBIf, Params = { Src1Var = "Step", Value2 = 0, CompareOp = CO_LESS_THAN_OR_EQUAL }, SubBlocks = {
+        { Function = BBGetUnitPosition, Params = { UnitVar = "Owner", PositionVar = "TargetPos" } },
+        { Function = BBSetVarInTable, Params = { DestVar = "Open", SrcValue = true } },
+      } },
+      { Function = BBElse, Params = {}, SubBlocks = {
+        { Function = BBGetPointByUnitFacingOffset, Params = { UnitVar = "Owner", Distance = 0, DistanceVar = "Step", OffsetAngle = 0,
+            PositionVar = "TargetPos" } },
+        { Function = BBIsPathable, Params = { DestPosVar = "TargetPos", ResultVar = "Open" } },
+      } },
+    } },
   } },
   { Function = BBGetSpellEffect, Params = { DestVar = "Cool", DataField = "Cooldown", SpellName = "ZedShadowDash", DataFieldByLevel = true,
       LevelVar = "Level" } },

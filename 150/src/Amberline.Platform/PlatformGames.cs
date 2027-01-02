@@ -150,6 +150,14 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
     public const int DraftBanServerSeconds = 33;
     public const int DraftPickServerSeconds = 33;
     public const int DraftPostPickServerSeconds = 33;
+    // All Random (GameTypeConfig id 4): the trade phase after the draw, the only phase this mode has. NOT RETAIL (owner, 1 January 2027):
+    // the client shows 60 seconds, for more time to trade; it was the draft's 30. No shipped file states retail's length. Sent with the
+    // same three seconds of slack. Above 180 shown seconds the client prints an infinity sign instead of the countdown
+    // (ChampionSelectMessageCenter.updateTimer).
+    public const int AllRandomPostPickServerSeconds = 63;
+    // NOT RETAIL (owner, 1 January 2027): each player of an All Random custom game has two rerolls a game, free. Retail's cost 200 reroll
+    // points, earned in matchmade Howling Abyss games only (V3.6 notes), and a player stored two at most (Engadget, 2 May 2013).
+    public const int MaxRerolls = 2;
     /// <summary>The draft's ban turns: the AIR line's (<see cref="AirLine.DraftMaxBans"/>).</summary>
     public const int DraftMaxBans = AirLine.DraftMaxBans;
     private const int QueueCapacity = 100;
@@ -174,6 +182,9 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         public bool GridLoaded;
         /// <summary>Draft Mode: the pick turn this player picks in (1-based, see <see cref="AssignPickTurns"/>); 0 outside a draft.</summary>
         public int PickTurn;
+        /// <summary>All Random: the champions this player rerolled away in this selection, one per reroll used (<see cref="Reroll"/>).</summary>
+        public readonly HashSet<int> Rerolled = [];
+        public int RerollsLeft => MaxRerolls - Rerolled.Count;
     }
     /// <summary>
     /// A server-owned lobby seat added with the stock add-bot controls. Bots are never
@@ -694,8 +705,9 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             throw AirFault.ModeNotSupported("this server", "Game mode does not match the map.");
         if (configId is not (AirGameDtos.BlindPickConfigId or AirGameDtos.DraftConfigId or AirGameDtos.AllRandomConfigId))
             throw AirFault.ModeNotSupported("this server", "Pick type not offered, blind pick, Draft Mode or All Random only.");
-        // The slot maximum is the map's (six on Twisted Treeline, batch 557); bots take slots inside it, as in the lobby's own count.
-        var maxSlots = PlatformStoreCalendar.MaxSlotsOf(mapId);
+        // NOT RETAIL (3.12 line, owner's request of 1 January 2027): up to eight a side on every map (RosterLimits), where AIR stops at the map's own size
+        // (AirTeamSizes). Bots take slots inside it, as in the lobby's own count.
+        const int maxSlots = Amberline.Core.RosterLimits.MaxPlayers;
         if (capacity > maxSlots) throw AirFault.TooManySlots(maxSlots);
         if (capacity < 2) throw AirFault.TooFewSlots(2);
         // Batch 848: the create box's "Allow Spectators" sends ALL, unticked NONE (CreatePracticeGameController.as:151-158, both AIR lines);
@@ -1022,8 +1034,8 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         foreach (var member in game.Members)
         {
             var account = accounts.Get(member.Account.Id);
-            var champion = Draw(AirGameDtos.ChampionNames.Keys.Where(id => accounts.Controls.IsEnabled(id) && CanPlayIn(game, account, id) &&
-                EveryoneHasFilesFor(game, id)));
+            var champion = Draw(AllRandomPool(game, account));
+            member.Rerolled.Clear();
             (member.Champion, member.Skin, member.Locked) = (champion, 0, champion > 0);
         }
         if (game.Members.Where(m => m.Champion == 0).ToArray() is { Length: > 0 } empty) DropFromSelection(game, empty, notifyLeavers: true);
@@ -1037,6 +1049,51 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         }
     }
 
+    /// <summary>The champions All Random may give this human (<see cref="DrawAllRandom"/>).</summary>
+    private IEnumerable<int> AllRandomPool(Lobby game, PlatformAccount account) => AirGameDtos.ChampionNames.Keys.Where(id =>
+        accounts.Controls.IsEnabled(id) && CanPlayIn(game, account, id) && EveryoneHasFilesFor(game, id));
+
+    /// <summary>Whether the players of this game may reroll: an All Random custom game (<see cref="MaxRerolls"/>).</summary>
+    public static bool HasRerolls(Lobby game) => game.IsAllRandom && !game.IsMatchmade;
+
+    /// <summary>
+    /// lcdsRerollService.roll (AIR 3.12 RerollServiceImpl.useReroll): the player's champion goes back and another is drawn, one nobody in
+    /// the game holds and that this player has not already given back. The client reads the RollResult for the rerolls left and the game
+    /// push for the champion. A refusal uses no reroll, as the client's own text says (championSelection_rerollCriticalError).
+    /// Reconstruction: what retail excluded from the draw is not recovered.
+    /// </summary>
+    public AsObject Reroll(long account)
+    {
+        lock (_gate)
+        {
+            var game = FindCurrent(account) ?? throw AirFault.NoGame();
+            var member = MemberFor(game, account);
+            if (!HasRerolls(game) || game.State != "POST_CHAMP_SELECT" || _clock.GetUtcNow() >= game.Deadline)
+                throw AirFault.RerollRefused("Rerolls are closed.");
+            if (member.RerollsLeft <= 0) throw AirFault.RerollRefused("No reroll is left.");
+            var held = game.Members.Select(m => m.Champion).Concat(game.Bots.Select(b => b.Champion)).Concat(member.Rerolled).ToHashSet();
+            var candidates = AllRandomPool(game, accounts.Get(member.Account.Id)).Where(id => !held.Contains(id)).ToArray();
+            if (candidates.Length == 0) throw AirFault.RerollRefused("No other champion is available.");
+            member.Rerolled.Add(member.Champion);
+            (member.Champion, member.Skin) = (candidates[Random.Shared.Next(candidates.Length)], 0);
+            Changed(game);
+            return AirGameDtos.RollResult(member);
+        }
+    }
+
+    /// <summary>
+    /// lcdsRerollService.getPointsBalance: the rerolls left in the player's All Random selection. Anywhere else there are none to show, and
+    /// the profile hides its counter (<see cref="AirFault.RerollUnavailable"/>).
+    /// </summary>
+    public AsObject RerollBalance(long account)
+    {
+        lock (_gate)
+        {
+            if (FindCurrent(account) is not { State: "POST_CHAMP_SELECT" } game || !HasRerolls(game)) throw AirFault.RerollUnavailable();
+            return AirGameDtos.PointSummary(MemberFor(game, account));
+        }
+    }
+
     /// <summary>
     /// Champion selection begins, in a custom game's start or a queue game's match: blind pick goes straight to the picks, All Random
     /// draws every champion and goes straight to the trades (<see cref="DrawAllRandom"/>).
@@ -1047,7 +1104,7 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
         {
             DrawAllRandom(game);
             game.State = "POST_CHAMP_SELECT";
-            game.Deadline = _clock.GetUtcNow().AddSeconds(DraftPostPickServerSeconds);
+            game.Deadline = _clock.GetUtcNow().AddSeconds(AllRandomPostPickServerSeconds);
             return;
         }
         if (!game.IsDraft)
@@ -2387,7 +2444,9 @@ public sealed partial class PlatformGames(PlatformAccounts accounts, GameManager
             "FAILED_TO_START" or "TERMINATED_IN_ERROR")
             foreach (var member in game.Members) PresenceChanged(member.Account.Id);
         var dto = AirGameDtos.Game(game);
-        if (pushMembers) foreach (var member in game.Members) Push(member.Account.Id, dto);
+        // 3.12 line: a selection with rerolls tells each player which seat is theirs (AirGameDtos.NameViewer), so each gets their own.
+        if (pushMembers) foreach (var member in game.Members)
+            Push(member.Account.Id, HasRerolls(game) ? AirGameDtos.NameViewer(AirGameDtos.Game(game), member.Account.Id) : dto);
         // Batch 848: the spectators follow the lobby, champion select and the launch through the same GameDTO pushes.
         foreach (var observer in game.Observers) Push(observer.Id, dto);
     }

@@ -214,8 +214,8 @@ public sealed class PlatformStoreCalendar
     public const int OldTwistedTreelineMapId = Amberline.Core.GameMaps.TwistedTreeline;
 
     /// <summary>
-    /// The most player slots a custom game on <paramref name="mapId"/> holds, bots included: AIR 1.70's own map sizes (MapGeneratedData
-    /// totalPlayers: six on either Twisted Treeline, ten on the other maps).
+    /// The player slots of <paramref name="mapId"/> in the map the client is sent: AIR's own sizes (MapGeneratedData totalPlayers: six on either
+    /// Twisted Treeline, ten on the other maps). A custom game may hold more (<see cref="Amberline.Core.RosterLimits"/>).
     /// </summary>
     public static int MaxSlotsOf(int mapId) => Amberline.Core.GameMaps.IsTreeline(mapId) ? 6 : 10;
 

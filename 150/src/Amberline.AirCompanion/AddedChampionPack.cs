@@ -23,13 +23,13 @@ namespace Amberline.AirCompanion;
 /// </summary>
 internal static partial class AddedChampionPack
 {
-    internal static readonly Uri Address = new("https://files.amberclassic.dev/312/champion-ajoute-312-4.zip");
-    internal const long Size = 47_150_801;
-    internal const string Sha256 = "58D14B88404575AA186F080D584957490DAB19293ABE9D943E5F8B7962C8D2BB";
+    internal static readonly Uri Address = new("https://files.amberclassic.dev/312/champion-ajoute-312-5.zip");
+    internal const long Size = 47_150_795;
+    internal const string Sha256 = "AEB61672FA8C68AA460D203652300469F5E02DF7A4F95D40E6178C59176118A0";
     internal const long Unpacked = 100_504_571;
 
     /// <summary>The pack's version: a pack whose files change gets the next one, with a new pin and file name.</summary>
-    internal const string Version = "4";
+    internal const string Version = "5";
 
     private const string GameMarker = "DATA/Characters/OldKarma/pack.txt", AirMarker = "assets/added-champion.txt";
     private const string AirCatalog = "assets/swfs/AirGeneratedContent.swf";

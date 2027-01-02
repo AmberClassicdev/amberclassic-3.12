@@ -38,11 +38,11 @@ public sealed record MatchPlayerLoadout(
     RunePage Runes,
     MasteryPage Masteries);
 
-/// <summary>The launcher and CLI share the stock client's roster limits.</summary>
+/// <summary>The launcher and CLI share the roster limits (<see cref="RosterLimits"/>).</summary>
 public static class MatchRoster
 {
-    public const int MaxPlayers = 10;
-    public const int MaxTeamPlayers = 5;
+    public const int MaxPlayers = RosterLimits.MaxPlayers;
+    public const int MaxTeamPlayers = RosterLimits.MaxTeamPlayers;
     public const int MaxNameLength = 27;
     public static JsonSerializerOptions JsonOptions { get; } = new()
     {

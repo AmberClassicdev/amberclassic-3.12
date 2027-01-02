@@ -411,6 +411,12 @@ public static class SpellPackets
     /// </summary>
     public const uint PlayRiot312Bit16 = 0x1000;
 
+    /// <summary>
+    /// A PlayAnimation flag Riot's 3.11 servers send with the last clip of every Howling Abyss turret (Break3, 12 of 12 in three ARAM replays, word
+    /// 0xD): 0x8 on the 3.12 wire. Without it the 3.12 client stands the destroyed turret up again when the clip ends.
+    /// </summary>
+    public const uint PlayRiot312Bit8 = 0x2000;
+
     public static PlaintextPacket PlayAnimation(uint netId, string name,
         bool loop = false, bool lockAnimation = false, bool blend = true, float duration = 0, uint extraFlags = 0)
     {

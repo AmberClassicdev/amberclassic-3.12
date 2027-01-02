@@ -96,6 +96,8 @@ public sealed class PlatformServices
     public object? Route(string connection, string destination, string operation, object?[] args)
     {
         var answer = RouteCall(connection, destination, operation, args);
+        if (answer is AsObject { TypeName: AirProtocolNames.GameDTO or AirProtocolNames.GameReconnectInfoDTO } game)
+            AirGameDtos.NameViewer(game.TryGetValue("game", out var inner) && inner is AsObject started ? started : game, sessions.Require(connection).AccountId);
         AirWireAudit.Sent($"rpc {destination}.{operation}", answer);
         return answer;
     }
@@ -543,10 +545,11 @@ public sealed class PlatformServices
                     return AirLeagueDtos.Leagues(accounts, null);
                 case ("leaguesServiceProxy", "getChallengerLeague"):
                     return AirLeagueDtos.Challenger(accounts, S(0));
-                // 3.12 line: the profile asks the ARAM rerolls (AirFault.RerollUnavailable).
+                // 3.12 line: the rerolls of an All Random custom game; the profile asks the balance too (PlatformGames.RerollBalance).
                 case ("lcdsRerollService", "getPointsBalance"):
+                    return games.RerollBalance(account.Id);
                 case ("lcdsRerollService", "roll"):
-                    throw AirFault.RerollUnavailable();
+                    return games.Reroll(account.Id);
                 case ("summonerTeamService", _) when AirLine.RankedTeamQueues.Length > 0:
                     return TeamService(account, operation, args);
                 default:

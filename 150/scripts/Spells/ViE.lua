@@ -76,7 +76,9 @@ OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
   { Function = BBSealSpellSlot, Params = { State = true, SlotType = SpellSlots, SpellSlot = 2, TargetVar = "Owner",
       SpellbookType = SPELLBOOK_CHAMPION } },
-  { Function = BBCancelAutoAttack, Params = { TargetVar = "Owner", Reset = true } },
+  -- 3.11 to 3.13 replays (247 of 296 casts between a hit and the next attack): the attack that is still
+  -- playing is told to stop at the cast (flags 0x03), as one still in its windup is.
+  { Function = BBCancelAutoAttack, Params = { TargetVar = "Owner", Reset = true, StopSwing = true } },
   { Function = BBOverrideAutoAttack, Params = { OwnerVar = "Owner", SlotType = ExtraSlots, SpellSlot = 5, CancelAttack = false,
       AutoAttackSpellLevel = 1 } },
   { Function = BBSpellEffectCreate, Params = { EffectName = "Vi_E_activate_hands_L.troy", BindObjectVar = "Owner",
@@ -93,11 +95,18 @@ OnBuffActivateBuildingBlocks = {
 OnBuffDeactivateBuildingBlocks = {
   { Function = BBSealSpellSlot, Params = { State = false, SlotType = SpellSlots, SpellSlot = 2, TargetVar = "Owner",
       SpellbookType = SPELLBOOK_CHAMPION } },
-  { Function = BBRemoveOverrideAutoAttack, Params = { OwnerVar = "Owner", CancelAttack = false } },
+  -- 3.11 to 3.13 replays: the punch itself is stopped as the buff goes, 621 of 621 hits (flags 0x03).
+  { Function = BBRemoveOverrideAutoAttack, Params = { OwnerVar = "Owner", CancelAttack = false, StopSwing = true } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx1", EffectIDVarTable = "InstanceVars" } },
   { Function = BBSpellEffectRemove, Params = { EffectIDVar = "Fx2", EffectIDVarTable = "InstanceVars" } },
   { Function = BBSetSlotSpellCooldownTimeVer2, Params = { OwnerVar = "Owner", SpellbookType = SPELLBOOK_CHAMPION, SlotType = SpellSlots,
       SlotNumber = 2, Src = 1, BroadcastEvent = false } },
+  -- Neon Strike Vi (skin 1), 3.11 and 3.13 replays: the gloves' clip is stopped when the buff goes, by its name in 3.13 (81 of 81).
+  -- No 3.12 replay has that skin.
+  { Function = BBGetSkinID, Params = { UnitVar = "Owner", SkinIDVar = "Skin" } },
+  { Function = BBIf, Params = { Src1Var = "Skin", Value2 = 1, CompareOp = CO_EQUAL }, SubBlocks = {
+    { Function = BBStopCurrentOverrideAnimation, Params = { TargetVar = "Owner", AnimationName = "Shake_Gloves", Blend = true } },
+  } },
 }
 BuffOnHitUnitBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "Lands", SrcValue = 1 } },

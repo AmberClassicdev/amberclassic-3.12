@@ -47,6 +47,7 @@ public sealed partial class MatchRuntimeNetwork : IDisposable
             0x95, 0xA3, 0xA5, SurrenderPackets.ClientOpcode, PausePackets.PauseOpcode,
             PausePackets.ResumeOpcode, 0xB7, 0xC6, 0xC7, 0xC8, Patch312Wire.GameOptionsOpcode, ItemsPackets.UndoItemOpcode,
             TutorialPackets.PopupClosedClientOpcode, TutorialPackets.AudioEventFinishedClientOpcode, DominionPackets.QuestEventClientOpcode,
+            ChargePackets.ClientOpcode,
         }));
 
     private readonly MatchRuntime _runtime;

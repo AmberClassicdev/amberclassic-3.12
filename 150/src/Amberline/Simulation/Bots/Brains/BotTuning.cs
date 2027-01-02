@@ -146,6 +146,29 @@ public sealed record BotTuning
     [Tunable(0.0, 2500.0)] public double AbyssSpend { get; init; } = 900.0;
     /// <summary>1.0.0.150 (22 December 2026): the team shares its bots out over the lanes' waves (TeamMind.Waves.cs); false: it walks as one group.</summary>
     public bool Waves { get; init; } = true;
+    /// <summary>
+    /// 3.12 (31 December 2026): on the Rift after the lane phase, the group counts the people of the team: the bots go to the lane where people are,
+    /// and one short of a group goes no further than those with it would hold. Off: a lone bot among people walked down a lane as the group of a team.
+    /// </summary>
+    public bool CountsPeople { get; init; } = true;
+    /// <summary>
+    /// 3.12 (31 December 2026): on the Rift in a team with people, a bot walking home with an enemy hero at hand plays as one that retreats (its spells, the
+    /// way round them), and one far off its lane goes to its place there by the map's grid, round the enemies it sees. Off: it walked straight home
+    /// through them without a spell, and reached its lane by the nearest point of it, on the enemy's side. Teams of bots alone play as before: in
+    /// sixteen games between the two, those with it won no more (six each) and died a little more.
+    /// </summary>
+    public bool MindsTheWay { get; init; } = true;
+    /// <summary>
+    /// 3.12 (owner, 31 December 2026: the bots strike too little): on the Rift, a bot that crashed its wave goes home only hurt, dry or with gold to spend,
+    /// and a marksman without mana stays in lane while he is healthy. Off: before 14 minutes a marksman went home five to six times a game at full health
+    /// too, against three for the people of 3.11 to 3.13 (deaths counted).
+    /// </summary>
+    public bool StaysInLane { get; init; } = true;
+    /// <summary>
+    /// 3.12 (owner, 31 December 2026: the bots strike too little): on the Rift, a ranged bot that retreats strikes a hero in its reach, or a minion it
+    /// kills, when no enemy can hit it meanwhile; and one on its way to a hero out of reach kills the minions that are due.
+    /// </summary>
+    public bool FiresBack { get; init; } = true;
     /// <summary>1.0.0.150 (22 December 2026): it goes into the open base with its team (UtilityBrain.Base150.cs); false, for the bench: it waits at the door.</summary>
     public bool Breaches { get; init; } = true;
     /// <summary>1.0.0.150 (owner, 22 December 2026: "even 37 minutes is long"): on the Rift a won fight is used, by Baron, by the base, by all who live (TeamMind.Rout).</summary>

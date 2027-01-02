@@ -207,7 +207,9 @@ public static class BbRumbleChecks
     {
         var match = Setup();
         match.Advance(0.8);
-        TestAssert.True(match.Cast(3, null, null, match.Foe.Position), "The Equalizer is cast on the foe's spot");
+        // Drawn through the foe: the first patch of fire is 233 from the start of the line in the 3.11 replays, the next ones 180 apart.
+        TestAssert.True(match.Runtime.Spells.HandleCastRequest(match.Hero, new SpellCastRequest(3, false, new Position3(6900, 0, 7000), new Position3(7500, 0, 7000), 0),
+            match.Runtime.World.Clock.Now()), "The Equalizer is drawn through the foe's spot");
         match.Advance(1.5);
         var burns = HitsOn(match, "Foe");
         TestAssert.True(burns.Count > 0 && burns.All(hit => Math.Abs(hit.Raw - 65.0) < 0.01), $"only burns of 65 magic damage (hits {Hits(match)})");

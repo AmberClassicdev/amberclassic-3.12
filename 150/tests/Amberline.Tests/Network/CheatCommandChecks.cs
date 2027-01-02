@@ -115,6 +115,24 @@ public static class CheatCommandChecks
         }
     }
 
+    [Check("server.cheat-speed-moves-every-clients-clock")]
+    public static void SpeedSetsTheGameClockOfEverySeat()
+    {
+        var runtime = TwoSeats();
+        string Clocks(string command, float speed)
+        {
+            var sent = SendAll(runtime, 1, command).Where(packet => packet.Packet.Plaintext.Span[0] == SpawnPackets.SetFrequencyOpcode).ToArray();
+            foreach (var packet in sent) TestAssert.Equal(speed, BitConverter.ToSingle(packet.Packet.Plaintext.Span[5..]), command);
+            return string.Join(",", sent.Select(packet => packet.ConnectionId).Order());
+        }
+
+        TestAssert.Equal("1,2", Clocks("/speed 2", 2f), "the match runs at 2x: so do both clients");
+        TestAssert.Equal("", Clocks("/speed 2", 2f), "no change, nothing sent");
+        TestAssert.Equal("", Clocks("/speed", 2f), "a question changes nothing");
+        TestAssert.Equal("", Clocks("/speed 11", 2f), "a refused speed changes nothing");
+        TestAssert.Equal("1,2", Clocks("/speed 1", 1f), "back to normal");
+    }
+
     private static IReadOnlyList<SessionOutboundPacket> SendAll(MatchRuntime runtime, long connection, string command) =>
         runtime.Session.Receive(connection, ChatPackets.Channel, runtime.Cipher.Encrypt(
             ChatPackets.Envelope((uint)connection, false, Encoding.ASCII.GetBytes(command)).Plaintext.Span));

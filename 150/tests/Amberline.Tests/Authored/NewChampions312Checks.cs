@@ -72,7 +72,7 @@ public static class NewChampions312Checks
         TestAssert.Equal(2, SpellHits(match).Count, "his shuriken and the shadow's");
         TestAssert.True(match.Cast(1), "W again");
         match.Advance(0.3);
-        TestAssert.Near(7300, match.Hero.Position.Z, 60, "he takes the shadow's place");
+        TestAssert.Near(7400, match.Hero.Position.Z, 60, "he takes the shadow's place, 400 away for a click at 300");
     }
 
     // Riot: the mark comes 0.68 to 0.88 s after the cast, however short the dash (76 casts of 3.11 and 3.12).
@@ -766,6 +766,14 @@ public static class NewChampions312Checks
             thresh.Advance(1.0);
             TestAssert.Equal(0, Standing(thresh, "ThreshLantern").Count, "the lantern is used");
             TestAssert.True(Math.Abs(thresh.Ally.Position.X - thresh.Hero.Position.X) < 200, "and the ally is with Thresh");
+            // Riot's servers left the light in Thresh's hand until the lantern's 6 s were over; the ally's own went out on arrival.
+            var lights = thresh.Log.EffectCalls.Where(call => call.Name == "Thresh_Lantern.troy").Select(call => call.Id).ToArray();
+            TestAssert.Equal(3, lights.Length, "the light of the lantern, of the ally and of Thresh");
+            TestAssert.Equal(2, lights.Count(thresh.Log.Killed.Contains), "Thresh still holds his");
+            thresh.Advance(3.0);
+            TestAssert.Equal(2, lights.Count(thresh.Log.Killed.Contains), "5 s after the cast");
+            thresh.Advance(1.8);
+            TestAssert.Equal(3, lights.Count(thresh.Log.Killed.Contains), "and it goes out with the lantern's time");
         }
     }
 

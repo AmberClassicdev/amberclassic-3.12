@@ -1806,7 +1806,7 @@ public sealed partial class UtilityBrain : IBrain
             healAt = Tuning.HomeHeat;
         // The lane phase over, a bot too hurt for the team's sieges and fights (0.4, as the team's mind counts it) goes home at once rather than
         // hang about its lane until it is under 30%.
-        else if (Minded(o) && !o.Mind!.Laning && o.Map != CrystalScar) healAt = Tuning.HomeHealth;
+        else if (Minded(o) && !o.Mind!.Laning && o.Map != CrystalScar) healAt = AloneAmongPeople(o) ? Math.Max(0.4, Tuning.HomeHealth) : Tuning.HomeHealth;
         // An objective trip waits for no mana trip; a lost turret defence commits to the ordinary trip home.
         // Sundial RiftPolicy::sustain: a shopping trip with 1300 gold and a purchase to make, 35 s after the last trip (not on an
         // objective trip, nor holding Baron's buff).
@@ -1825,17 +1825,20 @@ public sealed partial class UtilityBrain : IBrain
         if (ClearsWithoutMana(o)) dry = false;
         if (!dry) _drySince = -100;
         else if (_drySince < 0) _drySince = o.Time;
-        var outOfMana = dry && ((hp < 0.5) || (o.Time - _drySince >= 15.0 && !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0)));
+        var stays = Tuning.StaysInLane && o.Lanes.Count == 3 && !o.Jungler && InLaningPhase(o);
+        // His attacks cost nothing: a marksman out of mana still takes his minions.
+        var shoots = stays && me.Class == ChampionClass.Marksman;
+        var outOfMana = dry && ((hp < (shoots ? 0.35 : 0.5)) || !shoots && (o.Time - _drySince >= 15.0 && !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0)));
         var shopping = o.Time - _lastTrip >= 35.0 && _camp == 0 && (outOfMana || purchase);
         // Amber Classic (owner, 18 December 2026: "crash the wave with their spells when nobody is around, then back"): the wave it
         // crashed is gone (no enemy minion of its lane within 1200): home now.
-        if (Crashed(o)) shopping = true;
+        if (Crashed(o) && (!stays || hp < 0.6 || o.Self.Gold >= 800.0 || dry && !shoots)) shopping = true;
         if (o.Time - _campHeal < 0.5 && !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0)) shopping = true;
         // Amber Classic (owner, 18 December 2026: "smart reset"): a fight won in the last 15 s with nobody within 1600, a bot under 40% goes
         // home now (the healthy ones press, the push rules).
         if (o.Time - _wonAt < 15.0 && hp < 0.4 && !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1600.0)) shopping = true;
         // A duo lane goes back together: its partner's recall takes it home too when it is hurt or has 800 gold, with nobody near.
-        if (o.Time - _partnerRecalledAt < 5.0 && LanePartner(o) is { } partner && partner.Id == _recallPartner && (hp < 0.8 || o.Self.Gold >= 800.0) &&
+        if (o.Time - _partnerRecalledAt < 5.0 && LanePartner(o) is { } partner && partner.Id == _recallPartner && (hp < (stays ? 0.5 : 0.8) || o.Self.Gold >= 800.0) &&
             !o.Enemies.Any(e => !e.Dead && Distance(e.Position, me.Position) < 1400.0))
             shopping = true;
         // Amber Classic (owner, 18 December 2026, game 625 at 5:06: Urgot went home at 61% while Anivia, his lane partner, fought two
@@ -1930,6 +1933,8 @@ public sealed partial class UtilityBrain : IBrain
         var onFoot = walk < me.MoveSpeed * RecallChannel;
         foreach (var m in o.Monsters)
             if (m.AttackTarget == me.Id && Distance(m.Position, me.Position) < 1100.0) safe = false;
+        // 3.12 (31 December 2026): a hero at hand is met or got away from as on any retreat; the trip goes on after it.
+        if (WalksHomeUnderThreat(o)) return false;
         if (safe && !onFoot && o.Self.RecallReady && o.Time - _recallTried >= 4.0)
         {
             acts.Add(BrainAction.Cast(BrainPackets.RecallSlot, me.Position));
@@ -2310,6 +2315,7 @@ public sealed partial class UtilityBrain : IBrain
         {
             // No lane leads there: the grid's own way.
             if (_breach is not null && Progress(o, o.Self.Unit.Position) > 0.9) Move(o, point, acts);
+            else if (WayRound(o, point) is { } way) Move(o, way, acts);
             else MoveOnLane(o, point, acts);
             return;
         }
@@ -2697,6 +2703,7 @@ public sealed partial class UtilityBrain : IBrain
             // Owner, 17 December 2026: the "X is fed, careful" line is gone.
             Up(0.72, "ahead");
         }
+        if (WalksHomeUnderThreat(o)) Up(0.86, "homeward");
         if (Untouchable(o)) retreat = 0.0;
         _scores[(int)Option.Retreat] = retreat;
         RetreatWhy = retreat > 0.0 ? why : "";
@@ -5052,6 +5059,17 @@ public sealed partial class UtilityBrain : IBrain
         // Heimerdinger holds by his turrets, 250 behind their middle on his fountain's side, when they stand within 1500 of his spot.
         if (_option is Option.Group or Option.Farm && Heimer(o) && TurretNest(o) is { } nest && Distance(nest, stand) < 1500.0)
             stand = Toward(nest, o.OwnFountain, 250.0);
+        // The people of its team go about together: it goes to them, and stays by them.
+        if (_errand.Why == "people" && _option is Option.Group or Option.Farm)
+        {
+            if (Distance(_errand.At, me.Position) > 1500.0)
+            {
+                Task = "follow-team";
+                Move(o, WayRound(o, _errand.At, anywhere: true) ?? _errand.At, acts);
+                return;
+            }
+            if (Distance(stand, _errand.At) > 1000.0) stand = Toward(_errand.At, stand, 1000.0);
+        }
         // The short way to it, and no wave on the way.
         if (Guards(o) && _option is not (Option.Retreat or Option.Allin or Option.Trade) && Distance(_errand.At, me.Position) > 1200.0)
         {
@@ -5067,6 +5085,7 @@ public sealed partial class UtilityBrain : IBrain
                 // J4 level 2 when I hit 5"): in the laning phase, a retreat that is not about its life stops at the edge of the wave's
                 // experience (1250, here 1100) out of the enemy heroes' reach, rather than walking on toward its fountain.
                 if (Bait(o, acts)) break;
+                if (FiresBack(o, acts)) break;
                 if (RetreatWhy is not ("mobbed" or "") && MindFlee(o, acts)) break;
                 if (XpHold(o) is { } edge)
                 {
@@ -5085,7 +5104,15 @@ public sealed partial class UtilityBrain : IBrain
                 break;
             }
             case Option.Allin or Option.Trade:
-                if (Enemy(o, _focus) is { } e) Orbwalk(o, e, acts);
+                if (Enemy(o, _focus) is not { } e) break;
+                if (Tuning.FiresBack && o.Lanes.Count == 3 && !me.Melee && me.AttackRange > 300.0 && e.HealthFraction > 0.35 && o.Self.AttackWait <= 0.1 &&
+                    Distance(e.Position, me.Position) > me.AttackRange + me.Radius + e.Radius + 150.0 && DueInReach(o) is { } due)
+                {
+                    Task = "last-hit";
+                    Attack(o, due.Id, due.Position, acts);
+                    break;
+                }
+                Orbwalk(o, e, acts);
                 break;
             case Option.Push:
                 foreach (var s in o.Structures)
@@ -5328,6 +5355,7 @@ public sealed partial class UtilityBrain : IBrain
             if (Distance(m.Position, me.Position) > 3500.0 || BehindTheirTurret(o, m)) continue;
             // The team's plan keeps it on the group's lane.
             if ((_plan != Plan.None || Waved(o)) && m.Lane >= 0 && m.Lane != o.LaneId || TooDeep(o, m)) continue;
+            if (_errand.Why == "people" && Distance(m.Position, _errand.At) > 1500.0) continue;
             if (best is null || Distance(m.Position, me.Position) < Distance(best.Position, me.Position)) best = m;
         }
         _lateWave = best?.Id ?? 0;

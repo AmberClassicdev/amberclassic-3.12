@@ -17,6 +17,9 @@ internal sealed class SwfAbc
     private readonly byte[] _swf, _body;
     private readonly int _tagLength, _abcStart, _abcEnd;
     private readonly int _countAt, _countEnd, _poolEnd;
+    // The names of properties and methods (multinames), each with its first byte's place and its string's index (0 for one without).
+    private readonly int _namesAt, _namesStart, _namesEnd;
+    private readonly List<(int At, int Text)> _names;
 
     /// <summary>The string pool; index 0 is the empty any-name entry.</summary>
     internal IReadOnlyList<string> Strings { get; }
@@ -45,6 +48,14 @@ internal sealed class SwfAbc
         }
         _poolEnd = read.At;
         Strings = strings;
+        for (var left = read.U30() - 1; left > 0; left--) { read.Skip(1); read.U30(); } // namespaces
+        for (var left = read.U30() - 1; left > 0; left--) read.Many(read.U30()); // namespace sets
+        _namesAt = read.At;
+        _names = [(read.At, 0)];
+        var names = read.U30();
+        _namesStart = read.At;
+        for (var i = 1; i < names; i++) _names.Add((read.At, ReadName(read)));
+        _namesEnd = read.At;
         Bodies = ReadBodies(read, abcStart);
     }
 
@@ -81,6 +92,12 @@ internal sealed class SwfAbc
         return null;
     }
 
+    /// <summary>The names' count: the index the first one <see cref="With"/> adds gets.</summary>
+    internal int Names => _names.Count;
+
+    /// <summary>The first name, as instructions number them, whose text is <paramref name="text"/>; -1 when there is none.</summary>
+    internal int NameOf(string text) => IndexOf(text) is > 0 and var index ? _names.FindIndex(name => name.Text == index) : -1;
+
     internal int IndexOf(string text)
     {
         for (var i = 1; i < Strings.Count; i++) if (Strings[i] == text) return i;
@@ -90,9 +107,10 @@ internal sealed class SwfAbc
     /// <summary>
     /// The file with <paramref name="added"/> appended to the string pool (their indexes start at the present <see cref="Strings"/> count) and
     /// <paramref name="code"/> inserted at <paramref name="at"/> (an offset into <see cref="Abc"/>, inside <paramref name="body"/>'s code) in place of
-    /// <paramref name="replaced"/> bytes, with <paramref name="stack"/> more stack.
+    /// <paramref name="replaced"/> bytes, with <paramref name="stack"/> more stack. <paramref name="like"/>, when it is given, is a name of a public method:
+    /// one more name is added for each text of <paramref name="added"/>, in the same namespaces, from the present <see cref="Names"/> on.
     /// </summary>
-    internal byte[] With(IReadOnlyList<string> added, Body body, int at, int replaced, byte[] code, int stack)
+    internal byte[] With(IReadOnlyList<string> added, Body body, int at, int replaced, byte[] code, int stack, int like = -1)
     {
         if (body.Exceptions || at < body.CodeStart || at + replaced > body.CodeEnd) throw new InvalidDataException("the method body is not one that can be changed");
         var codeLength = body.CodeEnd - body.CodeStart + code.Length - replaced;
@@ -108,7 +126,23 @@ internal sealed class SwfAbc
             abc.Write(bytes);
         }
         var read = new Reader(_body, _abcStart + body.MaxStack, _abcEnd);
-        Copy(_poolEnd, read.At);
+        if (like < 0) Copy(_poolEnd, read.At);
+        else
+        {
+            Copy(_poolEnd, _namesAt);
+            abc.Write(U30(_names.Count + added.Count));
+            Copy(_namesStart, _namesEnd);
+            for (var index = 0; index < added.Count; index++)
+            {
+                var old = new Reader(_body, _names[like].At, _namesEnd);
+                var kind = old.Byte();
+                abc.WriteByte(kind);
+                if (kind is 0x07 or 0x0D) { abc.Write(U30(old.U30())); abc.Write(U30(Strings.Count + index)); }
+                else if (kind is 0x09 or 0x0E) { old.U30(); abc.Write(U30(Strings.Count + index)); abc.Write(U30(old.U30())); }
+                else throw new InvalidDataException("the name is not one to copy");
+            }
+            Copy(_namesEnd, read.At);
+        }
         abc.Write(U30(read.U30() + stack));
         Copy(read.At, _abcStart + body.CodeLength);
         abc.Write(U30(codeLength));
@@ -155,19 +189,23 @@ internal sealed class SwfAbc
         throw new InvalidDataException("a u30 longer than 5 bytes");
     }
 
+    /// <summary>One multiname: the index of its string.</summary>
+    private static int ReadName(Reader read)
+    {
+        switch (read.Byte())
+        {
+            case 0x07 or 0x0D: read.U30(); return read.U30();   // a namespace, then the string
+            case 0x09 or 0x0E: var text = read.U30(); read.U30(); return text; // the string, then the namespaces
+            case 0x0F or 0x10: return read.U30();
+            case 0x1B or 0x1C: read.U30(); return 0;
+            case 0x11 or 0x12: return 0;
+            case 0x1D: read.U30(); read.Many(read.U30()); return 0;
+            default: throw new InvalidDataException("an unknown multiname kind");
+        }
+    }
+
     private static List<Body> ReadBodies(Reader read, int abcStart)
     {
-        for (var left = read.U30() - 1; left > 0; left--) { read.Skip(1); read.U30(); } // namespaces
-        for (var left = read.U30() - 1; left > 0; left--) read.Many(read.U30()); // namespace sets
-        for (var left = read.U30() - 1; left > 0; left--) // multinames
-            switch (read.Byte())
-            {
-                case 0x07 or 0x0D or 0x09 or 0x0E: read.Many(2); break;
-                case 0x0F or 0x10 or 0x1B or 0x1C: read.U30(); break;
-                case 0x11 or 0x12: break;
-                case 0x1D: read.U30(); read.Many(read.U30()); break;
-                default: throw new InvalidDataException("an unknown multiname kind");
-            }
         for (var left = read.U30(); left > 0; left--) // methods
         {
             var parameters = read.U30();

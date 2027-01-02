@@ -72,6 +72,44 @@ public static class Vi312Checks
         TestAssert.True(end is > 18.0 and < 21.5, $"the passive is ready 18 s after the shield, got {end:0.00} s after the attack order");
     }
 
+    // Riot (3.11 to 3.13): an attack that already hit is stopped at the cast (247 of 296), the punch as the buff goes (621 of 621), and Neon Strike
+    // Vi's gloves stop shaking there too (81 of 81 in 3.13).
+    [Check("scripting.vi-excessive-force-stops-the-swings-that-landed")]
+    public static void ExcessiveForceStopsSwings()
+    {
+        foreach (var skin in new[] { 0, 1 })
+        {
+            using var match = new Match("Vi", foeChampion: "Garen");
+            match.Learn(1);
+            match.Ally.Position = new Position2(2000, 2000);
+            match.Hero.Position = new Position2(7000, 7000);
+            match.Hero.SkinId = skin;
+            match.Foe.Position = new Position2(7120, 7000);
+            match.Foe.MaxHealth = match.Foe.Health = 100000;
+            match.Refill();
+            void Run(Func<bool> until, string what)
+            {
+                for (var time = 0.0; time < 3 && !until(); time += 0.0324)
+                {
+                    match.Foe.Position = new Position2(7120, 7000);
+                    match.Advance(0.0324);
+                }
+                TestAssert.True(until(), what);
+            }
+            match.Hero.AttackTarget = match.Foe.NetId;
+            Run(() => match.Foe.Health < match.Foe.MaxHealth, "the first attack lands");
+            var stops = match.Log.StopAttacks.Count;
+            TestAssert.True(match.Cast(2), "Excessive Force casts");
+            match.Advance(0.0324);
+            TestAssert.Equal(stops + 1, match.Log.StopAttacks.Count, "the swing that landed is stopped at the cast");
+            var clips = match.Log.Animations.Count;
+            Run(() => !match.Hero.Buffs.Any(buff => buff.HasName("ViE")), "the punch lands");
+            TestAssert.Equal(stops + 2, match.Log.StopAttacks.Count, "the punch is stopped as the buff goes");
+            var stopped = match.Log.Animations.Skip(clips).Count(line => line.Contains(" stop ", StringComparison.Ordinal));
+            TestAssert.Equal(skin, stopped, "the gloves' clip: " + string.Join(" | ", match.Log.Animations.Skip(clips)));
+        }
+    }
+
     // The two fields are LOCAL1 21 and 22 of the 150 and 3.12 heroes; the 132 blocks of the server carry them on 27 and 28.
     [Check("protocol.312-passive-cooldown-replication")]
     public static void PassiveCooldownReachesItsFields()

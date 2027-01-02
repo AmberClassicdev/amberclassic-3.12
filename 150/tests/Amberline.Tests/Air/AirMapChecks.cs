@@ -1,5 +1,6 @@
 using System.Collections;
 using Amberline.Host;
+using Amberline.Core;
 using Amberline.Platform;
 using Amberline.Server;
 using RtmpSharp.IO;
@@ -70,6 +71,7 @@ public static class AirMapChecks
         TestAssert.Equal("AllRandomPickStrategy", config["pickMode"], "the config is AIR 1.70's All Random pick mode");
         TestAssert.Equal("GAME_CFG_PICK_RANDOM", config["name"], "named as its resources name it");
         TestAssert.True((bool)config["allowTrades"], "teammates may trade");
+        TestAssert.Equal(63d, config["postPickTimerDuration"], "for the 60 seconds the client shows (it takes three off)");
 
         // NOT RETAIL (owner, 23 December 2026): the old Twisted Treeline is map 4's own tile, no longer a line of the pick-type list.
         TestAssert.Equal((Amberline.Core.GameMaps.TwistedTreeline, (string?)null), PlatformGames.LaunchMap(Custom(4, "CLASSIC")),
@@ -114,10 +116,15 @@ public static class AirMapChecks
                 TestAssert.Throws<ArgumentException>(() => games.Create(players[1], "Refused " + map, "", map, 2, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE"),
                     $"map {map} is not offered");
 
-            // The Twisted Treeline is map 10: six slots at most, bots included (PG-0037, "maximum of {0} players").
-            var seven = Fault(() => games.Create(players[1], "Too Many Treeline", "", 10, 7, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE"));
-            TestAssert.Equal("PG-0037", seven.ErrorCode, "a seventh slot on the Twisted Treeline is refused as too many slots");
-            TestAssert.Equal((object)6, seven.SubstitutionArguments[0], "the refusal names the six-player maximum");
+            // NOT RETAIL (RosterLimits): sixteen slots at most on every map, bots included (PG-0037, "maximum of {0} players").
+            foreach (var map in new[] { 1, 8, 10, 12 })
+            {
+                var seventeen = Fault(() => games.Create(players[1], "Too Many " + map, "", map, 17, AirGameDtos.BlindPickConfigId, GameMaps.ModeOf(map), "NONE"));
+                TestAssert.Equal("PG-0037", seventeen.ErrorCode, $"map {map}: a seventeenth slot is refused as too many slots");
+                TestAssert.Equal((object)16, seventeen.SubstitutionArguments[0], "the refusal names the sixteen-player maximum");
+            }
+            TestAssert.Equal(10, MapIdOf((AsObject)games.Create(players[3], "Sixteen Slot Treeline", "", 10, 16, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE")),
+                "sixteen slots on the Twisted Treeline");
             var treeline = (AsObject)games.Create(players[2], "Six Slot Treeline", "", 10, 6, AirGameDtos.BlindPickConfigId, "CLASSIC", "NONE");
             TestAssert.Equal(10, MapIdOf(treeline), "a lobby on the Twisted Treeline reports map 10");
             TestAssert.Equal("CLASSIC", GameModeOf(treeline), "in CLASSIC");
@@ -142,7 +149,9 @@ public static class AirMapChecks
         {
             using var accounts = new PlatformAccounts(Path.Combine(root, "accounts"));
             await using var manager = NonLaunchingManager(root);
-            var games = new PlatformGames(accounts, manager, "127.0.0.1", new MovableClock(OutsideWindow));
+            var clock = new MovableClock(OutsideWindow);
+            var games = new PlatformGames(accounts, manager, "127.0.0.1", clock);
+            games.Push = (_, _) => { };
             var owner = accounts.RegisterPublic("random1", "testing-password", "Random 1");
             var lobby = (AsObject)games.Create(owner, "All Random", "", 1, 10, AirGameDtos.AllRandomConfigId, "CLASSIC", "NONE");
             foreach (var (bot, team) in new[] { (1, Amberline.Core.Team.Order), (63, Amberline.Core.Team.Chaos) }) games.AddBot(owner.Id, bot, team, 0);
@@ -154,6 +163,16 @@ public static class AirMapChecks
             TestAssert.Equal(selections.Length, selections.Distinct().Count(), "no champion is drawn twice");
             var champions = selections;
             TestAssert.Throws<Exception>(() => games.Pick(owner.Id, champions[0]), "no pick is taken in All Random");
+
+            // The trade phase lasts as long as the client is told, and the game starts at its end.
+            bool Launched() => Directory.Exists(Path.Combine(root, "games")) &&
+                Directory.EnumerateFiles(Path.Combine(root, "games"), "roster.json", SearchOption.AllDirectories).Any();
+            clock.Now = clock.Now.AddSeconds(PlatformGames.AllRandomPostPickServerSeconds - 1);
+            games.Tick();
+            TestAssert.False(Launched(), "a second before the end the trades are still open");
+            clock.Now = clock.Now.AddSeconds(1);
+            games.Tick();
+            TestAssert.True(Launched(), "the game starts when the trades end");
         }
         finally
         {

@@ -208,17 +208,29 @@ public static partial class ChampionLiveRegressionChecks
             var id = match.Runtime.Spells.RecallEffectId(hero);
             TestAssert.True(id != 0 && match.Runtime.Spells.RecallRemaining(hero) > 0, $"{team}: recall channel starts");
             TestAssert.Equal(0, EffectCreates(match.Captures[1], id), $"{team}: hidden recall stays hidden");
+            TestAssert.False(match.Captures[1].Packets.Any(p => Opcode(p) == SpellPackets.CastSpellAnswerOpcode), $"{team}: nor its cast");
 
             enemy.Position = hero.Position + new Position2(300, 0);
             match.Runtime.Delivery.Flush();
             TestAssert.True(view.Visible.Contains(hero.NetId), $"{team}: the enemy sees the channel");
             TestAssert.Equal(1, EffectCreates(match.Captures[1], id), $"{team}: late sight creates TeleportHome");
+            // Patch 3.12: Riot's servers sent the running recall's cast answer again, the time spent as a negative extra cast time, first.
+            var late = match.Captures[1].Packets.ToList();
+            var answer = late.Single(p => Opcode(p) == SpellPackets.CastSpellAnswerOpcode);
+            TestAssert.True(answer.Plaintext.Span.IndexOf(BitConverter.GetBytes(SpellPackets.BuffNameHash("Recall"))) > 0, $"{team}: the recall's");
+            var times = Enumerable.Range(9, answer.Plaintext.Length - 21).Where(at =>
+                BinaryPrimitives.ReadSingleLittleEndian(answer.Plaintext.Span[at..]) == 0.5f &&
+                BinaryPrimitives.ReadSingleLittleEndian(answer.Plaintext.Span[(at + 8)..]) == 8.5f).ToArray();
+            TestAssert.Equal(1, times.Length, $"{team}: 0.5 s of cast, 8.5 s in all");
+            TestAssert.Near(-0.6, BinaryPrimitives.ReadSingleLittleEndian(answer.Plaintext.Span[(times[0] + 4)..]), 0.05, $"{team}: the time spent");
+            TestAssert.True(late.IndexOf(answer) < late.FindIndex(p => Opcode(p) == SpellPackets.BuffAddOpcode), $"{team}: before its buff");
             var effect = match.Captures[1].Packets.Single(p => Opcode(p) == 0x8D &&
                 p.EntityReferences.Any(r => r.NetId == id && r.Role == LeaguePacketEntityRole.Create));
             TestAssert.Equal(SpellPackets.BuffNameHash("TeleportHome"),
                 BinaryPrimitives.ReadUInt32LittleEndian(effect.Plaintext.Span[6..]), $"{team}: recall asset");
             match.Runtime.Delivery.Flush();
             TestAssert.Equal(1, EffectCreates(match.Captures[1], id), $"{team}: no duplicate on the next flush");
+            TestAssert.Equal(1, match.Captures[1].Packets.Count(p => Opcode(p) == SpellPackets.CastSpellAnswerOpcode), $"{team}: one answer");
             TestAssert.Equal(1, EffectCreates(match.Captures[0], id), $"{team}: owner not duplicated");
 
             // Batch 47 (a84f249): an order inside Recall's uncancellable 0.5 s windup is held and applied 0.1 s after the

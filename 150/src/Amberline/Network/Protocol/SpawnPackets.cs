@@ -298,15 +298,19 @@ public static class SpawnPackets
         return Packet(stream, LeaguePacketReliability.Reliable, Array.Empty<LeaguePacketEntityReference>());
     }
 
+    /// <summary>
+    /// The state byte as Riot's 3.11 to 3.13 servers sent it: bit 0 (<paramref name="state"/>) when the packet names no clearing champion,
+    /// bit 1 (<paramref name="chaos"/>) when the recipient's team is Chaos.
+    /// </summary>
     public static PlaintextPacket NeutralCampEmpty(
-        uint playerClientId, int campIndex, bool state = false)
+        uint playerClientId, int campIndex, bool state = false, bool chaos = false)
     {
         using var writer = ProtocolEncoding.Writer(14, out var stream);
         writer.Write((byte)0xCC);
         writer.Write(0u);
         writer.Write(playerClientId);
         writer.Write(campIndex);
-        writer.Write((byte)(state ? 1 : 0));
+        writer.Write((byte)((state ? 1 : 0) | (chaos ? 2 : 0)));
         writer.Flush();
         // +5 is the authenticated player/client identity consumed by the
         // native camp handler. It is not an entity reference, so attaching a

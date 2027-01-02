@@ -194,7 +194,7 @@ internal static class CompanionLine
     /// 3.12 line: no ready-made mastery page is given.
     internal static string PrepareAir(string airRoot)
     {
-        // 3.12 line (owner, 27 December 2026: strictly as Riot): no label, no saved password, no map name.
+        // 3.12 line (owner, 27 December 2026: strictly as Riot): no saved password, no map name (the login label: Program.ApplyLanguage).
         return "AIR client files: stock";
     }
 

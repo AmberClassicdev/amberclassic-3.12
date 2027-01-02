@@ -214,6 +214,25 @@ public static class BbGalioChecks
         TestAssert.Near(Mitigated(60.0 + 0.5 * 15.0, foe.SpellBlock), hits[0].Dealt, 0.6, "60 plus 0.5 ability power, mitigated");
     }
 
+    [Check("scripting.bb-galio-righteous-gust-places-its-draft-as-in-the-replays")]
+    public static void RighteousGustPlacesItsDraftAsInTheReplays()
+    {
+        using var match = Arena();
+        var start = match.Hero.Position;
+        TestAssert.True(match.Cast(2, null, null, new Position2(start.X + 1100.0, start.Z)), "Righteous Gust is accepted toward the east");
+        var places = new SortedDictionary<uint, double>();
+        for (var tick = 0; tick < 60; tick++)
+        {
+            match.Advance(Step);
+            foreach (var cube in match.Runtime.World.Entities.Values.Where(entity => entity.Name == "TestCube" && entity.VisibilitySize == 100.0))
+                places.TryAdd(cube.NetId, cube.Position.X - start.X);
+        }
+        // 3.11 replay, 38 casts: six runes, 217 from Galio and then 175 apart (the spell data's update distance), the last at 1091 of the 1100.
+        TestAssert.Equal(6, places.Count, "six runes");
+        var index = 0;
+        foreach (var place in places.Values) TestAssert.Near(175.0 * ++index + 1300.0 / 30.0, place, 2.0, $"rune {index}");
+    }
+
     // ------------------------------------------------------------------------------------------------------------
     // Idol of Durand (R): a two-second channel, taunts, half the damage taken, a burst for the hits it took
     // ------------------------------------------------------------------------------------------------------------

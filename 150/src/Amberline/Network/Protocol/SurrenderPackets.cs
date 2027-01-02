@@ -30,7 +30,7 @@ public static class SurrenderPackets
         bool firstVote, int yesCount, int noCount, int participants, double secondsRemaining)
     {
         RequireTeam(team);
-        if (participants is < 1 or > 10 || yesCount < 0 || noCount < 0 ||
+        if (participants is < 1 or > RosterLimits.MaxTeamPlayers || yesCount < 0 || noCount < 0 ||
             yesCount + noCount > participants || !double.IsFinite(secondsRemaining) || secondsRemaining < 0)
             throw new ArgumentOutOfRangeException(nameof(participants));
         using var writer = ProtocolEncoding.Writer(21, out var stream);
@@ -49,7 +49,7 @@ public static class SurrenderPackets
     public static PlaintextPacket Status(Team team, SurrenderStatus status, int yes, int no)
     {
         RequireTeam(team);
-        if (!Enum.IsDefined(status) || yes < 0 || no < 0 || yes + no > 10)
+        if (!Enum.IsDefined(status) || yes < 0 || no < 0 || yes + no > RosterLimits.MaxTeamPlayers)
             throw new ArgumentOutOfRangeException(nameof(status));
         using var writer = ProtocolEncoding.Writer(15, out var stream);
         writer.Write((byte)0xAE);

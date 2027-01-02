@@ -724,6 +724,7 @@ internal static class ProductionMatchComposition
         session.GroundHeight = point => navigation.HeightAt(point);
         // Batch 691b: a returning client is sent the level script's input locks again.
         session.ScriptInputLocks = () => level.InputLocks;
+        session.SimulationSpeed = () => speed.Multiplier;
         chat.Clock = () => session.Started ? session.ClockPacket((float)(session.HudTime ?? 0.0)) : null;
         // NOT RETAIL (Amber Classic): "!bug" lines (ProductionChatService.ReportBug).
         chat.BugReports = () => session.BugReported;
@@ -1112,6 +1113,15 @@ internal static class ProductionMatchComposition
                 },
             }
             : null;
+        if (abyss is not null)
+        {
+            var abyssUnitDied = combat.UnitDied;
+            combat.UnitDied = (unit, killer) =>
+            {
+                abyssUnitDied?.Invoke(unit, killer);
+                if (unit.Kind == EntityKind.Hero && killer?.Kind == EntityKind.Hero) abyss.FirstBlood(combat.CurrentTime);
+            };
+        }
         if (training is null && mapId == GameMaps.Normal)
         {
             var riftUnitDied = combat.UnitDied;

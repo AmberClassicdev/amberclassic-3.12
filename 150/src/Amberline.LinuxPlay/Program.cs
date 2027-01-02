@@ -139,6 +139,8 @@ public static class Program
         }
         AirOverlay.Configure(folders.AirCopy, AirOverlay.ParsePlatformUrl(Platform), MaestroPort, CompanionLine.RtmpPort, PlatformChatPort, ChatHost);
         Console.WriteLine(AirLobbyBots.Apply(folders.AirCopy));
+        Console.WriteLine(AirTeamSizes.Apply(folders.AirCopy));
+        Console.WriteLine(AirTeamViews.Apply(folders.AirCopy));
         // The server, started before, has put the added champion's pack into the game folder; the copy may be older than it.
         AddedChampionPack.Apply(folders.Game, folders.AirCopy, Console.WriteLine);
     }

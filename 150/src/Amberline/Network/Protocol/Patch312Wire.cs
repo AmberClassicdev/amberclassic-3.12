@@ -28,6 +28,9 @@ public static class Patch312Wire
     /// <summary>The SynchVersion of 3.12.</summary>
     public const int SynchVersionLength = 4360;
 
+    /// <summary>NOT RETAIL: the SynchVersion flag that says four more players follow it, read by the changed copy of the game alone (GameTeamSize).</summary>
+    public const byte MorePlayers = 0x80;
+
     // Interactive VO "none": 0x42 in 150, 0x4A in 3.12. The Baron and Dragon ids (0x2A, 0x2B) did not move.
     private const int NoRevealEvent = 0x4A;
 
@@ -457,15 +460,16 @@ public static class Patch312Wire
     // real icon ids, and the crests 4 and 8 alone; bits 1 and 2 are the AIR client's.
     private static byte[] SynchVersion(byte[] p, Patch150Units units)
     {
-        const int entries = 0x0A, from = 165, to = 181, version = 0x886;
-        if (p.Length != 4492) return (byte[])p.Clone();
-        var output = new byte[SynchVersionLength];
+        const int entries = 0x0A, from = 165, to = 181, version = 0x886, length = 4492, players = RosterLimits.SynchVersionPlayers;
+        var extra = (p.Length - length) / from;
+        if (extra < 0 || p.Length != length + extra * from) return (byte[])p.Clone();
+        var output = new byte[SynchVersionLength + extra * to];
         p.AsSpan(0, entries).CopyTo(output);
-        output[5] = 0x0D;
-        for (var index = 0; index < 12; index++)
+        output[5] = (byte)(0x0D | (extra > 0 ? MorePlayers : 0));
+        for (var index = 0; index < players + extra; index++)
         {
-            var source = p.AsSpan(entries + index * from, from);
-            var target = output.AsSpan(entries + index * to, to);
+            var source = p.AsSpan(index < players ? entries + index * from : length + (index - players) * from, from);
+            var target = output.AsSpan(index < players ? entries + index * to : SynchVersionLength + (index - players) * to, to);
             source[..0x97].CopyTo(target);
             var empty = BinaryPrimitives.ReadUInt64LittleEndian(source) == ulong.MaxValue;
             source.Slice(0x9B, 4).CopyTo(target[0xA7..]);
@@ -604,14 +608,15 @@ public static class Patch312Wire
     }
 
     // A float is new at 0xD (always 0). The flags were renumbered (handler 0xa70270): lock 0x20 -> 1, 0x200 -> 2, no blend 0x80 -> 4; the loop
-    // bit (1) has none. 0x1000 is this server's name for the bit 0x10 of the replays (SpellPackets.PlayRiot312Bit16).
+    // bit (1) has none. 0x1000 and 0x2000 are this server's names for the bits 0x10 and 8 of the
+    // replays (SpellPackets.PlayRiot312Bit16, PlayRiot312Bit8).
     private static byte[] PlayAnimation(byte[] p)
     {
         var output = Insert(p, 13, 4);
         var flags = U32(p, 5);
         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(5),
             ((flags & 0x20) != 0 ? 1u : 0) | ((flags & 0x200) != 0 ? 2u : 0) | ((flags & 0x80) != 0 ? 4u : 0) |
-            ((flags & SpellPackets.PlayRiot312Bit16) != 0 ? 0x10u : 0));
+            ((flags & SpellPackets.PlayRiot312Bit16) != 0 ? 0x10u : 0) | ((flags & SpellPackets.PlayRiot312Bit8) != 0 ? 8u : 0));
         return output;
     }
 

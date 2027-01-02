@@ -188,11 +188,17 @@ internal sealed class ProductionChatService : ISessionChatService
                     : Array.Empty<SessionOutboundPacket>();
             // The packets of a debug command go to the author's own connection only, after the reply.
             var debug = new List<PlaintextPacket>();
+            var speed = _speed.Multiplier;
             var reply = allowCommands ? HandleCommand(participant, text, debug) : "The match is paused."u8.ToArray();
+            // /speed runs the match faster for every seat: each client's game clock follows (SetFrequency), or it walks every unit at 1x and
+            // each new route pulls the unit to the server's. The clock itself is set again by the host (ClockResyncPending).
+            var frequency = _speed.Multiplier == speed ? null : SpawnPackets.SetFrequency((float)_speed.Multiplier);
             return participant.ConnectionId is long connectionId
                 ? [new SessionOutboundPacket(connectionId,
                     ChatPackets.Envelope(participant.ClientId, teamChat, reply)),
-                    .. debug.Select(packet => new SessionOutboundPacket(connectionId, packet))]
+                    .. debug.Select(packet => new SessionOutboundPacket(connectionId, packet)),
+                    .. frequency is null ? [] : participants.Where(seat => seat.Spawned && seat.Ready && seat.ConnectionId is not null)
+                        .Select(seat => new SessionOutboundPacket(seat.ConnectionId!.Value, frequency))]
                 : Array.Empty<SessionOutboundPacket>();
         }
 

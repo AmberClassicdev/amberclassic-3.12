@@ -53,7 +53,7 @@ public sealed partial class UtilityBrain
         }
         _planWhy = _errand.Why;
         if (_errand.Kind == TeamMind.Errand.Defend) _plan = Plan.Defend;
-        else if (_errand.Kind == TeamMind.Errand.Press || _errand.Why == "group") _plan = Plan.Group;
+        else if (_errand.Kind == TeamMind.Errand.Press || _errand.Why is "group" or "people") _plan = Plan.Group;
         TakeLane(o, _errand.Lane);
         _planLane = _plan == Plan.None ? -1 : _errand.Lane;
     }
@@ -224,6 +224,94 @@ public sealed partial class UtilityBrain
         return true;
     }
 
+    /// <summary>BotTuning.MindsTheWay holds here: the Rift, in a team with people.</summary>
+    private bool MindsWay(Observation o) => Tuning.MindsTheWay && Minded(o) && o.Lanes.Count == 3 && o.Allies.Any(a => a.Player);
+
+    /// <summary>On its walk home with an enemy hero within 1200 (BotTuning.MindsTheWay).</summary>
+    private bool WalksHomeUnderThreat(Observation o) => MindsWay(o) && _rest == Rest.Returning && !o.Self.Unit.Recalling &&
+        o.Enemies.Any(e => !e.Dead && e.Kind == UnitKind.Hero && Distance(e.Position, o.Self.Unit.Position) < 1200.0);
+
+    /// <summary>The lane phase over, in a team with people, with fewer than two of its team within 1600.</summary>
+    private bool AloneAmongPeople(Observation o) => Tuning.CountsPeople && o.Lanes.Count == 3 && o.Allies.Any(a => a.Player) &&
+        o.Allies.Count(a => !a.Dead && Distance(a.Position, o.Self.Unit.Position) < 1600.0) < 2;
+
+    private Position2? _round;
+    private (Position2 Goal, double At) _roundFor = (default, -100.0);
+
+    /// <summary>From far off its lane, the way over the map's grid to its place there, dearer near the enemies in sight and their turrets.</summary>
+    private Position2? WayRound(Observation o, Position2 goal, bool anywhere = false)
+    {
+        var me = o.Self.Unit;
+        if (!MindsWay(o) || o.Mind!.Laning || o.Walks is not { } grid || !anywhere && !OffLane(o, me.Position)) return null;
+        if (_round is null || o.Time - _roundFor.At >= 0.6 || Distance(_roundFor.Goal, goal) > 600.0 || Distance(_round.Value, me.Position) < 150.0)
+        {
+            _round = grid.Route(me.Position, goal, Dearer(o, o.Enemies.Where(e => !e.Dead).ToList()), 900.0);
+            _roundFor = (goal, o.Time);
+        }
+        return _round;
+    }
+
+    /// <summary>What a cell of the grid costs: more the nearer the enemy heroes and within the enemy turrets' reach.</summary>
+    private static Func<Position2, double> Dearer(Observation o, List<UnitView> foes)
+    {
+        var towers = o.Structures.Where(s => s.Team != o.Self.Unit.Team && !s.Dead && s.Kind == UnitKind.Turret).ToList();
+        return p =>
+        {
+            var price = 1.0;
+            foreach (var e in foes)
+            {
+                var reach = Math.Max(e.AttackRange, 500.0) + 350.0;
+                var gap = Distance(e.Position, p);
+                if (gap < reach) price += 8.0 * (1.0 - gap / reach) + 1.0;
+            }
+            foreach (var t in towers) if (Distance(t.Position, p) < t.AttackRange + 150.0) price += 6.0;
+            return price;
+        };
+    }
+
+    private double _firedBack = -100.0;
+
+    /// <summary>
+    /// A ranged bot on its retreat stops for one swing (BotTuning.FiresBack): at the weakest hero in its reach, else at a minion it kills, when no enemy
+    /// hero can hit it in the half second it takes: each is out of his own reach by the way he walks meanwhile, or, for a healthy bot, busy with another.
+    /// </summary>
+    private bool FiresBack(Observation o, List<BrainAction> acts)
+    {
+        var me = o.Self.Unit;
+        if (!Tuning.FiresBack || o.Lanes.Count != 3 || me.Melee || me.AttackRange <= 300.0 || o.Self.Casting || me.Immobile || me.HealthFraction < 0.25 ||
+            MinimalBrain.TurretTargetsMe(o) || UnderEnemyTurret(o, me.Position, 0.0)) return false;
+        foreach (var e in o.Enemies)
+        {
+            if (e.Dead || e.Immobile) continue;
+            var gap = Distance(e.Position, me.Position) - e.AttackRange - e.Radius - me.Radius;
+            if (gap < 0.5 * e.MoveSpeed && !(me.HealthFraction >= 0.5 && gap > -300.0 && !e.Melee && e.AttackTarget != 0 && e.AttackTarget != me.Id)) return false;
+        }
+        if (o.Self.AttackWindup && o.Time - _firedBack < 1.0)
+        {
+            Task = "fire-back";
+            return true;
+        }
+        if (o.Self.AttackWait > 0.1) return false;
+        var target = o.Enemies.Where(e => !e.Dead && e.Visible && e.Targetable && Distance(e.Position, me.Position) <= me.AttackRange + me.Radius + e.Radius - 10.0)
+            .OrderBy(e => e.Health).FirstOrDefault() ?? DueInReach(o);
+        if (target is null) return false;
+        Task = "fire-back";
+        _firedBack = o.Time;
+        Attack(o, target.Id, target.Position, acts);
+        return true;
+    }
+
+    /// <summary>A minion of its lane in its reach that a swing kills now; of several, the one lost first.</summary>
+    private UnitView? DueInReach(Observation o)
+    {
+        var me = o.Self.Unit;
+        UnitView? due = null;
+        foreach (var m in o.Minions)
+            if (m.Team != me.Team && !m.Dead && m.Targetable && Hittable(o, m) && Distance(m.Position, me.Position) <= me.AttackRange + me.Radius + m.Radius &&
+                LastHitNow(me, m) && !Slips(m.Id) && (due is null || LostSooner(m, due))) due = m;
+        return due;
+    }
+
     private Position2? _way;
     private double _wayAt = -100.0;
 
@@ -247,19 +335,7 @@ public sealed partial class UtilityBrain
                     .OrderBy(s => Distance(s.Position, me.Position)).Select(s => (Position2?)Toward(s.Position, o.OwnFountain, 250.0)).FirstOrDefault()
                     ?? o.OwnFountain;
             if (Distance(goal, me.Position) < 400.0) goal = o.OwnFountain;
-            var towers = o.Structures.Where(s => s.Team != me.Team && !s.Dead && s.Kind == UnitKind.Turret).ToList();
-            _way = grid.Route(me.Position, goal, p =>
-            {
-                var price = 1.0;
-                foreach (var e in foes)
-                {
-                    var reach = Math.Max(e.AttackRange, 500.0) + 350.0;
-                    var gap = Distance(e.Position, p);
-                    if (gap < reach) price += 8.0 * (1.0 - gap / reach) + 1.0;
-                }
-                foreach (var t in towers) if (Distance(t.Position, p) < t.AttackRange + 150.0) price += 6.0;
-                return price;
-            }, 600.0);
+            _way = grid.Route(me.Position, goal, Dearer(o, foes), 600.0);
         }
         if (_way is not { } way) return false;
         Move(o, way, acts);

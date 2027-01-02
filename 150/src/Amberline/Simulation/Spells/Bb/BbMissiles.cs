@@ -180,8 +180,12 @@ internal sealed class BbMissileFlight
     /// flown since the last run, at the point of the path where that distance was reached. Reconstruction: when the first run happens (here
     /// after the first interval, not at the launch) and whether the distance is counted along the path are server-only.
     /// <paramref name="before"/> runs ahead of each update with the distance flown in this step: the line's hits up to that point.
+    /// <paramref name="lead"/> puts the point of an update that much further along the way, <paramref name="reach"/> being what is left of it at the
+    /// start of this step: an update past the end does not run. 3.11 and 3.12 replays: the first update of a line stands one step of its flight
+    /// beyond the interval and the next ones an interval apart (Righteous Gust 217 then 175 apart, 38 casts; The Equalizer 233 then 180, 11 casts;
+    /// Void Ooze 172 then 125; Duskbringer 247 then 200).
     /// </summary>
-    public void Move(Position2 to, Entity? target = null, Action<double>? before = null)
+    public void Move(Position2 to, Entity? target = null, Action<double>? before = null, double lead = 0.0, double reach = double.PositiveInfinity)
     {
         var from = Position;
         Position = to;
@@ -192,10 +196,11 @@ internal sealed class BbMissileFlight
         {
             flown += _interval - _sinceUpdate;
             _sinceUpdate = 0.0;
-            var fraction = length <= 1e-9 ? 1.0 : Math.Min(1.0, flown / length);
+            var fraction = length <= 1e-9 ? 1.0 : Math.Min(1.0, flown / length) + lead / length;
             var here = new Position2(from.X + (to.X - from.X) * fraction, from.Z + (to.Z - from.Z) * fraction);
             before?.Invoke(flown);
             if (Destroyed) break;
+            if (flown + lead > reach + 1e-6) continue;
             _host.Router.RunMissileUpdate(this, here, target);
         }
         if (!Destroyed) _sinceUpdate = Math.Max(0.0, _sinceUpdate + length - flown);

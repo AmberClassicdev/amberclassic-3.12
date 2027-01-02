@@ -227,8 +227,17 @@ public static class SessionChecks
                 TestAssert.Equal((byte)slot, participants[slot].SpawnPositionIndex);
             }
         }
+        // NOT RETAIL (RosterLimits): six to eight a side stand apart.
+        foreach (var team in new[] { Team.Order, Team.Chaos })
+            for (var size = 6; size <= RosterLimits.MaxTeamPlayers; size++)
+            {
+                var places = Enumerable.Range(0, size).Select(slot => MapDefinitions.InitialHeroSpawn(team, size, slot).Position).ToArray();
+                for (var a = 0; a < size; a++)
+                    for (var b = 0; b < a; b++)
+                        TestAssert.True(Math.Pow(places[a].X - places[b].X, 2) + Math.Pow(places[a].Z - places[b].Z, 2) > 130 * 130, $"{team}, {size} players: {a} and {b}");
+            }
         TestAssert.Throws<ArgumentOutOfRangeException>(() => MapDefinitions.InitialHeroSpawn(Team.Order, 0, 0));
-        TestAssert.Throws<ArgumentOutOfRangeException>(() => MapDefinitions.InitialHeroSpawn(Team.Order, 6, 0));
+        TestAssert.Throws<ArgumentOutOfRangeException>(() => MapDefinitions.InitialHeroSpawn(Team.Order, RosterLimits.MaxTeamPlayers + 1, 0));
         TestAssert.Throws<ArgumentOutOfRangeException>(() => MapDefinitions.InitialHeroSpawn(Team.Order, 2, 2));
         TestAssert.Throws<ArgumentOutOfRangeException>(() => MapDefinitions.InitialHeroSpawn(Team.Order, 2, -1));
     }

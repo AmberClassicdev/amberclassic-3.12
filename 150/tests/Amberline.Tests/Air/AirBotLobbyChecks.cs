@@ -168,14 +168,15 @@ public static class AirBotLobbyChecks
             var cases = PlatformStoreCalendar.OpenMapIds.SelectMany(map => types.Select(type => (Map: map, Type: type))).ToArray();
             TestAssert.True(new[] { 1, 8, 10 }.All(map => cases.Any(c => c.Map == map)), "the stock maps this server loads are offered");
             var number = 0;
-            foreach (var (map, type) in cases)
+            // The map's own size, then eight a side (NOT RETAIL, RosterLimits).
+            foreach (var (map, type, size) in cases.Select(c => (c.Map, c.Type, PlatformStoreCalendar.MaxSlotsOf(c.Map)))
+                         .Concat(PlatformStoreCalendar.OpenMapIds.Select(map => (map, AirGameDtos.BlindPickConfigId, RosterLimits.MaxPlayers))))
             {
-                var what = $"map {map}, pick type {type}";
+                var what = $"map {map}, pick type {type}, {size} places";
                 var owner = accounts.RegisterPublic($"byhand{number}", "testing-password", $"By Hand {number++}");
-                var size = PlatformStoreCalendar.MaxSlotsOf(map);
                 var lobby = Id(games.Create(owner, $"By hand {map} {type}", "", map, size, type, GameMaps.ModeOf(map), "NONE"));
                 var order = Roster.Take(size / 2 - 1).ToArray();
-                var chaos = Roster.Skip(5).Take(size / 2).ToArray();
+                var chaos = Roster.Skip(size > Roster.Length ? 2 : 5).Take(size / 2).ToArray();
                 foreach (var champion in order) games.AddBot(owner.Id, champion, Team.Order, 0);
                 foreach (var champion in chaos) games.AddBot(owner.Id, champion, Team.Chaos, 0);
                 games.RemoveBot(owner.Id, chaos[0], Team.Chaos);

@@ -119,6 +119,88 @@ public static class Air312Checks
     }
 
     /// <summary>
+    /// Rerolls (NOT RETAIL in a custom game): an All Random custom game gives each player two. The participants carry them, each roll draws a
+    /// champion nobody holds and the player has not given back, and a refusal uses none.
+    /// </summary>
+    [Check("server.air312-all-random-custom-game-has-two-rerolls")]
+    public static void AllRandomHasTwoRerolls() => RerollsAsync().GetAwaiter().GetResult();
+
+    private static async Task RerollsAsync()
+    {
+        var root = TemporaryDirectory("league-air312-rerolls");
+        try
+        {
+            await using var rig = new AirPartyQueueChecks.Rig(root);
+            var (one, two) = (rig.SignIn("reroll312one"), rig.SignIn("reroll312two"));
+            object? Call(PlatformAccount who, string operation) => rig.Rpc.Route(who.Username, "lcdsRerollService", operation, []);
+            string Refused(Action call) { try { call(); return ""; } catch (AirFault fault) { return fault.ErrorCode; } }
+            const string Critical = "championSelection_rerollCriticalError";
+            AsObject Create(PlatformAccount owner, int config)
+            {
+                var made = (AsObject)rig.Games.Create(rig.Accounts.Get(owner.Id), "Rerolls " + config, "", 1, 4, config, "CLASSIC", "NONE");
+                rig.Games.AddBot(owner.Id, 1, Amberline.Core.Team.Chaos, 0);
+                return (AsObject)rig.Games.Get(owner.Id, Convert.ToInt32(made["id"]));
+            }
+            AsObject Game(PlatformAccount who, int game) => (AsObject)rig.Games.Get(who.Id, game);
+            AsObject Seat(PlatformAccount who, int game) => new[] { "teamOne", "teamTwo" }.SelectMany(team => ((ArrayCollection)Game(who, game)[team]).Cast<AsObject>())
+                .Single(row => row.ContainsKey("summonerId") && Convert.ToInt64(row["summonerId"]) == who.SummonerId);
+            int[] Champions(PlatformAccount who, int game) => ((ArrayCollection)Game(who, game)["playerChampionSelections"]).Cast<AsObject>()
+                .Select(row => Convert.ToInt32(row["championId"])).ToArray();
+
+            var id = Convert.ToInt32(Create(one, AirGameDtos.AllRandomConfigId)["id"]);
+            rig.Games.Join(rig.Accounts.Get(two.Id), id, "");
+            TestAssert.Equal("com.riotgames.platform.game.PlayerParticipant", Seat(one, id).TypeName, "no reroll in the lobby");
+            TestAssert.Equal(Critical, Refused(() => Call(one, "roll")), "nor a roll before the selection");
+            rig.Games.Start(one.Id, id, Convert.ToInt64(Game(one, id)["optimisticLock"]));
+            Air170WireChecks.RequireClientShapes(Game(one, id), "GameDTO");
+            var seat = Seat(one, id);
+            TestAssert.Equal("com.riotgames.platform.reroll.pojo.AramPlayerParticipant", seat.TypeName, "the type that shows the client's button");
+            TestAssert.Equal(2, ((AsObject)seat["pointSummary"])["numberOfRolls"]);
+            TestAssert.Equal(2, ((AsObject)Call(one, "getPointsBalance")!)["numberOfRolls"]);
+            // The client reads its rerolls from the row that says it is its own: each player's push names that player alone.
+            string[] Named(PlatformAccount who) => new[] { "teamOne", "teamTwo" }
+                .SelectMany(team => ((ArrayCollection)rig.Pushed.Last(push => push.Account == who.Id && push.Body.ContainsKey(team)).Body[team]).Cast<AsObject>())
+                .Where(row => row.TryGetValue("isMe", out var mine) && mine is true).Select(row => (string)row["summonerInternalName"]).ToArray();
+            TestAssert.Equal(new[] { AirGameDtos.InternalName(one) }, Named(one));
+            TestAssert.Equal(new[] { AirGameDtos.InternalName(two) }, Named(two));
+
+            var seen = new List<int> { Mine() };
+            int Mine() => ((ArrayCollection)Game(one, id)["playerChampionSelections"]).Cast<AsObject>()
+                .Where(row => (string)row["summonerInternalName"] == AirGameDtos.InternalName(one)).Select(row => Convert.ToInt32(row["championId"])).Single();
+            for (var left = 1; left >= 0; left--)
+            {
+                var others = Champions(one, id).Where(champion => champion != seen[^1]).Order().ToArray();
+                rig.Pushed.Clear();
+                var roll = (AsObject)Call(one, "roll")!;
+                Air170WireChecks.RequireClientShapes(roll, "RollResult");
+                TestAssert.Equal(Mine(), Convert.ToInt32(roll["championId"]), "the answer names the new champion");
+                TestAssert.False(seen.Contains(Mine()) || others.Contains(Mine()), "one nobody holds, and not one given back");
+                TestAssert.Equal(others, Champions(one, id).Where(champion => champion != Mine()).Order().ToArray(), "nobody else's changes");
+                TestAssert.Equal(left, ((AsObject)roll["pointSummary"])["numberOfRolls"]);
+                TestAssert.True(rig.Pushed.Any(push => push.Account == two.Id), "the other player is told");
+                seen.Add(Mine());
+            }
+            TestAssert.Equal(Critical, Refused(() => Call(one, "roll")), "a third is refused");
+            TestAssert.Equal(seen[^1], Mine(), "and changes nothing");
+            TestAssert.Equal(2, ((AsObject)Call(two, "getPointsBalance")!)["numberOfRolls"], "each player has their own");
+            rig.Clock.Now = rig.Clock.Now.AddSeconds(PlatformGames.AllRandomPostPickServerSeconds);
+            TestAssert.Equal(Critical, Refused(() => Call(two, "roll")), "none once the time is up");
+            var last = AirGameDtos.ChampionNames[seen[^1]];
+            rig.Games.Tick();
+            var roster = Amberline.Server.MatchRoster.Read(Directory.EnumerateFiles(Path.Combine(root, "games"), "roster.json", SearchOption.AllDirectories).Single());
+            TestAssert.Equal(last, roster.Single(seated => seated.PlayerId == (int)one.SummonerId).Champion, "the game starts with the last one drawn");
+
+            var blindOwner = rig.SignIn("reroll312blind");
+            var blind = Create(blindOwner, AirGameDtos.BlindPickConfigId);
+            id = Convert.ToInt32(blind["id"]);
+            rig.Games.Start(blindOwner.Id, id, Convert.ToInt64(blind["optimisticLock"]));
+            TestAssert.Equal("com.riotgames.platform.game.PlayerParticipant", Seat(blindOwner, id).TypeName, "blind pick keeps its Lock In button");
+            TestAssert.Equal(Critical, Refused(() => Call(blindOwner, "roll")), "and has no reroll");
+        }
+        finally { DeleteDirectory(root); }
+    }
+
+    /// <summary>
     /// The calls AIR 3.12 makes by itself for what this server does not have: its league places (after every game), and the rerolls (its own
     /// profile), whose only quiet refusal is ServiceNotAvailableException.
     /// </summary>

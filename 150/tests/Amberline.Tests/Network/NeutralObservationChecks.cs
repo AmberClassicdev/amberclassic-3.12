@@ -261,6 +261,60 @@ public static class NeutralObservationChecks
             "fogged observers receive no additional visibility leave on hidden death");
         TestAssert.True(campIds.All(chaos.View.Known.Contains),
             "the hidden observer retains every real camp member registration");
+        TestAssert.Equal((byte)0, orderEmpty[0].Plaintext.Span[13], "the clearing team is told who cleared it");
+
+        // Riot's servers named no champion to a team that found the cleared camp later (state bit 0; bit 1 is the Chaos recipient).
+        chaosHero.Position = new Position2(camp.GroupPosition.X, camp.GroupPosition.Z);
+        chaosCapture.Clear();
+        runtime.Delivery.Flush();
+        var found = EmptyPackets(chaosCapture.Packets);
+        TestAssert.Equal(1, found.Count, "the other team learns when it finds the camp");
+        TestAssert.Equal((byte)3, found[0].Plaintext.Span[13], "and is not told who cleared it");
+    }
+
+    [Check("neutral.312-clearing-team-learns-at-once")]
+    public static void TheClearingTeamLearnsWithoutSeeingTheCamp()
+    {
+        foreach (var team in new[] { Team.Order, Team.Chaos })
+        {
+            var world = new WorldState();
+            var camp = NeutralDefinitions.Camps[1];
+            var far = new Position2(14_000, 14_000);
+            var killer = world.Register(new Entity(world.Allocate(UnitType.Hero), EntityKind.Hero, UnitType.Hero, team, far));
+            var enemyTeam = team == Team.Order ? Team.Chaos : Team.Order;
+            var enemy = world.Register(new Entity(world.Allocate(UnitType.Hero), EntityKind.Hero, UnitType.Hero, enemyTeam, far));
+            var scheduler = new JungleScheduler(world, GameData.Default, campIds: [1]);
+            scheduler.Start();
+            scheduler.Tick(115.0);
+            var members = scheduler.MembersForCamp(1).ToArray();
+            var delivery = new ReplicationDelivery(world, Services(), new OpenVisionEnvironment(),
+                _ => Array.Empty<VisionProvider>(), (_, _) => false) { NeutralCamps = scheduler.Camps };
+            var own = new CaptureTransport();
+            var other = new CaptureTransport();
+            var ownObserver = new ReplicationObserver(1, team, killer.NetId, own, clientId: 0);
+            var otherObserver = new ReplicationObserver(2, enemyTeam, enemy.NetId, other, clientId: 1);
+            delivery.AddObserver(ownObserver);
+            delivery.AddObserver(otherObserver);
+            foreach (var member in members)
+            {
+                ownObserver.View.Known.Add(member.NetId);
+                otherObserver.View.Known.Add(member.NetId);
+            }
+            delivery.Flush();
+            foreach (var member in members)
+            {
+                member.Entity.Alive = false;
+                member.Entity.Health = 0.0;
+                scheduler.OnDeath(member.Entity, 120.0, team, killer.NetId);
+            }
+            own.Clear();
+            other.Clear();
+            delivery.Flush();
+            var empty = EmptyPackets(own.Packets);
+            TestAssert.Equal(1, empty.Count, $"{team}: the clearing team learns at once, out of sight of the camp");
+            TestAssert.Equal((byte)(team == Team.Chaos ? 2 : 0), empty[0].Plaintext.Span[13], $"{team}: state");
+            TestAssert.Equal(0, EmptyPackets(other.Packets).Count, $"{team}: the other team does not");
+        }
     }
 
     [Check("neutral.production-reveal-stats-speed")]

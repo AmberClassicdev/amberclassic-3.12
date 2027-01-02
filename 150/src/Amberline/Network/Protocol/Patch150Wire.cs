@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Amberline.Core;
 
 namespace Amberline.Network.Protocol;
 
@@ -139,7 +140,9 @@ public static class Patch150Wire
         if (opcode == 0xCC && p.Length == 14 && units.CampKiller is { } campKiller)
         {
             var empty = p.ToArray();
-            BinaryPrimitives.WriteUInt32LittleEndian(empty.AsSpan(5), campKiller(BinaryPrimitives.ReadInt32LittleEndian(p[9..])));
+            // A team that finds the camp later is not told who cleared it (state bit 0, SpawnPackets.NeutralCampEmpty).
+            BinaryPrimitives.WriteUInt32LittleEndian(empty.AsSpan(5),
+                (p[13] & 1) != 0 ? 0u : campKiller(BinaryPrimitives.ReadInt32LittleEndian(p[9..])));
             empty[0] = 0xC0;
             return empty;
         }
@@ -563,13 +566,15 @@ public static class Patch150Wire
     // stats endpoint's last byte becomes four.
     private static byte[] SynchVersion(ReadOnlySpan<byte> p)
     {
-        if (p.Length != LoadingPackets.SynchVersionLength) return p.ToArray();
-        var output = new byte[4492];
+        const int players = RosterLimits.SynchVersionPlayers;
+        var extra = (p.Length - LoadingPackets.SynchVersionLength) / 159;
+        if (extra < 0 || p.Length != LoadingPackets.SynchVersionLength + extra * 159) return p.ToArray();
+        var output = new byte[4492 + extra * 165];
         p[..0x0A].CopyTo(output);
-        for (var index = 0; index < 12; index++)
+        for (var index = 0; index < players + extra; index++)
         {
-            var from = p.Slice(0x0A + index * 159, 159);
-            var to = output.AsSpan(0x0A + index * 165, 165);
+            var from = p.Slice(index < players ? 0x0A + index * 159 : LoadingPackets.SynchVersionLength + (index - players) * 159, 159);
+            var to = output.AsSpan(index < players ? 0x0A + index * 165 : 4492 + (index - players) * 165, 165);
             from[..0x97].CopyTo(to);
             from[0x97..].CopyTo(to[0x9B..]);
         }
@@ -746,6 +751,8 @@ public static class Patch150Wire
         var looping = text.Equals("Open", StringComparison.OrdinalIgnoreCase) ||
             // The Howling Abyss' chains, banner and poros (3.11 ARAM replays: 1 for every wind and idle clip, 2 for the breaks).
             text.Contains("wind_", StringComparison.OrdinalIgnoreCase) ||
+            // Its far bridge is the one break sent with 1 (the three replays).
+            text.Equals("break1", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Idle", StringComparison.OrdinalIgnoreCase) || text.StartsWith("Peck", StringComparison.OrdinalIgnoreCase);
         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(0x51), looping ? 1u : 2u);
         return output;

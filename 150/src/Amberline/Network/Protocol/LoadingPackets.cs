@@ -190,7 +190,8 @@ public static class LoadingPackets
         var chaos = roster.Where(player => player.TeamId == 200).Select(player => player.PlayerId).ToArray();
         var packets = new List<PlaintextPacket>(1 + roster.Length * 2)
         {
-            TeamRosterUpdate(order, chaos)
+            // Six places a side, as retail; a larger side takes as many as it has (RosterLimits).
+            TeamRosterUpdate(order, chaos, (uint)Math.Max(6, order.Length), (uint)Math.Max(6, chaos.Length))
         };
         foreach (var player in roster)
         {
@@ -229,22 +230,35 @@ public static class LoadingPackets
         writer.Write(LeagueProtocolConstants.VariantNetId);
         writer.Write((byte)1);
         writer.Write(mapId);
-        foreach (var player in roster)
+        foreach (var player in roster.Take(RosterLimits.SynchVersionPlayers))
             WritePlayerLiteInfo(writer, player);
-        for (var index = roster.Length; index < 12; index++)
+        for (var index = roster.Length; index < RosterLimits.SynchVersionPlayers; index++)
             WriteEmptyPlayerLiteInfo(writer);
         ProtocolEncoding.WriteFixedAscii(writer, version, 256, 255);
         ProtocolEncoding.WriteFixedAscii(writer, GameMaps.ClientModeOf(mapId, mode ?? GameMaps.ModeOf(mapId)), 128, 127);
         // The ranked team names and tags (2 x (25 + 7)) and the stats endpoint (1024 + 1024 + 2 + 1), all empty.
         writer.Write(new byte[2 * (25 + 7) + 1024 + 1024 + 2 + 1]);
+        // NOT RETAIL: the players past the twelfth, for the changed copy of the game (RosterLimits). Without them the packet is the client's own.
+        var extra = ExtraPlayers(roster);
+        for (var index = 0; index < extra; index++)
+            if (RosterLimits.SynchVersionPlayers + index < roster.Length) WritePlayerLiteInfo(writer, roster[RosterLimits.SynchVersionPlayers + index]);
+            else WriteEmptyPlayerLiteInfo(writer);
         writer.Flush();
-        RequireLength(stream, SynchVersionLength, nameof(SynchVersionS2C));
+        RequireLength(stream, SynchVersionLength + extra * PlayerLiteInfoLength, nameof(SynchVersionS2C));
         return ProtocolEncoding.Packet(
             LeagueProtocolConstants.VariantChannel,
             ProtocolEncoding.Finish(stream),
             encrypt: true,
             LeaguePacketReliability.Reliable);
     }
+
+    /// <summary>
+    /// The entries that follow a SynchVersion: none while both sides have five players at most, else all the places left up to
+    /// <see cref="RosterLimits.MaxPlayers"/>, empty ones included: their presence is what gives the game its interface for large teams.
+    /// </summary>
+    public static int ExtraPlayers(IReadOnlyCollection<LeagueLoadingPlayer> roster) =>
+        roster.Count > RosterLimits.SynchVersionPlayers || roster.GroupBy(player => player.TeamId).Any(team => team.Count() > RosterLimits.PlacedTeamPlayers)
+            ? RosterLimits.MaxPlayers - RosterLimits.SynchVersionPlayers : 0;
 
     /// <summary>132 SynchVersionS2C's size, 0x1141 bytes.</summary>
     public const int SynchVersionLength = 4417;
@@ -318,8 +332,8 @@ public static class LoadingPackets
         {
             new LeagueLoadingPlayer(defaultPlayerId, defaultName, defaultChampion, 100)
         };
-        if (normalized.Length is < 1 or > 12)
-            throw new ArgumentOutOfRangeException(nameof(players), "A loading roster must contain 1 to 12 players.");
+        if (normalized.Length is < 1 or > RosterLimits.MaxPlayers)
+            throw new ArgumentOutOfRangeException(nameof(players), $"A loading roster must contain 1 to {RosterLimits.MaxPlayers} players.");
 
         var ids = new HashSet<ulong>();
         for (var index = 0; index < normalized.Length; index++)

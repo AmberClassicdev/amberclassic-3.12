@@ -103,6 +103,16 @@ public sealed class NeutralCampState
     /// NeutralCampEmpty (replays of October 2012), whose client plays its "camp cleared" voice (0x865590, Interactive3DClearNeutralCamp).
     /// </summary>
     public uint LastKillerNetId { get; internal set; }
+
+    /// <summary>The team of <see cref="LastKillerNetId"/>; Neutral when no champion made the kill.</summary>
+    public Team LastKillerTeam { get; internal set; } = Team.Neutral;
+
+    /// <summary>
+    /// True until the delivery that follows the last death has gone out: a team that sees the death learns of the empty camp at once and is told
+    /// who cleared it; one that finds the camp later is not (see ReplicationDelivery.RefreshNeutralEmpty).
+    /// </summary>
+    public bool JustEmptied { get; internal set; }
+
     /// <summary>
     /// Teams that have learned this generation is empty.  This is deliberately
     /// separate from each observer's delivery cursor: every eligible teammate

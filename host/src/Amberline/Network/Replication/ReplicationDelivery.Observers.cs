@@ -227,6 +227,7 @@ public sealed partial class ReplicationDelivery
                 SendAll(observer, reveal);
                 if (!Services.StatsBeforeReveal(entity))
                     SendFreshReplication(observer, Services.BuildEntityStats(entity, observer));
+                if (netId != observer.HeroNetId && RunningChannel(entity, observer) is { } channel) Send(observer, channel);
                 // Batch 952: a snapshot add of a buff this client still holds (a stack or a renewal it missed in fog) goes out as the live path
                 // sends it, a count update (0x1F) or a renewal (0x32): every add replays the buff's OnBuffActivate sound and voice on the stock
                 // client, and the two silent forms change the held copy. A buff the client does not hold
@@ -348,12 +349,17 @@ public sealed partial class ReplicationDelivery
                 deliveredGeneration == camp.SpawnCycles)
                 continue;
 
+            // Riot's servers (41 replays of 3.11 to 3.13, 1113 of these packets on Summoner's Rift) told the clearing champion's team in the
+            // moment of the last death every time (920 of 920), wherever that team stood. The other team was told at once, with the
+            // champion's name, when it saw the death (40), and otherwise when it found the camp, without a name (153).
+            var cleared = camp.JustEmptied && camp.LastKillerNetId != 0 && camp.LastKillerTeam == observer.Team;
+
             // The camp marker's line-of-sight test: a unit of the team sees the camp marker within 1000, the
             // walk starting its PathfindingCollisionRadius + 200 out (NavigationGrid.CampMarkerLineOfSightTest). The test takes a unit,
             // so a perception bubble without one (the shop, a timed bubble) does not see the marker.
             var group = camp.CurrentGroupPosition;
             var marker = new Position2(group.X, group.Z);
-            var currentlyVisible = World.Entities.Values.Any(unit => unit.Team == observer.Team &&
+            var currentlyVisible = cleared || World.Entities.Values.Any(unit => unit.Team == observer.Team &&
                 VisibilityRules.TerrainVisionRange(unit) > 0.0 &&
                 Environment.CampMarkerLineOfSightTest(unit.Position, unit.SelectionRadius,
                     Math.Max(0.0, unit.PathfindingRadius ?? unit.Radius), marker));
@@ -361,7 +367,8 @@ public sealed partial class ReplicationDelivery
                 continue;
 
             Send(observer, SpawnPackets.NeutralCampEmpty(
-                clientId, camp.Definition.Number, state: false));
+                clientId, camp.Definition.Number, state: !camp.JustEmptied || camp.LastKillerNetId == 0,
+                chaos: observer.Team == Team.Chaos));
             observer.View.NeutralEmptyGenerations[camp.Definition.Number] = camp.SpawnCycles;
             camp.MarkEmptyObserved(observer.Team);
         }

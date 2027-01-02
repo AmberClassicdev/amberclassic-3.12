@@ -84,8 +84,8 @@ public sealed class SessionSpawnService
         var heroes = new List<Entity>(participants.Count);
         var teamSizes = participants.GroupBy(member => member.Team)
             .ToDictionary(group => group.Key, group => group.Count());
-        if (teamSizes.Values.Any(count => count > 5))
-            throw new ArgumentException("Map1 supports at most five heroes per team.", nameof(participants));
+        if (teamSizes.Values.Any(count => count > RosterLimits.MaxTeamPlayers))
+            throw new ArgumentException($"A match supports at most {RosterLimits.MaxTeamPlayers} heroes per team.", nameof(participants));
         var teamIndices = new Dictionary<Team, byte>();
         foreach (var participant in participants)
         {

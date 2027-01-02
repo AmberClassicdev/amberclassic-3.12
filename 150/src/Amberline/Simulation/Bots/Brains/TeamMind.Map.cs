@@ -257,6 +257,8 @@ public sealed partial class TeamMind
 
         _racing = Racing(o, alive);
         _steady = !Laning && lanes.Count == 3;
+        _people = _steady && _tuning.CountsPeople ? alive.Where(u => u.Player && !u.Recalling).ToList() : [];
+        _band = Band(o);
         // One already on it stays on it, hurt or not, while he can fight.
         if (_steady) fit.AddRange(alive.Where(u => u.HealthFraction is >= 0.25 and < 0.4 && !u.Recalling && OrdersOf(u.Id).Kind is Errand.Press or Errand.Boss));
         if (_steady)
@@ -549,6 +551,8 @@ public sealed partial class TeamMind
             // The nexus ends the game: it is struck to the end, whoever comes, if it falls before those who strike it do.
             var end = s.Kind == UnitKind.Nexus && s.Targetable && (_racing || done - arrive < 0.6 * Outlasts(units.Select(u => Strength(u)), [.. all, .. ghosts]));
             if (heroes > 0 && !finish && !end && Later(o, s, lanes)) continue;
+            // A bot does not strike a defended structure by itself while the people of its team go about together elsewhere.
+            if (heroes > 0 && going.Count < 2 && !finish && !end && _band is { } band && MinimalBrain.Distance(band, s.Position) > 2500.0) continue;
             var alone = going.Count < (Laning ? 1 : 2) && Lead < 2 && heroes > 0 && !finish && !end;
             // Between two waves a siege begun waits out of the turret's reach: its shots are no loss, nor a reason to go elsewhere. Counted whole
             // against them each time a wave died, they turned a team of five from a turret to the next lane and back three times in fifteen seconds.

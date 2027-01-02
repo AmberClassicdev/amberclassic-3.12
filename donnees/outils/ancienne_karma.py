@@ -102,6 +102,15 @@ def animations(octets, manifeste, dossier, squelette):
     return bytes(sortie)
 
 
+def en_boucle(octets, nom):
+    """Le .blnd où l'animation nommée se répète. Une animation y est : taille, drapeaux, place, 0x14, 0x1C, nom ; le drapeau 2 la répète.
+    Celle de l'ancienne Karma pendant une capture (« Channel ») ne l'avait pas : jouée une fois, elle rendait la pose de repos alors que
+    la capture continue. Presque toutes celles du 3.12 l'ont. ÉCART VOULU avec le fichier d'origine."""
+    i = octets.index(b'\0' * 3 + nom.encode('ascii') + b'\0') + 3 - 20
+    assert struct.unpack_from('<I', octets, i + 4) == (0,) and struct.unpack_from('<2I', octets, i + 12) == (0x14, 0x1C)
+    return octets[:i + 4] + struct.pack('<I', 2) + octets[i + 8:]
+
+
 def lire(chemin):
     with open(chemin, 'rb') as f: return f.read()
 
@@ -167,6 +176,7 @@ def main():
                 octets = chaines_lua(octets)
             elif ext == '.blnd':
                 octets = animations(octets, lire(os.path.join(dossier, racine + '.manifest')), 'characters/oldkarma/skins/base', racine + '.skl')
+                octets = en_boucle(octets, 'Channel')
             ecrire(os.path.join(os.path.dirname(relatif), nom), octets)
             compte += 1
 

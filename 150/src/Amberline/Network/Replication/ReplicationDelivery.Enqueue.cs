@@ -53,7 +53,34 @@ public sealed partial class ReplicationDelivery
         Func<uint, PlaintextPacket> buildPacket)
         => Enqueue(new LifecycleReplicationMessage(victimNetId, killerNetId, buildPacket));
 
-    public void EnqueueCast(SpellCastReplicationMessage message) => Enqueue(message);
+    public void EnqueueCast(SpellCastReplicationMessage message)
+    {
+        if (message.Channels) _channelCasts[message.CasterNetId] = (message, SimulationTime());
+        Enqueue(message);
+    }
+
+    private readonly Dictionary<uint, (SpellCastReplicationMessage Cast, double At)> _channelCasts = new();
+
+    /// <summary>
+    /// Patch 3.12: the cast answer of the channel a unit runs, for a client that gains sight of it, or null. The client plays a channel's
+    /// clip from its cast answer alone, so without it a unit seen in the middle of its recall stood idle in the recall's effect. Riot's servers
+    /// sent the answer again with the time already spent as a negative extra cast time, before the buffs and effects of the reveal (3.11 to 3.13
+    /// replays: 65 recalls; a Meditate and a Crowstorm the same way).
+    /// </summary>
+    private PlaintextPacket? RunningChannel(Entity caster, ReplicationObserver observer)
+    {
+        if (!caster.Alive || !_channelCasts.TryGetValue(caster.NetId, out var last)) return null;
+        var info = last.Cast.Info;
+        var elapsed = SimulationTime() - last.At;
+        // Before the cast frame the windup runs; after it the script's channel does (Recall's opens a step after the frame).
+        if (elapsed <= 0.0 || elapsed >= info.ExtraCastTime + info.DesignerTotalTime ||
+            caster.ActiveScriptChannels == 0 && !SpellWindup.IsBeforeCastFrame(caster)) return null;
+        return SpellPackets.CastSpellAnswer(caster.NetId, info with
+        {
+            ExtraCastTime = info.ExtraCastTime - (float)elapsed,
+            Targets = FilterSpellTargets(info.Targets, observer.View.Known),
+        }, last.Cast.PositionSyncId);
+    }
 
     public void EnqueueMissile(MissileReplicationMessage message) => Enqueue(message);
 

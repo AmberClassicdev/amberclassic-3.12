@@ -41,6 +41,9 @@ public sealed partial class TwistedTreelineScript
     /// </summary>
     public const double AltarUnlockSeconds = 180.0;
 
+    /// <summary>LEVELS/Map10's LevelScript of 3.12.0.258, INITIAL_TIME_TO_SPAWN: the first wave, at 75.0 s in four 3.10 replays and one of 1.0.0.151.</summary>
+    public const double FirstWaveSeconds = 75.0;
+
     /// <summary>3.12.0.258 fontconfig, game_announcement_OnStartMessage2Map10: "[client text]" (sixty in 1.0.0.150).</summary>
     public const double AltarWarningSeconds = AltarUnlockSeconds - 30.0;
 

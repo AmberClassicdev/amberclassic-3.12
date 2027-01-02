@@ -40,15 +40,13 @@ public static partial class ChampionLiveRegressionChecks
     }
 
     /// <summary>
-    /// The 132 line sent Ezreal's <c>EzrealFastRunAnim</c> hidden (batch 958, NOT RETAIL); the 150 sends it as its script asks, not hidden
-    /// (owner decision of 19 December 2026: everything that is not 150 goes). Boots of Mobility bought at the shop lift him above 390 speed out of combat; <c>CharScriptEzreal</c>'s
-    /// <c>UpdateSelfBuffActions</c> then adds the buff as <c>BUFF_CombatEnchancer</c> (2) with <c>IsHiddenOnClient</c> false, and its
-    /// script has no <c>BuffTextureName</c>: as shipped, the stock client's buff bar showed a slot with no image. The type stays 2 and the
-    /// hidden byte stays 0. In combat (the boots' debuff) he drops below 390 and the buff goes; Boots of Speed never reach 390. 126 ships no
-    /// <c>EzrealFastRunAnim</c>.
+    /// Ezreal's <c>EzrealFastRunAnim</c> stays on the server (Patches/EzrealFastRunAnim.lua): Riot's 3.11 and 3.12 servers never sent it, with Ezreal above
+    /// 390 speed for 2396 s in three replays, and the client drew it with no icon and a "Spell Not Found" tooltip. Boots of Mobility bought at the shop lift
+    /// him above 390 out of combat and <c>CharScriptEzreal</c> then adds the buff; in combat (the boots' debuff) he drops below 390 and it goes; Boots of Speed
+    /// never reach 390.
     /// </summary>
-    [Check("buffs.boots-of-mobility-icon.ezreal-fast-run-buff-is-sent-as-shipped")]
-    public static void EzrealFastRunBuffIsSentAsShipped()
+    [Check("buffs.boots-of-mobility-icon.ezreal-fast-run-buff-stays-on-the-server")]
+    public static void EzrealFastRunBuffStaysOnTheServer()
     {
         var hash = SpellPackets.BuffNameHash("EzrealFastRunAnim");
         var paths = new GameDataPaths();
@@ -97,25 +95,21 @@ public static partial class ChampionLiveRegressionChecks
                 continue;
             }
             TestAssert.True(hero.Speed > 390.0, $"Boots of Mobility lift Ezreal above 390 out of combat: {hero.Speed}");
-            TestAssert.Equal(1, calm.Adds.Count, "out of combat: one EzrealFastRunAnim add");
-            TestAssert.Equal(((byte)BuffType.CombatEnhancer, (byte)0), calm.Adds[0], "out of combat: BUFF_CombatEnchancer, not hidden");
-            // A client that sees Ezreal for the first time (reconnect, first sight) gets the buff from the replay snapshot: the same.
+            bool Held() => hero.Buffs.Any(buff => buff.Name == "EzrealFastRunAnim");
+            TestAssert.True(Held(), "out of combat: the server holds EzrealFastRunAnim");
+            TestAssert.Equal((0, 0), (calm.Adds.Count, calm.Removes), "out of combat: no EzrealFastRunAnim on the wire");
+            // A client that sees Ezreal for the first time (reconnect, first sight) gets his buffs from the replay snapshot: not this one.
             var late = new Capture();
             runtime.Delivery.AddObserver(new ReplicationObserver(100, hero.Team, hero.NetId, late, ready: true));
             runtime.Delivery.Flush();
-            var replayed = late.Packets.Select(packet => SpellPackets.TryReadBuffAdd(packet.Plaintext.Span, out var add) ? add : default)
-                .Where(add => add.TargetNetId == hero.NetId && add.BuffNameHash == hash).ToList();
-            TestAssert.Equal(1, replayed.Count, "the replay snapshot sends the buff once");
-            TestAssert.Equal(((byte)BuffType.CombatEnhancer, (byte)0), (replayed[0].BuffType, replayed[0].IsHidden), "the replayed add is not hidden");
+            TestAssert.Equal(0, late.Packets.Count(packet => SpellPackets.TryReadBuffAdd(packet.Plaintext.Span, out var add) &&
+                                                             add.TargetNetId == hero.NetId && add.BuffNameHash == hash), "the replay snapshot leaves it out");
 
             runtime.Combat.ApplyHit(enemy.NetId, hero.NetId, 10.0, DamageType.Physical, DamageSourceKind.Basic);
             var fight = Watch(3.0);
             TestAssert.True(hero.Speed < 390.0, $"in combat the boots' debuff drops Ezreal under 390: {hero.Speed}");
-            TestAssert.Equal(1, fight.Removes, "in combat: the buff is removed");
-
-            var after = Watch(8.0);
-            TestAssert.Equal(1, after.Adds.Count, "out of combat again: the buff is back");
-            TestAssert.Equal(((byte)BuffType.CombatEnhancer, (byte)0), after.Adds[0], "the re-add is not hidden either");
+            TestAssert.True(!Held(), "in combat: the buff is removed");
+            TestAssert.Equal((0, 0), (fight.Adds.Count, fight.Removes), "in combat: nothing on the wire either");
         }
     }
 

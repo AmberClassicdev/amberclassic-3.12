@@ -156,6 +156,8 @@ public sealed class JungleScheduler
         state.NextSpawnAt = now + state.Definition.RespawnDelay;
         state.PendingEmpty = true;
         state.LastKillerNetId = killerHeroNetId;
+        state.LastKillerTeam = killerHeroNetId != 0 ? beneficiary : Team.Neutral;
+        state.JustEmptied = true;
         state.BeginEmptyGeneration();
         return true;
     }
@@ -382,6 +384,7 @@ public sealed class JungleScheduler
         state.Active = true;
         state.NextSpawnAt = null;
         state.PendingEmpty = false;
+        state.JustEmptied = false;
         state.BeginEmptyGeneration();
     }
 

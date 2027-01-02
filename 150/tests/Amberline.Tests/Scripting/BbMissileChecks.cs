@@ -185,19 +185,20 @@ public static class BbMissileChecks
     public static void TheUpdateHookRunsOncePerUpdateDistance()
     {
         using var rig = new Rig();
-        // Kog'Maw's Void Ooze: a 1175 unit line, an update every 125 units (LuaOnMissileUpdateDistanceInterval): nine runs, the last at 1125.
+        // Kog'Maw's Void Ooze: a 1280 unit line, an update every 125 units (LuaOnMissileUpdateDistanceInterval): nine runs. A line's update points
+        // stand one step of its flight (1400 / 30) beyond the distance flown, as in the 3.12 replays (172, 297, ... 1171): the last at 1171.7.
         rig.Match.Foe.Position = new Position2(7000, 9500);
         rig.Match.FarFoe.Position = new Position2(7000, 9800);
         rig.Vars["DestroyOnHit"] = false;
         var id = rig.Line("KogMawVoidOozeMissile", new Position2(8300, 7000));
         rig.Match.Advance(1.5);
-        TestAssert.Equal(9.0, rig.Number("Updates"), "SpellOnMissileUpdate runs once per 125 units of a 1175 unit flight");
+        TestAssert.Equal(9.0, rig.Number("Updates"), "SpellOnMissileUpdate runs once per 125 units of a 1280 unit flight, none past its end");
         var last = rig.Point("UpdPos");
-        TestAssert.Near(7000.0 + 125.0 * 9.0, last.X, 1e-6, "MissilePosition is the point where the distance was reached");
+        TestAssert.Near(7000.0 + 125.0 * 9.0 + 1400.0 / 30.0, last.X, 1e-6, "MissilePosition is one step beyond the point where the distance was reached");
         TestAssert.Near(7000.0, last.Z, 1e-6, "on the line");
         TestAssert.True(ReferenceEquals(rig.Vars["UpdOwner"], rig.Match.Hero), "Owner is the casting hero");
         TestAssert.Equal(1.0, rig.Number("Ends"), "and the end hook ran once");
-        TestAssert.Near(7000.0 + 1175.0, rig.Point("EndPos").X, 1e-6, "MissileEndPosition is the end of the range");
+        TestAssert.Near(7000.0 + 1280.0, rig.Point("EndPos").X, 1e-6, "MissileEndPosition is the end of the range");
         TestAssert.True(rig.Match.Log.DestroyedMissiles.Contains(id), "the missile left the client");
         rig.NoMissileHookFailed();
     }

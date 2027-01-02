@@ -240,7 +240,7 @@ public sealed record ServerOptions(
           --channel-limit <1..255>       Native ENet channel limit.
           --order-champion <name>        Order development champion.
           --chaos-champion <name>        Chaos champion and duel mode.
-          --roster <path.json>           1–10 players: Name, Champion, Team (Order/Chaos).
+          --roster <path.json>           1–16 players: Name, Champion, Team (Order/Chaos).
           --launcher-control             Signal readiness; stop on stdin 'stop' or EOF.
           --managed-status               Emit structured match status for the host manager.
           --map-id <1|2|3|4|6|8|10>     1 Summoner's Rift; 2 and 6 its autumn and winter sceneries (LEVELS/Map2, Map6, not retail 1.0.0.150); 3 the Proving Grounds (LEVELS/Map3: the Basic Tutorial, or ARAM with --game-mode ARAM); 4 the old Twisted Treeline (LEVELS/Map4, not retail 1.0.0.150); 8 The Crystal Scar (Dominion, LEVELS/Map8); 10 the Twisted Treeline (LEVELS/Map10).

@@ -18,6 +18,8 @@
     <Compile Include="..\Amberline.AirCompanion\AirOverlay.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AirSourceLayout.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AirLobbyBots.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AirTeamSizes.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\AirTeamViews.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\AddedChampionPack.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\SwfAbc.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\CompanionLine.cs" LinkBase="companion" />
@@ -28,6 +30,8 @@
     <Compile Include="..\Amberline.AirCompanion\GameFrameCap.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameAddressSpace.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameFrameLimits.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameInterfaceScale.cs" LinkBase="companion" />
+    <Compile Include="..\Amberline.AirCompanion\GameTeamSize.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\GameRuntimes.cs" LinkBase="companion" />
     <Compile Include="..\Amberline.AirCompanion\FolderMove.cs" LinkBase="companion" />
     <!-- The companion's own copy of these two, in its own namespace (AMBERLINE_RADS_COMPANION), as its project has them. -->

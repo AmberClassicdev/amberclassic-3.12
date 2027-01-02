@@ -97,6 +97,34 @@ public static class LevelPropPackets
             encrypt: true, LeaguePacketReliability.Reliable);
     }
 
+    /// <summary>The command byte (raw 85) of <see cref="Skin"/>.</summary>
+    public const byte SkinCommand = 2;
+
+    /// <summary>
+    /// The same packet with command 2, which gives a prop another skin of its character: the character's name in the clip's field, the skin number at
+    /// raw 81. Riot's 3.11 ARAM replays (the far bridge, the statues, the hero's tower).
+    /// </summary>
+    public static PlaintextPacket Skin(uint netId, string character, int skin)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(character);
+        using var writer = ProtocolEncoding.Writer(AnimationLength, out var stream);
+        writer.Write(AnimationOpcode);
+        writer.Write(0u);
+        ProtocolEncoding.WriteFixedAscii(writer, character, 64, 63);
+        writer.Write(0.0f);
+        writer.Write(0.0f);
+        writer.Write(netId);
+        writer.Write(skin);
+        writer.Write(SkinCommand);
+        writer.Write((byte)0);
+        writer.Write((byte)0);
+        writer.Write((byte)0);
+        writer.Flush();
+        if (stream.Length != AnimationLength) throw new InvalidOperationException("0xDB must be 89 bytes.");
+        return ProtocolEncoding.Packet(LeagueProtocolConstants.VariantChannel, ProtocolEncoding.Finish(stream),
+            encrypt: true, LeaguePacketReliability.Reliable);
+    }
+
     /// <summary>The 3.12 opcode (0xF8) that shows or hides one named group of the map's own particles.</summary>
     public const ushort LevelParticlesOpcode312 = 0xF8;
 

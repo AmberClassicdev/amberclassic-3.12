@@ -103,7 +103,45 @@ public static partial class AirGameDtos
     // tooltips for the flag, so retail probably tracked acknowledgements per player (and may have started the pick timer from
     // them); how is not recoverable. A simultaneous (blind) pick has one turn, so pickTurn is 1. In a draft it is the turn the
     // player picks in: updateChampionSelectionTurn announces the players whose pickTurn is the game's pickTurn - 1.
-    public static AsObject Participant(PlatformGames.Lobby game, PlatformGames.Member member, string state) => Object(AirProtocolNames.PlayerParticipant,
+    public static AsObject Participant(PlatformGames.Lobby game, PlatformGames.Member member, string state)
+    {
+        var participant = PlayerParticipant(game, member, state);
+        if (state == "TEAM_SELECT" || !PlatformGames.HasRerolls(game)) return participant;
+        // 3.12 line: the client shows its reroll button in place of Lock In when the participants are ARAMPlayerParticipants
+        // (GameDTO.isRerollEnabled), and reads the player's rerolls from its own (ChampionSelectionControllerNew.startReroll).
+        participant.TypeName = AirProtocolNames.AramPlayerParticipant;
+        participant["pointSummary"] = PointSummary(member);
+        return participant;
+    }
+
+    /// <summary>
+    /// 3.12 line: a player's rerolls (<see cref="PlatformGames.MaxRerolls"/>). The button shows numberOfRolls; its tooltip, "ARAM Reroll
+    /// Progress [{0}/{1}]", shows the cost in full with every reroll left and cost - pointsToNextRoll otherwise, so 0: none is earned here.
+    /// The cost is V3.6's 200 points.
+    /// </summary>
+    public static AsObject PointSummary(PlatformGames.Member member) => Object(AirProtocolNames.RerollPointSummary,
+        ("numberOfRolls", member.RerollsLeft), ("maxRolls", PlatformGames.MaxRerolls), ("pointsCostToRoll", 200d),
+        ("currentPoints", 200d * member.RerollsLeft), ("pointsToNextRoll", member.RerollsLeft == PlatformGames.MaxRerolls ? 0d : 200d));
+
+    /// <summary>
+    /// 3.12 line: sets isMe on the viewer's own participant of a selection with rerolls. The client sets it itself, but only on a row that
+    /// differs from the one it knows (updatePlayerRosterAndChampionSelections), and takes the rerolls from the latest game's row that has it
+    /// (startReroll): the lobby's owner gets the same game twice at the start, the answer and the push, and had no reroll button.
+    /// </summary>
+    public static AsObject NameViewer(AsObject game, long account)
+    {
+        foreach (var team in new[] { "teamOne", "teamTwo" })
+            if (game.TryGetValue(team, out var rows) && rows is System.Collections.IEnumerable participants)
+                foreach (var row in participants.OfType<AsObject>().Where(row => row.TypeName == AirProtocolNames.AramPlayerParticipant))
+                    row["isMe"] = Equals(row["accountId"], (double)account);
+        return game;
+    }
+
+    /// <summary>3.12 line: the answer to a reroll, the new champion and the rerolls left.</summary>
+    public static AsObject RollResult(PlatformGames.Member member) => Object(AirProtocolNames.RerollResult,
+        ("championId", (double)member.Champion), ("pointSummary", PointSummary(member)));
+
+    private static AsObject PlayerParticipant(PlatformGames.Lobby game, PlatformGames.Member member, string state) => Object(AirProtocolNames.PlayerParticipant,
         ("accountId", (double)member.Account.Id), ("summonerId", (double)member.Account.SummonerId),
         ("summonerName", member.Account.Summoner), ("summonerInternalName", InternalName(member.Account)),
         ("summonerLevel", (double)member.Account.Loadout.SummonerLevel), ("profileIconId", member.Account.ProfileIconId), ("clientInSynch", true),

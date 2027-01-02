@@ -152,5 +152,8 @@ public static class AirProtocolNames
     public const string SummonerLeaguesDTO = "com.riotgames.platform.leagues.client.dto.SummonerLeaguesDTO";
     public const string LeagueListDTO = "com.riotgames.leagues.pojo.LeagueListDTO";
     public const string LeagueItemDTO = "com.riotgames.leagues.pojo.LeagueItemDTO";
+    public const string AramPlayerParticipant = "com.riotgames.platform.reroll.pojo.AramPlayerParticipant";
+    public const string RerollPointSummary = "com.riotgames.platform.reroll.pojo.PointSummary";
+    public const string RerollResult = "com.riotgames.platform.reroll.pojo.RollResult";
     public const string RerollNotAvailableException = "com.riotgames.platform.reroll.logic.exception.ServiceNotAvailableException";
 }

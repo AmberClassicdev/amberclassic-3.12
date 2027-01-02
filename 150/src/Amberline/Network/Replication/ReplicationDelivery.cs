@@ -466,6 +466,8 @@ public sealed partial class ReplicationDelivery : IReplicationIntentQueue
         // member registration and current team LOS are established.
         foreach (var observer in active)
             RefreshNeutralEmpty(observer, teamState[observer.Team]);
+        if (NeutralCamps is not null)
+            foreach (var camp in NeutralCamps.Values) camp.JustEmptied = false;
 
         // The source routes gameplay packets against the old visible set and
         // only then emits the leave burst for objects that fell out of view.

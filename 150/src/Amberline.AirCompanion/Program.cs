@@ -332,8 +332,11 @@ public static class Program
         if (stage.RemoteInvitation is null && stage.AirSource is null) return;
         GameLanguage.AccountKept = stage.RemoteInvitation is not null && StaySignedInFile.Exists(Path.Combine(stage.Root, "connections"));
         GameLanguage.Apply(Path.GetDirectoryName(Path.GetFullPath(stage.StockExecutable))!, stage.AirRoot, GameLanguage.Ask);
-        // 3.12 line (owner, 27 December 2026: strictly as Riot): the AIR client's files stay stock but for the sign-up address, the add-bot button and the bot difficulty menu
-        // (AirOverlay.SetSignUpUrl, AirLobbyBots). The 150 line changed its login label and map names here, and downloaded the autumn and winter rifts.
+        // The login form's box is the "stay signed in" switch (owner, 31 December 2026: as on the 1.0.0.150 line), so its label says so. After the
+        // language step: a Chinese pack's texts can have come just now.
+        if (stage.RemoteInvitation is not null) Console.WriteLine(AirLoginLabel.Apply(stage.AirRoot));
+        // 3.12 line (owner, 27 December 2026: strictly as Riot): the AIR client's other files stay stock but for the sign-up address, the add-bot button and the bot difficulty
+        // menu (AirOverlay.SetSignUpUrl, AirLobbyBots). The 150 line changed its map names here, and downloaded the autumn and winter rifts.
     }
 
     private static async Task<int> RunManageAsync(string stageRoot)
@@ -537,6 +540,8 @@ public static class Program
             // An install made from a host whose list left theme.properties out has no login theme.
             AirOverlay.RestoreLoginTheme(airRoot);
             Console.WriteLine(AirLobbyBots.Apply(airRoot));
+            Console.WriteLine(AirTeamSizes.Apply(airRoot));
+            Console.WriteLine(AirTeamViews.Apply(airRoot));
             // Linux only (the player script sets the variable): AIR draws through DXVK instead of WineD3D.
             Console.WriteLine("air dxvk: " + LinuxDxvk.Apply(airRoot, Environment.GetEnvironmentVariable(LinuxDxvk.Variable)));
 

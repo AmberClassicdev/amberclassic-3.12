@@ -579,7 +579,7 @@ internal sealed class BbLineMissile : ISharedSpellProjectile, ILaunchAnnouncer
             }
         }
         _position = next;
-        _flight.Move(next, before: StrikeUpTo);
+        _flight.Move(next, before: StrikeUpTo, lead: ahead ? _speed * _frame : 0.0, reach: ahead ? _range - _stepStart : double.PositiveInfinity);
         StrikeUpTo(double.PositiveInfinity);
     }
 

@@ -466,6 +466,19 @@ amberline_enet_hold_throttle_open (const ENetEvent * event)
     event -> peer -> packetThrottle = event -> peer -> packetThrottleLimit;
 }
 
+/* A client stays connected for 15 seconds without an answer, as the 3.12 client waits for its server: its DATA/CFG/defaults/Game.cfg has
+   NetworkTimeOutMin and NetworkTimeOutMax at 15000 under [Reconnect], and it passes them to its own ENet. What Riot's server used is not known.
+   ENet's own 5000 dropped a client with a low ping after a break of 6 seconds (real client, 47 ms: 5 s held, 6 s dropped; with 15000: 10 s held,
+   12 s dropped), while the client was still there. */
+#define AMBERLINE_ENET_CLIENT_TIMEOUT 15000
+
+static void
+amberline_enet_wait_for_client (const ENetEvent * event)
+{
+    if (event -> type == ENET_EVENT_TYPE_CONNECT && event -> peer != NULL)
+      enet_peer_timeout (event -> peer, 0, AMBERLINE_ENET_CLIENT_TIMEOUT, AMBERLINE_ENET_CLIENT_TIMEOUT);
+}
+
 int
 amberline_enet_host_service (LeagueEnetHost * opaque_host,
                           LeagueEnetEvent * event,
@@ -501,6 +514,7 @@ amberline_enet_host_service (LeagueEnetHost * opaque_host,
     if (result > 0)
     {
         amberline_enet_hold_throttle_open (& native_event);
+        amberline_enet_wait_for_client (& native_event);
         amberline_enet_echo_forget (& native_event);
         amberline_enet_copy_event (event, & native_event);
     }
@@ -531,6 +545,7 @@ amberline_enet_host_check_events (LeagueEnetHost * opaque_host,
     if (result > 0)
     {
         amberline_enet_hold_throttle_open (& native_event);
+        amberline_enet_wait_for_client (& native_event);
         amberline_enet_echo_forget (& native_event);
         amberline_enet_copy_event (event, & native_event);
     }

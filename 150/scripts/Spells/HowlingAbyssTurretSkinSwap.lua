@@ -2,7 +2,8 @@
 -- ha_ap_chaosturret models), HowlingAbyssTurretAnimDelay empty. Riot's 3.11 ARAM replays (the 14 turrets of three matches that lost a stage): every lane
 -- turret takes skin 1 of its side's HA_AP_OrderTurret / HA_AP_ChaosTurret at 0.3 s. Below 66% health (0.664 held 2.2 s without a change; the change comes
 -- with the next value under it) it takes skin 0 back and plays Break1, and skin 2 follows 4.9 s later; below 33% skin 0, Break2, and skin 3 after 4.7 s.
--- Its death plays Break3 on skin 0. No ARAM replay of 3.12 is at hand.
+-- Its death plays Break3 on skin 0, with the flag that keeps the ruins (Riot312Bit8): without it the client
+-- stood the turret up again. No ARAM replay of 3.12 is at hand.
 NonDispellable = true
 OnBuffActivateBuildingBlocks = {
   { Function = BBGetTeamID, Params = { TargetVar = "Owner", DestVar = "TeamID" } },
@@ -37,7 +38,7 @@ BuffOnUpdateActionsBuildingBlocks = {
 BuffOnDeathBuildingBlocks = {
   { Function = BBSetVarInTable, Params = { DestVar = "TurretStage", DestVarTable = "CharVars", SrcValue = 3 } },
   { Function = BBPushCharacterData, Params = { TargetVar = "Owner", IDVar = "SkinLayer", IDVarTable = "InstanceVars", SkinNameVar = "TurretModel", SkinNameVarTable = "CharVars", SkinID = 0, OverrideSpells = false } },
-  { Function = BBPlayAnimation, Params = { AnimationName = "Break3", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = true } },
+  { Function = BBPlayAnimation, Params = { AnimationName = "Break3", ScaleTime = 0, TargetVar = "Owner", Loop = false, Blend = false, Lock = true, Riot312Bit8 = true } },
 }
 PreLoadBuildingBlocks = {
   { Function = BBPreloadCharacter, Params = { Name = "ha_ap_orderturret" } },

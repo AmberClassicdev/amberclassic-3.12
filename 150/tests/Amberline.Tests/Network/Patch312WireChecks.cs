@@ -357,6 +357,37 @@ public static class Patch312WireChecks
             string.Join(" ", dropped), "the probes with no 3.12 packet (the world event is the probe's: its number has no 1.0.0.150 name)");
     }
 
+    /// <summary>
+    /// NOT RETAIL (RosterLimits): up to five a side the SynchVersion is the client's own; with a larger side, the places 13 to 16 follow it and a flag
+    /// says so, for the changed copy of the game (GameTeamSize).
+    /// </summary>
+    [Check("protocol.312-synch-version-of-large-teams")]
+    public static void SynchVersionOfLargeTeams()
+    {
+        const int entries = 0x0A, entry = 181;
+        foreach (var (order, chaos, extra) in new[] { (5, 5, 0), (1, 5, 0), (6, 6, 4), (1, 6, 4), (8, 8, 4) })
+        {
+            var what = $"{order} against {chaos}";
+            var players = Enumerable.Range(0, order + chaos)
+                .Select(index => new LeagueLoadingPlayer((ulong)(1000 + index), $"Player{index:00}", "Annie", index < order ? 100 : 200)).ToArray();
+            var packet = LoadingPackets.SynchVersionS2C(players: players);
+            TestAssert.Equal(LoadingPackets.SynchVersionLength + extra * LoadingPackets.PlayerLiteInfoLength, packet.Plaintext.Length, what);
+            var wire = Patch312Wire.ToClient(packet.Channel, packet.Plaintext.Span)!;
+            TestAssert.Equal(Patch312Wire.SynchVersionLength + extra * entry, wire.Length, what);
+            TestAssert.Equal(extra > 0, (wire[5] & Patch312Wire.MorePlayers) != 0, what + ": the flag");
+            for (var index = 0; index < 12 + extra; index++)
+            {
+                var at = index < 12 ? entries + index * entry : Patch312Wire.SynchVersionLength + (index - 12) * entry;
+                var id = BinaryPrimitives.ReadUInt64LittleEndian(wire.AsSpan(at));
+                TestAssert.Equal(index < players.Length ? players[index].PlayerId : ulong.MaxValue, id, $"{what}: place {index}");
+                if (index < players.Length)
+                    TestAssert.True(Encoding.ASCII.GetString(wire, at, entry).Contains(players[index].Name, StringComparison.Ordinal), $"{what}: the name of place {index}");
+            }
+        }
+        TestAssert.Throws<ArgumentOutOfRangeException>(() => LoadingPackets.SynchVersionS2C(players:
+            Enumerable.Range(0, 17).Select(index => new LeagueLoadingPlayer((ulong)(1000 + index), "Name", "Annie", 100)).ToArray()));
+    }
+
     /// <summary>The music cue packet goes out as S2C_InteractiveMusicCommand, byte for byte the Prepare of cue 15 of the 3.11 replays.</summary>
     [Check("protocol.312-music-cue-is-the-interactive-music-command")]
     public static void MusicCueIsTheInteractiveMusicCommand()

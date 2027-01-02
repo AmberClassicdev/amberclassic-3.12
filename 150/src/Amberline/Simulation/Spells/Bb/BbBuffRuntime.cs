@@ -1221,7 +1221,6 @@ internal sealed class BbBuffRuntime
         if (script is not null && IsNonDispellable(script)) payload.NonDispellable = true;
         // The add's IsHiddenOnClient is the isHidden byte of its 0xBF: the client keeps the buff and its sound and never draws it on the HUD buff bar.
         // Brand's CharScript adds BrandPassiveSound (an empty script: no BuffTextureName) with it; without the byte the bar drew a blank square for it.
-        // The 132 line also hid EzrealFastRunAnim (batch 958, NOT RETAIL); the 150 sends it as its script asks (owner decision of 19 December 2026).
         if (request.HiddenOnClient)
             payload.HiddenOnClient = true;
         if (perCaster) payload.PerCaster = true;

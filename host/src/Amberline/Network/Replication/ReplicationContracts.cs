@@ -430,12 +430,14 @@ public sealed record LifecycleReplicationMessage : ReplicationMessage
 // (0x41) alone; the answer would build a SpellCaster there and open the HUD cast bar. Every other viewer keeps it.
 // Reconstruction (batch 582): MissileOnly leaves the cast answer out of every view; each view it would reach still tracks the missile, so the
 // Instacast child's creation 0x41 (NeedsCastAnnouncement) reaches exactly those views (ProtocolSpellEffectSink.SendInstantMissileCast).
+// Channels: the spell is a channel, so an observer who gains sight of the caster while it runs gets the answer again (RunningChannel).
 public sealed record SpellCastReplicationMessage(
     uint CasterNetId,
     SpellCastInfo Info,
     int PositionSyncId = 0,
     bool MissileOnlyForCaster = false,
-    bool MissileOnly = false) : ReplicationMessage(ReplicationMessageKind.SpellCast);
+    bool MissileOnly = false,
+    bool Channels = false) : ReplicationMessage(ReplicationMessageKind.SpellCast);
 
 public sealed record MissileReplicationMessage(
     uint CasterNetId,

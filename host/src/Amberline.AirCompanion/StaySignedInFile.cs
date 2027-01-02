@@ -48,7 +48,8 @@ public static class StaySignedInFile
 
     /// <summary>
     /// The client's "remember" box as it last saved it (<c>GlobalPrefs.rememberLogin</c> in <c>preferences/global/global.properties</c>,
-    /// written by LoginView.onIsLoginComplete); null without a file, or one that is not the stock AMF3 GlobalPrefs.
+    /// written by LoginView.onIsLoginComplete); null without a file, or one that is not the stock AMF3 GlobalPrefs. AIR 1.52 writes the class
+    /// alias with a leading "&gt;" (<see cref="LeaverDataRepair.GlobalPrefsAlias"/>), AIR 3.12 without it: both are the stock class.
     /// </summary>
     public static bool? RememberLogin(string airRoot)
     {
@@ -60,11 +61,14 @@ public static class StaySignedInFile
             if (bytes.Length > LeaverDataRepair.MaxPreferenceBytes) return null;
             using var stream = new MemoryStream(bytes, writable: false);
             using var reader = new AmfReader(stream, new SerializationContext());
-            return reader.ReadAmf3Item() is AsObject root && root.TypeName == LeaverDataRepair.GlobalPrefsAlias &&
+            return reader.ReadAmf3Item() is AsObject root && IsGlobalPrefs(root.TypeName) &&
                    root.TryGetValue("rememberLogin", out var value) && value is bool remember ? remember : null;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
     }
+
+    private static bool IsGlobalPrefs(string? alias) =>
+        alias == LeaverDataRepair.GlobalPrefsAlias || alias == LeaverDataRepair.GlobalPrefsAlias.TrimStart('>');
 
     /// <summary>The two plain launch arguments that make the 1.52 client log in with <paramref name="token"/>.</summary>
     public static string[] LaunchArguments(string token) => [Scheme, token];

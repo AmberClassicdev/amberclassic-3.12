@@ -71,6 +71,46 @@ public static class Map12AbyssChecks
         TestAssert.Equal("97050000400D000000020100000048415F41505F4368616F7354757272657400", Convert.ToHexString(wire), "Riot's bytes at 0.3 s");
     }
 
+    /// <summary>Three 3.11 ARAM replays: word 0xD on the twelve Break3, 4 on Break1 and Break2.</summary>
+    [Check("map12.a-destroyed-turret-stays-down")]
+    public static void DestroyedTurretStaysDown()
+    {
+        var packet = SpellPackets.PlayAnimation(0x40000001, "Break3", lockAnimation: true, blend: false, extraFlags: SpellPackets.PlayRiot312Bit8);
+        var wire = Patch312Wire.ToClient(packet.Channel, packet.Plaintext.ToArray(), new Patch150Units())!;
+        TestAssert.Equal("B0010000400D0000000000000000000000427265616B3300", Convert.ToHexString(wire), "Riot's bytes at 777.87 s");
+        var script = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "authored-scripts", "Spells", "HowlingAbyssTurretSkinSwap.lua"));
+        TestAssert.True(script.Single(line => line.Contains("AnimationName = \"Break3\"")).Contains("Riot312Bit8 = true"), "the script asks for it");
+        TestAssert.False(script.Any(line => (line.Contains("\"Break1\"") || line.Contains("\"Break2\"")) && line.Contains("Riot312Bit8")), "the other two do not");
+    }
+
+    /// <summary>Three 3.11 ARAM replays: the far bridge breaks with the first kill (skin 0, its clip) and lies in ruins (skin 2) 25.05 s later.</summary>
+    [Check("map12.first-blood-breaks-the-far-bridge")]
+    public static void FirstBloodBreaksTheFarBridge()
+    {
+        var bridge = MapDefinitions.BuildingNetId("LevelProp_HA_AP_PeriphBridge");
+        var sent = new List<(double At, string Name, int Value, byte Command)>();
+        var now = 0.0;
+        (double, string, int, byte)? Bridge(PlaintextPacket packet)
+        {
+            var wire = Patch312Wire.ToClient(packet.Channel, packet.Plaintext.ToArray(), new Patch150Units())!;
+            if (wire[0] != 0xD1 || wire.Length != 89 || BinaryPrimitives.ReadUInt32LittleEndian(wire.AsSpan(77)) != bridge) return null;
+            return (now, Encoding.ASCII.GetString(wire.AsSpan(5)[..wire.AsSpan(5).IndexOf((byte)0)]), BinaryPrimitives.ReadInt32LittleEndian(wire.AsSpan(81)), wire[85]);
+        }
+        var abyss = new HowlingAbyssScenery(new SystemRandomSource()) { Send = packet => { if (Bridge(packet) is { } seen) sent.Add(seen); } };
+        void Until(double end) { for (; now < end; now = Math.Round(now + 0.1, 1)) abyss.Tick(now); }
+        Until(100.0);
+        TestAssert.Equal(0, sent.Count, "whole before the first blood");
+        abyss.FirstBlood(now);
+        TestAssert.Equal(0, abyss.ReconnectState().Select(Bridge).Count(seen => seen is { } at && at.Item3 == 2), "not in ruins yet");
+        Until(110.0);
+        abyss.FirstBlood(now);
+        Until(300.0);
+        TestAssert.Equal("100 HA_AP_PeriphBridge 0 2; 100 break1 1 0; 125.1 HA_AP_PeriphBridge 2 2",
+            string.Join("; ", sent.Select(item => FormattableString.Invariant($"{item.At} {item.Name} {item.Value} {item.Command}"))), "once, as in the replays");
+        TestAssert.Equal("HA_AP_PeriphBridge 2,break1 1", string.Join(',', abyss.ReconnectState().Select(Bridge).OfType<(double, string, int, byte)>()
+            .Select(seen => $"{seen.Item2} {seen.Item3}")), "a returning client gets the ruins");
+    }
+
     [Check("map12.relic-turrets-and-wind", Serial = true, TimeoutSeconds = 300)] // Serial: the match reads the process's map.
     public static void RelicTurretsAndWind()
     {

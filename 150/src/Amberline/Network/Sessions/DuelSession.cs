@@ -180,8 +180,8 @@ public sealed partial class DuelSession
         if (roster is not null)
         {
             var definitions = roster.ToArray();
-            if (definitions.Length is < 1 or > 10 || solo && definitions.Length != 1)
-                throw new ArgumentException("A roster needs 1–10 seats; solo needs exactly one.", nameof(roster));
+            if (definitions.Length is < 1 or > RosterLimits.MaxPlayers || solo && definitions.Length != 1)
+                throw new ArgumentException($"A roster needs 1–{RosterLimits.MaxPlayers} seats; solo needs exactly one.", nameof(roster));
             if (!definitions.Any(definition => !definition.IsBot))
                 throw new ArgumentException("A production roster needs at least one human player.", nameof(roster));
             if (definitions.Select(definition => definition.PlayerId).Distinct().Count() != definitions.Length ||
@@ -1119,6 +1119,9 @@ public sealed partial class DuelSession
             lastClient, ProtocolEncoding.Float32(roundTrip, nameof(roundTrip)))));
     }
 
+    /// <summary>DIAGNOSTICS: the match's speed under /speed, 1 normal.</summary>
+    internal Func<double>? SimulationSpeed { get; set; }
+
     /// <summary>The wall clock the round trip is measured with (a check sets its own).</summary>
     internal Func<long> WallTimestamp { get; set; } = System.Diagnostics.Stopwatch.GetTimestamp;
 
@@ -1436,17 +1439,25 @@ public sealed partial class DuelSession
                 // client code path passes its id to the event dispatcher, and the Map1 LevelScript calls
                 // no announcement), so the server owns it. OnStartGameMessage2 says "thirty seconds until minions
                 // spawn" at HUD 60 and the LevelScript's INITIAL_TIME_TO_SPAWN is 90, the first wave.
-                // The Howling Abyss: both at 60 s in the three 3.11 replays.
-                var firstWave = _mapId == GameMaps.HowlingAbyss
-                    ? AramRules.FirstWaveSeconds : Amberline.Simulation.Minions.MinionDefinitions.FirstWaveSeconds;
+                // The Howling Abyss: both at 60 s in the three 3.11 replays. The new Twisted Treeline: 75 s, and message 3 ("Minions have spawned!",
+                // OnStartMessage3Map10) in the place of OnMinionsSpawn (four 3.10 replays).
+                var firstWave = _mapId switch
+                {
+                    GameMaps.HowlingAbyss => AramRules.FirstWaveSeconds,
+                    GameMaps.TwistedTreeline2012 => Amberline.Simulation.Maps.TwistedTreelineScript.FirstWaveSeconds,
+                    _ => Amberline.Simulation.Minions.MinionDefinitions.FirstWaveSeconds,
+                };
                 _announcements.Add((CombatPackets.NexusCrystalStart, firstWave));
-                _announcements.Add((CombatPackets.MinionsSpawn, firstWave));
+                _announcements.Add((_mapId == GameMaps.TwistedTreeline2012 ? CombatPackets.StartGameMessage3 : CombatPackets.MinionsSpawn, firstWave));
                 // The new Twisted Treeline: message 2 there reads "[client text]" (3.12, OnStartMessage2Map10) and
                 // message 4 "The altars have unlocked!" at the unlock, 3:00 (TwistedTreelineScript.AltarUnlockSeconds).
                 if (_mapId == GameMaps.TwistedTreeline2012)
                 {
                     _announcements.Add((CombatPackets.StartGameMessage4, Amberline.Simulation.Maps.TwistedTreelineScript.AltarUnlockSeconds));
-                    _announcements.Sort((a, b) => a.HudTime.CompareTo(b.HudTime));
+                    // In time order, the two of the first wave in theirs.
+                    var ordered = _announcements.OrderBy(item => item.HudTime).ToArray();
+                    _announcements.Clear();
+                    _announcements.AddRange(ordered);
                 }
             }
             else _announcements.Add((CombatPackets.NexusCrystalStart, 90.0));
@@ -1608,6 +1619,8 @@ public sealed partial class DuelSession
             participant.View.Known.Add(entity.NetId);
         var packets = _spawn.BuildMapReadyBurst(participant, MapEntities).ToList();
         AddStructureState(packets);
+        // DIAGNOSTICS: a client started again runs at 1x; under /speed its clock follows the match again.
+        if (SimulationSpeed?.Invoke() is { } speed and not 1.0) packets.Add(SpawnPackets.SetFrequency((float)speed));
         AddRunningClock(packets);
         // Reconstruction: retail's reconnect burst is not recovered. That same 0xC9 jumps the client's clock from 0, and the map script's timers
         // advance by clock deltas (the map script's update), so every timer elapses at once, including

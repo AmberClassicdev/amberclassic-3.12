@@ -93,8 +93,9 @@ public sealed partial class TeamMind
     /// <summary>
     /// How far along a lane these heroes may take waves: up to where the enemies who could be on them within a few seconds, those out of
     /// sight counted for less the longer they are, would win the fight. Their own half up to their turret is always theirs to farm.
+    /// <paramref name="risk"/>: the share of the usual risk they take.
     /// </summary>
-    private double SafeDepth(Observation o, LaneNow lane, List<UnitView> units)
+    private double SafeDepth(Observation o, LaneNow lane, List<UnitView> units, double risk = 1.0)
     {
         var least = 0.42;
         if (lane.Own is { Kind: UnitKind.Turret } turret) least = Math.Max(0.3, Math.Min(0.46, Along(lane.Route, turret.Position) + 0.05));
@@ -121,15 +122,47 @@ public sealed partial class TeamMind
             }
             if (foes.Count > 0 && Judge(ours, foes) < -_tuning.LaneRisk) break;
             // A hero lost for a wave is a bad trade, a small chance of it one worth taking.
-            if (maybe.Count > 0 && Expect(ours, foes, maybe) < -_tuning.WaveRisk * ours.Count) break;
+            if (maybe.Count > 0 && Expect(ours, foes, maybe) < -_tuning.WaveRisk * risk * ours.Count) break;
             deep = share;
         }
         return deep;
     }
 
+    /// <summary>
+    /// The people who go about together, two or more within reach of one another and away from home; the larger band, and of two as large the one kept.
+    /// Null: each is on his own.
+    /// </summary>
+    private Position2? Band(Observation o)
+    {
+        var away = _people.Where(u => MinimalBrain.Distance(u.Position, o.OwnFountain) > 3500.0).ToList();
+        List<UnitView>? best = null;
+        var bestScore = 0.0;
+        foreach (var u in away)
+        {
+            var with = away.Where(m => Gap(m, u) < 1800.0).ToList();
+            if (with.Count < 2) continue;
+            var score = with.Count + (_band is { } was && MinimalBrain.Distance(was, u.Position) < 1500.0 ? 0.5 : 0.0);
+            if (score > bestScore) (best, bestScore) = (with, score);
+        }
+        return best is null ? null : new Position2(best.Average(u => u.Position.X), best.Average(u => u.Position.Z));
+    }
+
+    /// <summary>The living people of the team not on their way home, where the group counts them (BotTuning.CountsPeople), and where they go about together.</summary>
+    private List<UnitView> _people = [];
+    private Position2? _band;
+
     private void PickGroupLane(Observation o, List<UnitView> left, List<LaneNow> lanes)
     {
         if (_siege >= 0) { _groupLane = _siege; return; }
+        // People do not come to the bots' lane: the bots go where they are.
+        if (_band is { } band)
+        {
+            double Off(LaneNow l) => MinimalBrain.Distance(PointAt(l.Route, Along(l.Route, band)), band) - (l.Id == _groupLane ? 600.0 : 0.0);
+            var theirs = lanes.MinBy(Off)!.Id;
+            if (theirs != _groupLane) _togetherUntil = -100.0;
+            (_groupLane, _groupSince) = (theirs, o.Time);
+            return;
+        }
         // The lane whose next structure is worth the most for the time until the team and a wave of ours are there: twenty minions of ours stood
         // at a side lane's turret while the team walked up and down the middle.
         if (_groupLane < 0 || lanes.All(l => l.Id != _groupLane) || o.Time - _groupSince > _tuning.GroupHold)
@@ -185,6 +218,17 @@ public sealed partial class TeamMind
         var near = lead is null ? 0 : up.Count(b => Gap(b, lead) < _tuning.GroupNear) + bots.Count(b => !left.Contains(b) && Gap(b, lead) < _tuning.GroupNear);
         if (near >= Math.Max(2, Math.Min(left.Count, lanes.Count == 2 ? 2 : 3)) || lanes.Count == 1 && near >= 2) _togetherUntil = o.Time + 6.0;
         Together = o.Time < _togetherUntil;
+        if (_people.Count > 0)
+        {
+            // Each by those who really stand with it, people counted; short of a group, as far as they would hold against who may come.
+            foreach (var b in left)
+            {
+                var with = _people.Concat(bots).Where(u => u.Id == b.Id || !u.Recalling && Gap(u, b) < _tuning.GroupNear).ToList();
+                var reach = with.Count >= 3 || sally ? 1.0 : SafeDepth(o, group, with, 0.5);
+                orders[b.Id] = new Orders(Errand.Lane, _groupLane, 0, _band ?? group.Meeting, reach, _band is null ? "group" : "people");
+            }
+            return;
+        }
         foreach (var b in left) orders[b.Id] = new Orders(Errand.Lane, _groupLane, 0, group.Meeting, Together || sally ? 1.0 : _steady ? _tuning.GroupApart : 0.45, "group");
     }
 

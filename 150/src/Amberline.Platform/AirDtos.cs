@@ -70,7 +70,8 @@ public static partial class AirDtos
             ("rpBalance", (double)ShownRp(PlatformEconomy.For(account), rpOff)),
             ("clientHeartBeatEnabled", true),
             ("playerStatSummaries", StatsSummary(account)),
-            ("maxPracticeGameSize", MatchRoster.MaxPlayers),
+            // Players a side: the client lists the sizes up to it and compares a game's places with twice it (CreatePracticeGameController).
+            ("maxPracticeGameSize", MatchRoster.MaxTeamPlayers),
             ("reconnectInfo", reconnect),
             ("platformId", "NA1"),
             ("gameTypeConfigs", GameTypes()),
@@ -171,14 +172,14 @@ public static partial class AirDtos
         // named GAME_CFG_PICK_RANDOM; trades between teammates (the 1.0.0.138 hotfix notes: "Fixed a bug where swapping was unavailable for
         // All Random custom games"), which the stock client offers in POST_CHAMP_SELECT of a config that allows them. Reconstruction: the
         // champions are drawn when champion selection starts (PlatformGames.DrawAllRandom), so there is no pick turn and no ban; the trade
-        // phase is the draft's (PlatformGames.DraftPostPickServerSeconds). A champion is drawn once a game (exclusivePick).
+        // phase lasts PlatformGames.AllRandomPostPickServerSeconds. A champion is drawn once a game (exclusivePick).
         AirWire.Object(GameTypeConfigAlias,
             ("id", (double)AirGameDtos.AllRandomConfigId),
             ("name", "GAME_CFG_PICK_RANDOM"),
             ("pickMode", "AllRandomPickStrategy"),
             ("mainPickTimerDuration", (double)PlatformGames.MainPickServerSeconds),
             ("banTimerDuration", 0d),
-            ("postPickTimerDuration", (double)PlatformGames.DraftPostPickServerSeconds),
+            ("postPickTimerDuration", (double)PlatformGames.AllRandomPostPickServerSeconds),
             ("maxAllowableBans", 0),
             ("allowTrades", true),
             ("exclusivePick", true), ("duplicatePick", false)),

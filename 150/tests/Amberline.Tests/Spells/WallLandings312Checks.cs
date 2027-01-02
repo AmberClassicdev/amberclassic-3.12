@@ -71,6 +71,36 @@ public static class WallLandings312Checks
         TestAssert.True(tested > 50, $"points beside a wall were tested ({tested})");
     }
 
+    /// <summary>
+    /// Living Shadow. Eight 3.12 replays, 422 casts, 415 within 12 units of the rule of ZedShadowDash.lua: 20 of 20 clicks at 37 to 373 go 400 when that
+    /// point is free (clicks at 381, 390 and 393 are kept), 375 of 381 other free points are kept whatever terrain lies between, 4 of 4 blocked ones go
+    /// 40 farther when that is free, 16 of 17 others come back to the first free point. The seven others are not explained, so not written. 54 casts go 595 to 600:
+    /// the limit is CastRange 600, not CastRangeDisplayOverride 550.
+    /// </summary>
+    [Check("spells-312-living-shadow-stands-where-the-replays-put-it")]
+    public static void LivingShadow()
+    {
+        foreach (var (x, z, toX, toZ, endX, endZ, what) in new[]
+                 {
+                     (3291.0, 6222.0, 3171.0, 6274.0, 2924.0, 6380.0, "a near click goes 400"), (6506, 6833, 6601, 6926, 6792, 7112, "a near click goes 400"),
+                     (1370, 11171, 1542, 11502, 1554, 11526, "a click at 373 goes 400"),
+                     (9301, 6168, 9320, 6755, 9320, 6755, "over 500 of wall"), (10045, 6415, 10610, 6562, 10610, 6562, "over 515 of wall"),
+                     (5934, 5077, 6417, 5265, 6454, 5280, "in the wall, 40 farther"), (10862, 6087, 10560, 6558, 10539, 6592, "in the wall, 40 farther"),
+                     (2835, 6981, 3223, 6564, 3101, 6696, "in the wall, back"), (997, 1115, 1188, 1352, 1016, 1138, "near click in a thick wall, back"),
+                 })
+        {
+            using var match = Ready("Zed", x, z);
+            match.Foe.Position = new Position2(1000.0, 13000.0);
+            TestAssert.True(match.Cast(1, at: new Position2(toX, toZ)), "W casts");
+            match.Advance(0.5);
+            var shadow = match.Runtime.World.Entities.Values.Single(unit => unit.StatCharacterName == "ZedShadow");
+            Near(endX, endZ, shadow.Position, $"Living Shadow from ({x}, {z}), {what}", 12.0);
+            TestAssert.True(match.Cast(1), "W again");
+            match.Advance(0.3);
+            Near(endX, endZ, match.Hero.Position, $"the swap from ({x}, {z}), {what}", 14.0);
+        }
+    }
+
     [Check("spells-312-blocked-dash-end-goes-back-by-100-with-sides")]
     public static void BlockedDashEnds()
     {

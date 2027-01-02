@@ -211,13 +211,18 @@ public sealed class HostFileShare(HostLoop loop, string game, string air, int re
     /// <c>*_r3dlog.txt</c>, <c>*_netlog.txt</c> and <c>Localization_Errors.txt</c>), crash dumps and <c>lastCmd.log</c>.
     /// NOT RETAIL: the 2011 launcher's language file (<c>DATA/CFG/defaults/locale.cfg</c>) is left out too: it holds the host's own language,
     /// and a player's usual start puts English back in their copy (design 2026-11-12 §6). So is the 4 GB copy of the game's executable
-    /// (the companion's GameAddressSpace), which each player's own start writes, and its options menu (GameFrameLimits).
+    /// (the companion's GameAddressSpace), which each player's own start writes, and the changed files it reads (GameFrameLimits, GameInterfaceScale, GameTeamSize).
     /// </summary>
     internal static bool Private(string relative, bool release) =>
         relative.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || relative.EndsWith(".dmp", StringComparison.OrdinalIgnoreCase) ||
         release && !relative.Contains('/') && relative.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ||
         release && relative.StartsWith("League of Legends 4GB.exe", StringComparison.OrdinalIgnoreCase) ||
         release && relative.Replace('\\', '/').StartsWith("DATA/Menu_SC4/AmberlineOptionsUi.xml", StringComparison.OrdinalIgnoreCase) ||
+        release && relative.Replace('\\', '/').StartsWith("DATA/Menu_SC4/AmberlineItemUi.gfx", StringComparison.OrdinalIgnoreCase) ||
+        release && relative.Replace('\\', '/').StartsWith("DATA/Menu_SC4/AmberlineTeam8.gfx", StringComparison.OrdinalIgnoreCase) ||
+        release && relative.Replace('\\', '/').StartsWith("DATA/Menu/HUD/Hud2012/Amber", StringComparison.OrdinalIgnoreCase) ||
+        release && relative.Replace('\\', '/').StartsWith("DATA/Menu/HUD/defaults/Amber8H.ini", StringComparison.OrdinalIgnoreCase) ||
+        release && relative.Replace('\\', '/').StartsWith("DATA/Menu/HUD/Hud2012/Elements/AmberlineTeamFrames.ini", StringComparison.OrdinalIgnoreCase) ||
         release && string.Equals(relative.Replace('\\', '/'), "DATA/CFG/defaults/locale.cfg", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
